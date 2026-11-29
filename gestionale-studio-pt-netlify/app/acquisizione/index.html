@@ -1157,14 +1157,17 @@ function apriScheda(id){
   const ss={'Pronto a iniziare':'background:var(--green-pale);color:var(--green)','Interessato':'background:var(--blue-pale);color:var(--blue)','Non convinto':'background:var(--red-pale);color:var(--red)','In valutazione':'background:#f0f0f0;color:#888','Convertito':'background:var(--green-pale);color:var(--green)'};
   badges+=`<span class="sch-badge" style="${ss[c.stato]||ss['In valutazione']}">${escapeHtml(c.stato||'—')}</span>`;
   document.getElementById('sch-badges').innerHTML=badges;
+  const ptReport=ptVisitReport(c.impressioni);
+  const integratedPt=ptReport?.kind==='PT';
   let h='';
-  if(c.obiettivoLibero)h+=`<div class="sch-block full"><div class="sb-title">Obiettivo nelle sue parole</div><div class="sch-quote">"${escapeHtml(c.obiettivoLibero)}"</div></div>`;
-  h+=`<div class="sch-block"><div class="sb-title">Interesse</div>${sr('Obiettivo',c.obiettivo)}${sr('Come ci ha trovato',c.come)}</div>`;
+  if(c.obiettivoLibero&&!integratedPt)h+=`<div class="sch-block full"><div class="sb-title">Obiettivo nelle sue parole</div><div class="sch-quote">"${escapeHtml(c.obiettivoLibero)}"</div></div>`;
+  const interest=sr('Obiettivo',integratedPt?'':c.obiettivo)+sr('Come ci ha trovato',c.come);
+  if(interest||!integratedPt)h+=`<div class="sch-block"><div class="sb-title">Interesse</div>${interest}</div>`;
   h+=`<div class="sch-block"><div class="sb-title">Follow-up</div>${sr('Stato',c.stato)}${sr('Prossimo contatto',c.followup?fmtData(c.followup):'Da programmare')}</div>`;
   if(receipts.length)h+=`<div class="sch-block full"><div class="sb-title">Anamnesi ricevute</div>${receipts.map(receipt=>sr(receipt.service,fmtDataOra(receipt.at))).join('')}</div>`;
-  h+=renderPtVisit(c.impressioni);
+  h+=renderPtVisit(c.impressioni,ptReport);
   const coaching=coachingAnamnesi(c.impressioni);if(coaching)h+=renderCoachingAnamnesi(coaching);
-  if(!ptVisitReport(c.impressioni)&&(c.sessioni_pref||c.orari))h+=`<div class="sch-block full"><div class="sb-title">Disponibilità indicativa</div>${sr('Sessioni/sett.',c.sessioni_pref)}${sr('Orari',c.orari)}</div>`;
+  if(!ptReport&&(c.sessioni_pref||c.orari))h+=`<div class="sch-block full"><div class="sb-title">Disponibilità indicativa</div>${sr('Sessioni/sett.',c.sessioni_pref)}${sr('Orari',c.orari)}</div>`;
   if(visibleLeadNote(c.impressioni))h+=`<div class="sch-block full"><div class="sb-title">Nota interna</div><div class="sch-nota">${escapeHtml(visibleLeadNote(c.impressioni)).replaceAll('\n','<br>')}</div></div>`;
   const leadOwner=acquisitionOwnerId(c);
   document.getElementById('sch-content').innerHTML=h;document.getElementById('sch-footer').textContent='Acquisito il '+fmtData(c.dataAcquisizione)+(leadOwner?' · Inserito da '+(leadOwner.email||leadOwner.operatorId):'');
@@ -1281,44 +1284,50 @@ const COACHING_LABELS={timestamp:'Data invio',obiettivo_primario:'Obiettivo prim
 function coachingAnamnesi(value){const matches=[...String(value||'').matchAll(/\[ANAMNESI_COACHING\]\s*([\s\S]*?)\s*\[\/ANAMNESI_COACHING\]/g)];if(!matches.length)return null;try{return JSON.parse(matches.at(-1)[1])}catch{return null}}
 function coachingLabel(key){return COACHING_LABELS[key]||String(key).replaceAll('_',' ').replace(/^./,c=>c.toUpperCase())}
 function renderCoachingAnamnesi(data){const skip=new Set(['nome','cognome','email','telefono','codice_fiscale','indirizzo','cap','comune','provincia','data_nascita','sesso','privacy','tipo']);const entries=Object.entries(data||{}).filter(([key,value])=>!skip.has(key)&&value!==null&&value!==undefined&&String(value).trim()!=='');const highlights=['obiettivo_primario','patologie','infortuni','livello','frequenza','luogo','note'].filter(key=>data[key]&&String(data[key]).trim());const summary=highlights.map(key=>sr(coachingLabel(key),data[key])).join('');const all=entries.map(([key,value])=>sr(coachingLabel(key),Array.isArray(value)?value.join(', '):value)).join('');return`<div class="sch-block full"><div class="sb-title">Anamnesi Coaching</div>${summary}<details class="coaching-details"><summary>Apri la scheda completa (${entries.length} risposte)</summary>${all}</details></div>`}
-function stripAnamnesiData(value){return String(value||'').replace(/\[ANAMNESI_CLIENTE[^\]]*\][\s\S]*?\[\/ANAMNESI_CLIENTE\]\s*/g,'').replace(/\[ANAMNESI_(PT_REPORT|COACHING)\][\s\S]*?(?:\[\/ANAMNESI_\1\]|$)\s*/g,'').replace(/^\[ANAMNESI_RICEVUTA\].*$/gm,'').trim()}
+function stripAnamnesiData(value){return String(value||'').replace(/\[ANAMNESI_CLIENTE[^\]]*\][\s\S]*?\[\/ANAMNESI_CLIENTE\]\s*/g,'').replace(/\[ANAMNESI_(PT_REPORT|PT|COACHING)\][\s\S]*?(?:\[\/ANAMNESI_\1\]|$)\s*/g,'').replace(/^\[ANAMNESI_RICEVUTA\].*$/gm,'').trim()}
 function ptVisitReport(value){
-  const blocks=[...String(value||'').matchAll(/\[ANAMNESI_PT_REPORT\]\s*([\s\S]*?)\s*\[\/ANAMNESI_PT_REPORT\]/g)];
-  if(!blocks.length)return null;
-  try{const data=JSON.parse(blocks.at(-1)[1]);return data&&typeof data==='object'&&!Array.isArray(data)?data:null}catch{return null}
+  const block=[...String(value||'').matchAll(/\[ANAMNESI_(PT_REPORT|PT)\]\s*([\s\S]*?)\s*\[\/ANAMNESI_\1\]/g)].at(-1);
+  if(!block)return null;
+  try{
+    const data=JSON.parse(block[2]);
+    return data&&typeof data==='object'&&!Array.isArray(data)?{kind:block[1],data}:null;
+  }catch{return null}
 }
 function leadNoteParts(value){
   const raw=stripAnamnesiData(stripPtTracking(value));
   const i=raw.indexOf('Dati minore/tutore:');
   const text=i>=0?raw.slice(0,i):raw;
   const administrative=[];
-  const note=text.split('\n').filter(line=>{if(/^(CAP|Comune|Indirizzo per fattura|Provincia):/i.test(line.trim())){administrative.push(line);return false}return true}).join('\n').replace(/\n{3,}/g,'\n\n').trim();
+  const note=text.split('\n').filter(line=>{if(/^(CAP|Codice fiscale|Comune|Indirizzo per fattura|Provincia):/i.test(line.trim())){administrative.push(line);return false}return true}).join('\n').replace(/\n{3,}/g,'\n\n').trim();
   return{note,administrative};
 }
 function visibleLeadNote(value){return leadNoteParts(value).note}
-function renderPtVisit(value){
-  const report=ptVisitReport(value);
+function renderPtVisit(value,report=ptVisitReport(value)){
+  const raw=String(value||'');
+  const integrated=report?report.kind==='PT':raw.includes('[ANAMNESI_PT]');
+  const hasReport=integrated||raw.includes('[ANAMNESI_PT_REPORT]');
   const address={};
   leadNoteParts(value).administrative.forEach(line=>{const i=line.indexOf(':');address[line.slice(0,i).trim().toLowerCase()]=line.slice(i+1).trim()});
-  const data=report||{};
+  const data=report?.data||{};
   const display=v=>v===true?'Sì':v===false?'No':Array.isArray(v)?v.join(', '):typeof v==='string'||typeof v==='number'?String(v):'';
   const section=(title,fields)=>{const rows=fields.map(([label,key])=>sr(label,display(data[key]))).join('');return rows?`<section class="visit-section"><h3>${title}</h3>${rows}</section>`:''};
   const sections=[
     section('Obiettivi e percorso',[['Obiettivo','obiettivo'],['Nelle sue parole','obiettivo_libero'],['Esperienza di allenamento','esperienza'],['Attività fisica attuale','inattivo'],['Sport praticati','sport'],['Interesse per la nutrizione','interesse_nutrizione']]),
-    section('Disponibilità',[['Frequenza desiderata','sessioni_pref'],['Orari preferiti','orari']]),
+    section('Disponibilità',[['Frequenza desiderata','sessioni_pref'],['Orari preferiti','orari'],['Contatto di emergenza','contatto_emergenza']]),
     section('Salute e limitazioni',[['Patologie riferite','patologie'],['Farmaci','farmaci'],['Infortuni','infortuni'],['Limitazioni','limitazioni']]),
     section('Benessere e altre informazioni',[['Stress','stress'],['Sonno','sonno'],['Professione','professione'],['Note del cliente','note']]),
   ].filter(Boolean).join('');
-  const admin=[sr('Data di nascita',data.nascita?fmtData(data.nascita):''),sr('Codice fiscale',data.codice_fiscale),sr('Indirizzo',data.indirizzo||address['indirizzo per fattura']),sr('CAP',data.cap||address.cap),sr('Comune',data.comune||address.comune),sr('Provincia',data.provincia||address.provincia)].join('');
-  if(!report&&!admin&&!String(value||'').includes('[ANAMNESI_PT_REPORT]'))return'';
+  const admin=[sr('Data di nascita',data.nascita?fmtData(data.nascita):''),sr('Codice fiscale',data.codice_fiscale||address['codice fiscale']),sr('Indirizzo',data.indirizzo||address['indirizzo per fattura']),sr('CAP',data.cap||address.cap),sr('Comune',data.comune||address.comune),sr('Provincia',data.provincia||address.provincia)].join('');
+  if(!report&&!admin&&!hasReport)return'';
   const date=data.submitted_at&&!Number.isNaN(Date.parse(data.submitted_at))?' · '+fmtDataOra(data.submitted_at):'';
-  const intro=report?'Ultima anamnesi ricevuta'+date+'. Sono riportate solo le risposte compilate.':String(value||'').includes('[ANAMNESI_PT_REPORT]')?'Il riepilogo dell’anamnesi non è disponibile. Verificare la compilazione.':'Dati recuperati dalla prima visita.';
-  return`<div class="sch-block full"><div class="sb-title">Prima visita · Riepilogo per il PT</div><p class="visit-intro">${escapeHtml(intro)}</p><div class="visit-grid">${sections}</div>${admin?`<details class="visit-admin"><summary>Dati anagrafici e di fatturazione</summary>${admin}</details>`:''}</div>`;
+  const intro=report?'Ultima anamnesi ricevuta'+date+'. Sono riportate solo le risposte compilate.':hasReport?'Il riepilogo dell’anamnesi non è disponibile. Verificare la compilazione.':'Dati recuperati dalla prima visita.';
+  const title=integrated?'Anamnesi PT':'Prima visita · Riepilogo per il PT';
+  return`<div class="sch-block full"><div class="sb-title">${title}</div><p class="visit-intro">${escapeHtml(intro)}</p><div class="visit-grid">${sections}</div>${admin?`<details class="visit-admin"><summary>Dati anagrafici e di fatturazione</summary>${admin}</details>`:''}</div>`;
 }
 function legacyLeadTail(value){
   const raw=String(value||'');
   const hidden=[...raw.matchAll(/\[ANAMNESI_CLIENTE[^\]]*\][\s\S]*?\[\/ANAMNESI_CLIENTE\]/g)].map(m=>m[0]);
-  const reports=[...raw.matchAll(/\[ANAMNESI_(PT_REPORT|COACHING)\][\s\S]*?(?:\[\/ANAMNESI_\1\]|$)/g)].map(m=>m[0]);
+  const reports=[...raw.matchAll(/\[ANAMNESI_(PT_REPORT|PT|COACHING)\][\s\S]*?(?:\[\/ANAMNESI_\1\]|$)/g)].map(m=>m[0]);
   const receipts=[...raw.matchAll(/^\[ANAMNESI_RICEVUTA\].*$/gm)].map(m=>m[0]);
   const clean=stripAnamnesiData(raw);const i=clean.indexOf('Dati minore/tutore:');const legacy=i>=0?clean.slice(i).trim():'';
   return[...leadNoteParts(value).administrative,legacy,...hidden,...reports,...receipts].filter(Boolean).join('\n\n');
