@@ -415,7 +415,11 @@ const Clients = (() => {
       ? App.visibleClients(State.getClients())
       : State.getClients();
     const activeClients = allClients.filter(c => c.active !== false);
-    const historyClients = allClients.filter(c => c.active === false);
+    // I due profili del collaudo Baiobit restano nel registro delle operazioni.
+    const historyClients = allClients.filter(client =>
+      client.active === false &&
+      !['qa_baiobit_e2e_mx24x0pa', 'qa_baiobit_control_mx24x0pa'].includes(client.id)
+    );
     const showingHistory = viewMode === 'history';
     const clients = collectPackageMetrics(showingHistory ? historyClients : activeClients);
 
