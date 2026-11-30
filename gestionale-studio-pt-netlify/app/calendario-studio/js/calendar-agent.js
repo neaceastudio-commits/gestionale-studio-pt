@@ -8,6 +8,7 @@ window.CalendarAgent=(()=>{
   const dialog=document.getElementById('calendar-agent-dialog');
   const close=document.getElementById('calendar-agent-close');
   const messages=document.getElementById('calendar-agent-messages');
+  const environment=document.getElementById('calendar-agent-environment');
   const form=document.getElementById('calendar-agent-form');
   const input=document.getElementById('calendar-agent-message');
   const status=document.getElementById('calendar-agent-status');
@@ -48,6 +49,10 @@ window.CalendarAgent=(()=>{
   let review=null;
   let theme={};
   let previewActive=false;
+
+  function showEnvironment(value) {
+    if(environment&&value==='synthetic')environment.hidden=false;
+  }
 
   function applyTheme(colors) {
     const documentStyle=document.documentElement;
@@ -90,6 +95,7 @@ window.CalendarAgent=(()=>{
       body:JSON.stringify({action,...data}),
     });
     const result=await response.json().catch(()=>({}));
+    showEnvironment(result.dataEnvironment);
     if(!response.ok) throw Object.assign(Error(result.error || 'Agente AI momentaneamente indisponibile.'),{status:response.status});
     return result;
   }
@@ -214,9 +220,10 @@ window.CalendarAgent=(()=>{
     form.reset();
     input.focus();
   });
-  return {enable:accessToken=>{
+  return {enable:(accessToken,dataEnvironment)=>{
     if (typeof accessToken!=='string' || !accessToken) return;
     token=accessToken;
+    showEnvironment(dataEnvironment);
     button.hidden=false;
   }};
 })();

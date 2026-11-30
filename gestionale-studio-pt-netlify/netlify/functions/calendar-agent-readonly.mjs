@@ -30,7 +30,7 @@ async function calendarOwner(token) {
 
 export function createCalendarAgent({authenticate=calendarOwner,createDialogue=agent.createHandler,
   studioData=calendar.makeCalendarReader(),actions=calendarActions.makeActions(),siteId=calendarSite,
-  conversationSecret=signingSecret,
+  conversationSecret=signingSecret,dataEnvironment='live',
   connectStudioApps=studioApps.makeStudioApps(),allowStudioApps=context=>context.deploy?.published===true,
   openThemeStore=context=>(context.deploy?.published===true?getStore:getDeployStore)({name:'calendar-appearance',consistency:'strong'}),
   allowManagement=context=>context.deploy?.published===true}={}) {
@@ -73,17 +73,17 @@ export function createCalendarAgent({authenticate=calendarOwner,createDialogue=a
         }
       }
       if(!['resume','message'].includes(action)) return send({error:'Azione non disponibile dalla chat.'},403);
-      const scopedData=management||connected?async (...args)=>{
+      const scopedData=async (...args)=>{
         const reads=await studioData(...args);
         const appSources=[management,connected,reads].filter(Boolean);
-        return {...reads,management:Boolean(management),connectedApps:Boolean(connected),schemas:appSources.flatMap(app=>app.schemas),
+        return {...reads,management:Boolean(management),connectedApps:Boolean(connected),dataEnvironment,schemas:appSources.flatMap(app=>app.schemas),
           invoke:async (name,params)=>appSources.find(app=>app.schemas.some(schema=>schema.name===name)).invoke(name,params)};
-      }:studioData;
+      };
       const handler=createDialogue({authenticate:async()=>({...actor,conversationScope:'calendar-readonly:'+deployment}),
         studioData:scopedData,calendarPreview:true,conversationSecret});
       const result=await handler({httpMethod:'POST',headers:{authorization:'Bearer '+token},
         body:JSON.stringify({action,message:body.message,conversation:body.conversation})});
-      return send(JSON.parse(result.body),result.statusCode);
+      return send({...JSON.parse(result.body),dataEnvironment},result.statusCode);
     }catch {
       return send({error:'La chat non riesce a consultare il Calendario. Riprova.'},503);
     }

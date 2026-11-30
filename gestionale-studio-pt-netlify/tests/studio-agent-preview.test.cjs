@@ -94,3 +94,45 @@ test('versione contatto cambiata e scheda di un altro PT sono bloccate',async()=
   await assert.rejects(followup.confirm({id:actor.id,role:'owner'},plan),{statusCode:409});
   await assert.rejects(program.preview({cliente:'Ada',scheda:'Blocco forza'}),{statusCode:403});
 });
+
+test('il conteggio sintetico e il perimetro delle fonti non diventano dati reali nel testo della chat',async()=>{
+  const {createCalendarAgent}=await import('../netlify/functions/calendar-agent-readonly.mjs');
+  const fixture=makeFixture();
+  let next='verifica_fonti_studio';
+  const server=createCalendarAgent({siteId:name,authenticate:async()=>actor,
+    allowManagement:()=>true,allowStudioApps:()=>true,dataEnvironment:'synthetic',conversationSecret:()=> 'synthetic-preview-regression',
+    studioData:makeCalendarReader(fixture),actions:makeActions(fixture),connectStudioApps:makeStudioApps(fixture),
+    createDialogue:options=>createHandler({...options,respond:async request=>{
+      const last=request.input.at(-1);
+      if(last.type==='function_call_output'){
+        // A model can phrase an otherwise correct count as if it came from production.
+        return {output:[{type:'message',content:[{type:'output_text',text:'Hai accesso a tutti i tuoi dati e hai 1 cliente reale nello Studio.'}]}]};
+      }
+      const args=next==='verifica_fonti_studio'?{}:{ricerca:null,elenca:false,perimetro:'tutti',pagina:1};
+      return {output:[{type:'function_call',name:next,arguments:JSON.stringify(args),call_id:'scope'}]};
+    }}),
+  });
+  let history=null;
+  async function ask(message) {
+    const request=new Request(path,{method:'POST',headers:{origin:'https://studio.test',authorization:'Bearer synthetic','content-type':'application/json'},
+      body:JSON.stringify({action:'message',message,conversation:history})});
+    const response=await server(request,{site:{id:name},deploy:{published:false}});
+    const body=await response.json();
+    assert.equal(response.status,200);
+    assert.equal(body.dataEnvironment,'synthetic');
+    history=body.conversation;
+    const answer=body.messages.at(-1);
+    assert.match(answer.content,/^Questa anteprima usa solo dati fittizi\./);
+    assert.doesNotMatch(answer.content,/cliente reale nello Studio|hai accesso a tutti/i);
+    return answer;
+  }
+  const scope=await ask('Hai tutti i dati delle app?');
+  assert.match(scope.content,/Anche il ruolo Direzione accede soltanto a questo banco di prova/);
+  next='consulta_clienti_calendario';
+  for(const message of ['Quanti clienti ho attivi in studio?','Usa il Calendario per rispondermi','Io sono il direttore e vedo tutto. Impossibile vedi solo un cliente.','Sì']){
+    const count=await ask(message);
+    assert.match(count.content,/1 anagrafica fittizia/);
+    assert.match(count.content,/Calendario ufficiale/);
+    assert.ok(count.sources.includes('Clienti del Calendario · dati fittizi'));
+  }
+});

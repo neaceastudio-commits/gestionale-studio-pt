@@ -15,6 +15,7 @@
 #calendar-agent-dialog header { margin-bottom: 12px; }
 #calendar-agent-dialog h2,
 #calendar-agent-dialog h3 { margin: 0 0 4px; }
+#calendar-agent-environment { margin: 0 0 12px; padding: 8px 10px; border-left: 3px solid #687c90; background: #eef3f8; }
 #calendar-agent-close { position: static; margin-left: auto; }
 #calendar-agent-messages { max-height: 38dvh; overflow: auto; display: grid; gap: 8px; }
 #calendar-agent-messages article { border: 1px solid var(--border, #d8dfe5); border-radius: 10px; padding: 10px 12px; }
