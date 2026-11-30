@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="css/pt-availability-overview.css?v=20261013stable">
   <link rel="stylesheet" href="css/apple-calendar.css?v=1">
   <link rel="stylesheet" href="css/calendar-audit-view.css?v=1">
-  <link rel="stylesheet" href="css/calendar-agent.css?v=20261130">
+  <link rel="stylesheet" href="css/calendar-agent.css?v=20261130-gestione">
 <link rel="stylesheet" href="css/pt-trainer-payments.css?v=20261009">
 <link rel="stylesheet" href="css/expected-renewals.css?v=1">
 <link rel="stylesheet" href="css/client-journey.css?v=4">
@@ -95,8 +95,16 @@
     <button id="calendar-agent-close" type="button" class="modal-close" aria-label="Chiudi la chat">×</button>
   </header>
   <div id="calendar-agent-messages" role="log" aria-label="Conversazione"></div>
+  <section id="calendar-agent-review" aria-labelledby="calendar-agent-review-title" hidden>
+    <h3 id="calendar-agent-review-title">Riepilogo incasso</h3>
+    <dl id="calendar-agent-review-fields"></dl>
+    <div class="calendar-agent-actions">
+      <button id="calendar-agent-confirm" class="btn-primary" type="button">Conferma incasso</button>
+      <button id="calendar-agent-discard" class="btn" type="button">Scarta proposta</button>
+    </div>
+  </section>
   <form id="calendar-agent-form">
-    <label for="calendar-agent-message">Domanda</label>
+    <label for="calendar-agent-message">Messaggio</label>
     <textarea id="calendar-agent-message" rows="2" maxlength="1200" placeholder="Quanti clienti ci sono nel Calendario?" required></textarea>
     <div class="calendar-agent-actions">
       <button type="submit" class="btn-primary">Invia</button>
@@ -129,7 +137,7 @@
 <script src="js/sheets.js?v=30"></script>
 <script src="js/calendar-audit-view.js?v=20261012a"></script>
 <script src="js/calendar-audit.js?pt-transfer=20261128&v=20261111-package-suspension-v1&finance=20261030&startup=20261119&studio=20261124&agent=20261130"></script>
-<script src="js/calendar-agent.js?v=20261130"></script>
+<script src="js/calendar-agent.js?v=20261130-gestione"></script>
 <script src="js/pt-session-correction.js?v=1"></script>
 <script src="js/pt-trainer-payments.js?v=20261013audit"></script>
 <script src="js/pt-pair-sessions.js?v=20261111-solo-recovery&patch=20261112-join"></script>

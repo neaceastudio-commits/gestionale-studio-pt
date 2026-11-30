@@ -2,6 +2,7 @@ import auth from './lib/pt-auth.js';
 import agent from './lib/pt-agent-core.js';
 import calendar from './lib/calendar-agent-data.cjs';
 import calendarAuth from './lib/calendar-audit-auth.js';
+import calendarActions from './lib/calendar-agent-actions.cjs';
 
 const calendarSite='28855faa-de52-4e4c-b1c2-e2db4965670f';
 const ownerEmail='nutrizione.gianlucapirisi@gmail.com';
@@ -25,7 +26,8 @@ async function calendarOwner(token) {
 }
 
 export function createCalendarAgent({authenticate=calendarOwner,createDialogue=agent.createHandler,
-  studioData=calendar.makeCalendarReader(),siteId=calendarSite}={}) {
+  studioData=calendar.makeCalendarReader(),actions=calendarActions.makeActions(),siteId=calendarSite,
+  allowManagement=context=>context.deploy?.published===true}={}) {
   return async (request,context)=>{
     if(context?.site?.id!==siteId) return send({error:'Servizio riservato al Calendario Studio.'},404);
     if(request.method!=='POST') return send({error:'Metodo non consentito.'},405);
@@ -46,11 +48,28 @@ export function createCalendarAgent({authenticate=calendarOwner,createDialogue=a
       let body;
       try {body=JSON.parse(text);} catch {return send({error:'Richiesta non valida.'},400);}
       const action=body?.action;
-      if(action==='session') return send({ok:true});
-      if(!['resume','message'].includes(action)) return send({error:'La chat è in sola lettura.'},403);
       const deployment=context.deploy?.published===true ? 'published' : 'preview';
+      const management=allowManagement(context)?actions.forSession(actor,signingSecret,siteId+':'+deployment):null;
+      if(action==='session') return send({ok:true});
+      if(action==='confirm_action'&&management){
+        if(Object.keys(body).length!==2||typeof body.ticket!=='string')return send({error:'Conferma non valida.'},400);
+        try {return send({receipt:await management.confirm(body.ticket)});} catch(error){
+          const status=error.statusCode||(error.financeError&&error.status);
+          if(status)return send({error:error.message},status);
+          if(error.status===400||error.status===409)return send({error:'Il salvataggio è in verifica. Riprova dallo stesso riepilogo prima di preparare un nuovo incasso.'},409);
+          throw error;
+        }
+      }
+      if(!['resume','message'].includes(action)) return send({error:'Azione non disponibile dalla chat.'},403);
+      const scopedData=management?async (...args)=>{
+        const reads=await studioData(...args);
+        return {...reads,management:true,schemas:[...reads.schemas,management.schema],
+          invoke:async (name,params)=>name===management.schema.name
+            ? {fonte:'Pagamenti Calendario',nominativo:true,...await management.preview(params)}
+            : reads.invoke(name,params)};
+      }:studioData;
       const handler=createDialogue({authenticate:async()=>({...actor,conversationScope:'calendar-readonly:'+deployment}),
-        studioData,calendarPreview:true,conversationSecret:signingSecret});
+        studioData:scopedData,calendarPreview:true,conversationSecret:signingSecret});
       const result=await handler({httpMethod:'POST',headers:{authorization:'Bearer '+token},
         body:JSON.stringify({action,message:body.message,conversation:body.conversation})});
       return send(JSON.parse(result.body),result.statusCode);

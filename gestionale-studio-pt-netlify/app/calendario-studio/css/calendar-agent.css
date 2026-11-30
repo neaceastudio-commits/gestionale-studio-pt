@@ -25,3 +25,8 @@
 #calendar-agent-new { color: var(--ink, #182b40); border: 1px solid #b4c1cc; }
 #calendar-agent-status { margin: 0; min-height: 1em; }
 #calendar-agent-form .calendar-agent-actions { justify-content: flex-start; flex-wrap: wrap; }
+#calendar-agent-review { margin-top: 12px; padding: 12px; border: 1px solid #b4c1cc; border-radius: 10px; }
+#calendar-agent-review dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 8px 0 12px; }
+#calendar-agent-review dt { font-weight: 600; }
+#calendar-agent-review dd { margin: 0; overflow-wrap: anywhere; }
+#calendar-agent-review .calendar-agent-actions { justify-content: flex-start; flex-wrap: wrap; }

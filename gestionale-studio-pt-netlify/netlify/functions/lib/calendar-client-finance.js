@@ -1,10 +1,12 @@
 'use strict';
+const {createHash}=require('node:crypto');
 const L=require('../../../app/calendario-studio/js/package-ledger');
+const {visibleClient}=require('./pt-client-scope');
 const email=v=>String(v||'').trim().toLowerCase();
-const fail=(message,status=409)=>{throw Object.assign(Error(message),{status})};
+const fail=(message,status=409)=>{throw Object.assign(Error(message),{status,financeError:true})};
 const paymentNote=p=>[p.note,'Metodo: '+p.method].filter(Boolean).join('\n');
 const matchesPending=(p,pending)=>p.importo===pending.amount&&p.data===pending.date&&p.servizio===pending.service&&p.note===paymentNote(pending);
-function mappedClient(row){return {...row,statoPagamento:row.stato_pagamento,packageStart:row.package_start,packageCycleStart:String(row.notes||'').match(/\[CICLO-PACCHETTO\s+(\d{4}-\d{2}-\d{2})\]/)?.[1]||row.data_conferma,sessionsTotal:row.sessions_total};}
+function mappedClient(row){return {...row,statoPagamento:row.stato_pagamento,packageStart:row.package_start,packageCycleStart:String(row.notes||'').match(/\[CICLO-PACCHETTO\s+(\d{4}-\d{2}-\d{2})\]/)?.[1]||row.data_conferma,sessionsTotal:row.sessions_total,packageFrequency:row.package_frequency,giorniSettimana:row.giorni_settimana,ptAssegnato:row.pt_assegnato};}
 function financeFields(row){return Object.fromEntries(['notes','importo','stato_pagamento'].map(k=>[k,row[k]??null]));}
 function values(client){return {notes:client.notes,importo:client.importo,stato_pagamento:client.statoPagamento};}
 function validDate(value){
@@ -15,7 +17,7 @@ function validDate(value){
 function createService({db,upstream}){
  async function load(id){
   if(!id||typeof id!=='string'||id.length>200)fail('Seleziona un cliente',400);
-  const rows=await db('clients',{query:'?select=id,email,active,notes,importo,stato_pagamento,package_start,data_conferma,sessions_total&id=eq.'+encodeURIComponent(id)});
+  const rows=await db('clients',{query:'?select=id,nome,cognome,email,active,stato_abbonamento,notes,importo,stato_pagamento,package_start,data_conferma,sessions_total,package_frequency,giorni_settimana,pt_assegnato&id=eq.'+encodeURIComponent(id)});
   if(rows.length!==1||rows[0].active===false)fail('Cliente attivo non trovato',404);return rows[0];
  }
  async function save(actor,row,client){
@@ -56,8 +58,8 @@ function createService({db,upstream}){
   if(JSON.stringify(financeFields(row))!==JSON.stringify(values(next)))row=await save(actor,row,next);
   return row;
  }
- async function handle(actor,input){
-  let row=await load(input.clientId);let state=current(row);
+ async function handle(actor,input,loaded){
+  let row=loaded||await load(input.clientId);let state=current(row);
   if(input.action==='split'){
    if(Object.hasOwn(input,'cycleId')&&input.cycleId!==state.cycle.id)fail('La decorrenza del ciclo non coincide con i dati salvati: verifica il pacchetto prima di dividere le quote');
    if(state.cycle.sharedPending)fail('Completa prima la conferma dell’incasso in corso');
@@ -126,7 +128,50 @@ function createService({db,upstream}){
   row=await refresh(actor,row,payments);
   return {client:row,confirmed:true};
  }
- return {handle};
+
+ function paymentSnapshot(row, cycle) {
+  return createHash('sha256').update(JSON.stringify([financeFields(row),row.email,cycle.id,cycle.startDate,cycle.financeSource])).digest('hex');
+ }
+
+ async function describePayment(actor, clientId) {
+  if(actor?.role!=='owner')fail('Incassi riservati alla Direzione',403);
+  const row=await load(clientId);
+  if(!visibleClient(row))fail('Cliente attivo non trovato',404);
+  const {cycle}=current(row);
+  return {name:[row.nome,row.cognome].filter(Boolean).join(' '),balance:L.cycleFinancial(cycle).balance,
+   source:cycle.financeSource==='scadenze'?'scadenze':'calendario',snapshot:paymentSnapshot(row,cycle),pending:Boolean(cycle.sharedPending)};
+ }
+
+ async function registerAgentPayment(actor, payment) {
+  if(actor?.role!=='owner')fail('Incassi riservati alla Direzione',403);
+  const row=await load(payment.clientId);
+  if(!visibleClient(row))fail('Cliente attivo non trovato',404);
+  const {client,cycle,ledger}=current(row);
+  const movementId='calendar_'+payment.requestId;
+  const savedCycle=ledger.cycles.find(item=>item.payments?.some(entry=>entry.id===movementId));
+  if(savedCycle) {
+   const saved=savedCycle.payments.find(entry=>entry.id===movementId);
+   if(saved.amount!==payment.amount||saved.date!==payment.date||saved.method!==payment.method)fail('L’incasso già registrato ha dati diversi.');
+   return {balance:L.cycleFinancial(savedCycle).balance};
+  }
+  const retryShared=payment.source==='scadenze'&&(cycle.sharedPending?.requestId===payment.requestId||cycle.sharedPaymentIds?.includes(movementId));
+  if(!retryShared&&payment.snapshot!==paymentSnapshot(row,cycle))fail('Il cliente o il saldo sono cambiati. Chiedi una nuova proposta.');
+  if(payment.source==='scadenze') {
+   const result=await handle(actor,{...payment,action:'register',cycleId:cycle.id},row);
+   if(!result.confirmed)fail('Incasso non confermato. Riprova dallo stesso riepilogo.');
+   return {balance:L.cycleFinancial(current(result.client).cycle).balance};
+  }
+  let result;
+  try {result=L.recordPayment(client,{},payment,{idFactory:()=>movementId});}
+  catch(error){fail(error.message,409);}
+  await save(actor,row,result.client);
+  const persisted=await load(payment.clientId);
+  const verified=current(persisted).ledger.cycles.find(item=>item.payments?.some(entry=>entry.id===movementId));
+  if(!verified)fail('Incasso in verifica. Riprova dallo stesso riepilogo.',503);
+  return {balance:L.cycleFinancial(verified).balance};
+ }
+
+ return {handle,describePayment,registerAgentPayment};
 }
 async function upstream(action,payload){
  const url=process.env.SCADENZE_API_URL,token=process.env.SCADENZE_API_TOKEN;

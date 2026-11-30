@@ -3,6 +3,7 @@
 window.CalendarAgent=(()=>{
   const path='/.netlify/functions/calendar-agent-readonly';
   const historyKey='neacea-calendar-agent-v1';
+  const reviewKey='neacea-calendar-agent-review-v1';
   const button=document.getElementById('calendar-agent-button');
   const dialog=document.getElementById('calendar-agent-dialog');
   const close=document.getElementById('calendar-agent-close');
@@ -12,8 +13,15 @@ window.CalendarAgent=(()=>{
   const status=document.getElementById('calendar-agent-status');
   const send=form.querySelector('button[type="submit"]');
   const fresh=document.getElementById('calendar-agent-new');
+  const reviewPanel=document.getElementById('calendar-agent-review');
+  const fields=document.getElementById('calendar-agent-review-fields');
+  const confirm=document.getElementById('calendar-agent-confirm');
+  const discard=document.getElementById('calendar-agent-discard');
+  const euros=new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR'});
+  const dateLabel=value=>value.split('-').reverse().join('/');
   let token='';
   let busy=false;
+  let review=null;
 
   function render(rows=[]) {
     messages.replaceChildren(...rows.map(row=>{
@@ -46,7 +54,22 @@ window.CalendarAgent=(()=>{
   }
 
   function setBusy(value) {
-    busy=send.disabled=fresh.disabled=value;
+    busy=send.disabled=fresh.disabled=confirm.disabled=discard.disabled=value;
+  }
+
+  function setReview(value) {
+    review=value?.kind==='payment'?value:null;
+    reviewPanel.hidden=!review;
+    fields.replaceChildren();
+    if(!review){sessionStorage.removeItem(reviewKey);return;}
+    sessionStorage.setItem(reviewKey,JSON.stringify(review));
+    for(const [label,value] of [['Cliente',review.client],['Importo',euros.format(review.amount)],
+      ['Data',dateLabel(review.date)],['Metodo',review.method],['Registro',review.register],['Nota',review.note]]) {
+      if(!value)continue;
+      const term=document.createElement('dt');term.textContent=label;
+      const detail=document.createElement('dd');detail.textContent=value;
+      fields.append(term,detail);
+    }
   }
 
   button.addEventListener('click',async()=>{
@@ -57,10 +80,12 @@ window.CalendarAgent=(()=>{
     status.textContent='Apro la chat…';
     try {
       render((await request('resume',{conversation})).messages);
+      setReview(JSON.parse(sessionStorage.getItem(reviewKey)||'null'));
       status.textContent='';
     }catch(error) {
       if(conversation && [400,403,410].includes(error.status)) {
         sessionStorage.removeItem(historyKey);
+        setReview(null);
         render();
       }
       status.textContent=error.message;
@@ -75,12 +100,14 @@ window.CalendarAgent=(()=>{
     event.preventDefault();
     const message=input.value.trim();
     if(!message || !token || busy) return;
+    setReview(null);
     setBusy(true);
     status.textContent='Consulto il Calendario…';
     try {
       const result=await request('message',{message,conversation:sessionStorage.getItem(historyKey)});
       sessionStorage.setItem(historyKey,result.conversation);
       render(result.messages);
+      setReview(result.review);
       form.reset();
       status.textContent='';
     }catch(error) {
@@ -92,8 +119,30 @@ window.CalendarAgent=(()=>{
     }
   });
 
+  confirm.addEventListener('click',async()=>{
+    if(!review||!token||busy)return;
+    setBusy(true);
+    status.textContent='Verifico e registro l’incasso…';
+    try {
+      const {receipt}=await request('confirm_action',{ticket:review.ticket});
+      setReview(null);
+      status.textContent=`Incasso registrato e verificato: ${euros.format(receipt.amount)} del ${dateLabel(receipt.date)}. Saldo ${euros.format(receipt.balance)}.`;
+      if(typeof SupabaseSync!=='undefined')void SupabaseSync.pullAll().catch(()=>{});
+    }catch(error) {
+      if([400,401,403,410].includes(error.status))setReview(null);
+      status.textContent=error.status?error.message:'Risposta interrotta. Riprova dallo stesso riepilogo prima di creare un nuovo incasso.';
+    }finally {setBusy(false);}
+  });
+
+  discard.addEventListener('click',()=>{
+    setReview(null);
+    status.textContent='Proposta scartata.';
+    input.focus();
+  });
+
   fresh.addEventListener('click',()=>{
     sessionStorage.removeItem(historyKey);
+    setReview(null);
     render();
     status.textContent='';
     form.reset();
