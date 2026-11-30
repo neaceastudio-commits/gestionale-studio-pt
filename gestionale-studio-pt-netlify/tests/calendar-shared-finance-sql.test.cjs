@@ -33,8 +33,14 @@ test('database locale: conferma, riapertura, permessi, concorrenza, storico e ro
    assert.equal(action,'addPagamentoCondiviso');payments.push(p);return {success:true};
   };
   const handler=require('../netlify/functions/calendar-client-finance').createHandler({auth:async()=>({id:'owner',role:'owner'}),database,provider});
-  const api=async p=>{const r=await handler({httpMethod:'POST',body:JSON.stringify({calendarRevision:'20261111-package-suspension-v1',clientId:'flow',...p})});assert.equal(r.statusCode,200,r.body);return JSON.parse(r.body)};
+  const browser=fs.readFileSync(__dirname+'/../app/calendario-studio/js/calendar-audit.js','utf8');
+  const revision=browser.match(/const revision='([^']+)'/)[1];
+  const request=async (p,calendarRevision=revision)=>handler({httpMethod:'POST',body:JSON.stringify({calendarRevision,clientId:'flow',...p})});
+  const api=async p=>{const r=await request(p);assert.equal(r.statusCode,200,r.body);return JSON.parse(r.body)};
   const split=await api({action:'split',expectedNotes:'Originale flow',total:300,pt:200,nutrition:100});
+  const stale=await request({action:'list'},'20261111-package-suspension-v1');
+  assert.equal(stale.statusCode,409);
+  assert.equal(JSON.parse(stale.body).calendarRevision,revision);
   const cycle=require('../app/calendario-studio/js/package-ledger').currentCycle(split.client);
   await api({action:'register',cycleId:cycle.id,requestId:crypto.randomUUID(),date:'2026-10-01',amount:100});
   const reread=await api({action:'list'});assert.equal(reread.finance.paid,100);assert.equal(reread.finance.balance,200);

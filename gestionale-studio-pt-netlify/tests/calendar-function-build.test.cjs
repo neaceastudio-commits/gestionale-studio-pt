@@ -8,6 +8,9 @@ test('Calendar Netlify build packages all generated functions with their depende
   fs.mkdirSync(path.join(app,'tools'),{recursive:true});
   fs.cpSync(path.join(root,'netlify/functions'),path.join(app,'netlify/functions'),{recursive:true});
   fs.copyFileSync(path.join(root,'tools/prepare-calendar-shared-function.cjs'),path.join(app,'tools/prepare-calendar-shared-function.cjs'));
+  fs.cpSync(path.join(root,'tools/calendar-agent-runtime'),path.join(app,'tools/calendar-agent-runtime'),{
+   recursive:true,filter:file=>path.basename(file)!=='node_modules',
+  });
   fs.mkdirSync(path.join(app,'app/calendario-studio/js'),{recursive:true});
   fs.cpSync(path.join(root,'app/calendario-studio/js'),path.join(app,'app/calendario-studio/js'),{recursive:true});
   const config=fs.readFileSync(path.join(root,'../netlify.toml'),'utf8');
@@ -15,7 +18,7 @@ test('Calendar Netlify build packages all generated functions with their depende
   const r=cp.spawnSync('bash',['-c',command],{cwd:dir,encoding:'utf8'});assert.equal(r.status,0,r.stderr);
   const functionsDir=path.join(dir,'.netlify/calendar-functions');
   const entries=fs.readdirSync(functionsDir).filter(n=>/\.(mjs|js)$/.test(n));
-  assert.deepEqual(entries.sort(),['birthdays-scheduled.mjs','birthdays-sync-background.mjs','acquisition-calendar-activity.js','apple-caldav-link.js','apple-calendar-dry-run.js','apple-calendar.js','calendar-activity.js','calendar-client-finance.js','calendar-runtime.js','calendar-system-activity.js','expected-renewals-scheduled.mjs','form-notify.js','foto-pt.js','pt-access-email.js','schedule-client-package.js','studio-calendar-activity.js','whatsapp-agenda.js','whatsapp-agenda-scheduled.mjs','whatsapp-messages.mjs','anamnesis-submit.mjs','calendar-private-data.js','whatsapp-matrix-scheduled.mjs','whatsapp-matrix-worker-background.mjs'].sort());
+  assert.deepEqual(entries.sort(),['birthdays-scheduled.mjs','birthdays-sync-background.mjs','acquisition-calendar-activity.js','apple-caldav-link.js','apple-calendar-dry-run.js','apple-calendar.js','calendar-activity.js','calendar-agent-readonly.mjs','calendar-client-finance.js','calendar-runtime.js','calendar-system-activity.js','expected-renewals-scheduled.mjs','form-notify.js','foto-pt.js','pt-access-email.js','schedule-client-package.js','studio-calendar-activity.js','whatsapp-agenda.js','whatsapp-agenda-scheduled.mjs','whatsapp-messages.mjs','anamnesis-submit.mjs','calendar-private-data.js','whatsapp-matrix-scheduled.mjs','whatsapp-matrix-worker-background.mjs'].sort());
   for(const entry of entries){await esbuild.build({entryPoints:[path.join(functionsDir,entry)],nodePaths:[path.resolve(root,'../node_modules')],bundle:true,platform:'node',target:'node24',format:'esm',write:false,logLevel:'silent'});}
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
