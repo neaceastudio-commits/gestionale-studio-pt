@@ -1,10 +1,13 @@
 // Keep the original source tree for dependencies outside the functions folder.
 // Other Calendar functions retain their existing packaging and configuration.
 const fs=require('node:fs'),path=require('node:path');
+const {execFileSync}=require('node:child_process');
 const target=path.resolve(__dirname,'../../.netlify/calendar-functions/calendar-client-finance.js');
 fs.mkdirSync(path.dirname(target),{recursive:true});
 fs.writeFileSync(target,'exports.handler = require("../../gestionale-studio-pt-netlify/netlify/functions/calendar-client-finance.js").handler;\n');
 const agent=path.join(path.dirname(target),'calendar-agent-readonly.mjs');
+const agentRuntime=path.join(__dirname,'calendar-agent-runtime');
+execFileSync('npm',['ci','--prefix',agentRuntime,'--omit=dev','--ignore-scripts','--no-audit','--no-fund'],{stdio:'inherit'});
 fs.writeFileSync(agent,`import handler from "../../gestionale-studio-pt-netlify/netlify/functions/calendar-agent-readonly.mjs";
 export default handler;
 export const config = { rateLimit: { action: 'rate_limit', aggregateBy: ['ip','domain'], windowSize: 60, windowLimit: 30 } };
