@@ -36,6 +36,12 @@ window.CalendarAgent=(()=>{
       receipt:r=>r.already?`Il cliente risulta già nello Storico con stato ${r.target}.`:`Cliente spostato nello Storico · ${r.target}. Prenotazioni aggiornate: ${r.appointments}.`},
     theme:{title:'Riepilogo stile',confirm:()=> 'Pubblica stile',fields:r=>[['Elemento',r.label],['Colore',r.color||'Predefinito']],
       receipt:()=> 'Stile pubblicato nel Calendario.'},
+    'pt-program':{title:'Scheda attiva · Portale PT',confirm:()=> 'Conferma scheda attiva',
+      fields:r=>[['Cliente',r.client],['Scheda attuale',r.previous],['Scheda da attivare',r.program]],
+      receipt:r=>`Portale PT · ${r.program} è ${r.already?'già la':'ora la'} scheda attiva.`},
+    'acquisition-followup':{title:'Follow-up · Acquisizione PT',confirm:()=> 'Conferma follow-up',
+      fields:r=>[['Contatto',r.client],['Data attuale',r.fromDate?dateLabel(r.fromDate):'Da programmare'],['Prossimo contatto',dateLabel(r.toDate)]],
+      receipt:r=>`Acquisizione PT · Follow-up ${r.already?'già programmato':'salvato e verificato'} per il ${dateLabel(r.date)}.`},
   };
   let token='';
   let busy=false;

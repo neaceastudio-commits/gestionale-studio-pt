@@ -73,10 +73,10 @@ function makeActions({database=db,provider=upstream,date=currentDate}={}) {
 
   const planning=makePlanning({database,date,findCustomer});
 
-  function forSession(actor,secret,scope,theme) {
+  function forSession(actor,secret,scope,theme,extraCommands=[]) {
     if(actor?.accessLevel!=='owner')fail('Azioni riservate alla Direzione.',403);
     const financeActor={id:actor.id,role:'owner'};
-    const commands=theme?[...planning,theme]:planning;
+    const commands=[...planning,...(theme?[theme]:[]),...extraCommands];
 
     async function preview(args) {
       if(!args||Array.isArray(args)||Object.keys(args).length!==fields.length||!fields.every(field=>Object.hasOwn(args,field))) {
@@ -121,10 +121,10 @@ function makeActions({database=db,provider=upstream,date=currentDate}={}) {
       try {
         const result=await command.preview(args);
         const ticket=result.plan&&seal({kind:command.kind,...result.plan,requestId:randomUUID(),expires:Date.now()+10*60*1000},actor,secret,scope);
-        return {fonte:'Calendario Studio',nominativo:true,data:result.data,...(ticket?{review:{...result.summary,ticket}}:{})};
+        return {fonte:command.source||'Calendario Studio',nominativo:true,data:result.data,...(ticket?{review:{...result.summary,ticket}}:{})};
       }catch(error) {
         if(!error.statusCode)throw error;
-        return {fonte:'Calendario Studio',nominativo:true,data:{errore:error.message}};
+        return {fonte:command.source||'Calendario Studio',nominativo:true,data:{errore:error.message}};
       }
     }
 

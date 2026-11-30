@@ -4,6 +4,7 @@ import calendar from './lib/calendar-agent-data.cjs';
 import calendarAuth from './lib/calendar-audit-auth.js';
 import calendarActions from './lib/calendar-agent-actions.cjs';
 import calendarTheme from './lib/calendar-agent-theme.cjs';
+import studioApps from './lib/studio-agent-apps.cjs';
 import {getStore,getDeployStore} from '@netlify/blobs';
 
 const calendarSite='28855faa-de52-4e4c-b1c2-e2db4965670f';
@@ -29,6 +30,8 @@ async function calendarOwner(token) {
 
 export function createCalendarAgent({authenticate=calendarOwner,createDialogue=agent.createHandler,
   studioData=calendar.makeCalendarReader(),actions=calendarActions.makeActions(),siteId=calendarSite,
+  conversationSecret=signingSecret,
+  connectStudioApps=studioApps.makeStudioApps(),allowStudioApps=context=>context.deploy?.published===true,
   openThemeStore=context=>(context.deploy?.published===true?getStore:getDeployStore)({name:'calendar-appearance',consistency:'strong'}),
   allowManagement=context=>context.deploy?.published===true}={}) {
   return async (request,context)=>{
@@ -57,7 +60,8 @@ export function createCalendarAgent({authenticate=calendarOwner,createDialogue=a
       try {body=JSON.parse(text);} catch {return send({error:'Richiesta non valida.'},400);}
       const action=body?.action;
       const deployment=context.deploy?.published===true ? 'published' : 'preview';
-      const management=allowManagement(context)?actions.forSession(actor,signingSecret,siteId+':'+deployment,theme()):null;
+      const connected=allowStudioApps(context)?connectStudioApps(token,actor):null;
+      const management=allowManagement(context)?actions.forSession(actor,conversationSecret,siteId+':'+deployment,theme(),connected?.commands):null;
       if(action==='session') return send({ok:true});
       if(action==='confirm_action'&&management){
         if(Object.keys(body).length!==2||typeof body.ticket!=='string')return send({error:'Conferma non valida.'},400);
@@ -69,15 +73,14 @@ export function createCalendarAgent({authenticate=calendarOwner,createDialogue=a
         }
       }
       if(!['resume','message'].includes(action)) return send({error:'Azione non disponibile dalla chat.'},403);
-      const scopedData=management?async (...args)=>{
+      const scopedData=management||connected?async (...args)=>{
         const reads=await studioData(...args);
-        return {...reads,management:true,schemas:[...reads.schemas,...management.schemas],
-          invoke:async (name,params)=>management.schemas.some(schema=>schema.name===name)
-            ? management.invoke(name,params)
-            : reads.invoke(name,params)};
+        const appSources=[management,connected,reads].filter(Boolean);
+        return {...reads,management:Boolean(management),connectedApps:Boolean(connected),schemas:appSources.flatMap(app=>app.schemas),
+          invoke:async (name,params)=>appSources.find(app=>app.schemas.some(schema=>schema.name===name)).invoke(name,params)};
       }:studioData;
       const handler=createDialogue({authenticate:async()=>({...actor,conversationScope:'calendar-readonly:'+deployment}),
-        studioData:scopedData,calendarPreview:true,conversationSecret:signingSecret});
+        studioData:scopedData,calendarPreview:true,conversationSecret});
       const result=await handler({httpMethod:'POST',headers:{authorization:'Bearer '+token},
         body:JSON.stringify({action,message:body.message,conversation:body.conversation})});
       return send(JSON.parse(result.body),result.statusCode);

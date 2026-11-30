@@ -262,8 +262,8 @@ async function supplements(ctx, section, item, n) {
     item, row => row.prodotto + ' ' + row.formato), n) };
 }
 
-function createReader(token, { readBaiobit = ptBaiobit } = {}) {
-  const ctx = ptContext(token, readBaiobit);
+function createReader(token, { readBaiobit = ptBaiobit, context } = {}) {
+  const ctx = context || ptContext(token, readBaiobit);
   return async args => {
     const { sezione, cliente, elemento, periodo } = args;
     const n = args.pagina || 1;

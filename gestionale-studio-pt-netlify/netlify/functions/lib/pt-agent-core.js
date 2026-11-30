@@ -129,6 +129,7 @@ async function answer(messages, event, respond, readFeed, countClients, readPort
           ? 'Usa prepara_incasso_calendario per un incasso già ricevuto, prepara_spostamento_seduta per spostare una seduta e prepara_stato_cliente per ibernare o eliminare dal Calendario. Riprendi i dati dai messaggi dell’utente e invia null se mancano. Chiedi chiarimenti in caso di omonimi, più sedute o campi mancanti. Dopo una proposta valida invita a usare il pulsante di conferma della scheda. Le azioni si completano dal pulsante. Non dichiarare che una proposta è già stata eseguita.'
           : 'La chat consulta i dati in sola lettura. Per registrare un incasso nel Calendario indica Clienti, Quadro pacchetto, Pagamenti e Registra incasso.',
         studio.management ? 'Per cambiare il colore di date, orari o contatori usa prepara_stile_calendario. Se l’elemento è ambiguo chiedi quale. Dopo una proposta valida rimanda ai pulsanti Anteprima stile e Pubblica stile. Per sviluppare altre modifiche al codice indica che occorre una revisione del progetto.' : '',
+        studio.connectedApps ? 'Questa stessa conversazione collega Calendario, Portale PT e Acquisizione PT. Usa consulta_portale_pt per schede, esercizi, sedute e carichi. Usa consulta_acquisizione_pt per contatti e follow-up. Usa prepara_scheda_attiva_pt per scegliere una scheda attiva e prepara_followup_acquisizione per programmare il prossimo contatto. Riusa i dati già indicati dall’utente e specifica da quale app provengono i risultati. Le modifiche si applicano soltanto dal riepilogo di conferma.' : '',
       ].join('\n') : studio ? instructions + '\n' + [
         'Sei Agente Studio PT, utilizzabile dal Calendario e dal Portale.',
         'Oggi a Roma è ' + studio.today + '. Usa questa data per interpretare oggi e domani.',
@@ -175,7 +176,7 @@ async function answer(messages, event, respond, readFeed, countClients, readPort
       sources.add('Clienti del Portale PT');
       try { found = await countClients(); }
       catch { found = { errore: 'Impossibile leggere il conteggio dei clienti in questo momento.' }; }
-    } else if (call.name === portalReads.tool.name && portalReads.valid(args)) {
+    } else if (readPortal && call.name === portalReads.tool.name && portalReads.valid(args)) {
       sources.add(portalReads.sections[args.sezione]);
       clientData ||= portalReads.clientSections.has(args.sezione);
       try { found = await readPortal(args); }
