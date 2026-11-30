@@ -13,6 +13,9 @@ test('Calendar Netlify build packages all generated functions with their depende
   });
   fs.mkdirSync(path.join(app,'app/calendario-studio/js'),{recursive:true});
   fs.cpSync(path.join(root,'app/calendario-studio/js'),path.join(app,'app/calendario-studio/js'),{recursive:true});
+  const handoff='app/portale-personal-trainer/js/workout-handoff.js';
+  fs.mkdirSync(path.dirname(path.join(app,handoff)),{recursive:true});
+  fs.copyFileSync(path.join(root,handoff),path.join(app,handoff));
   const config=fs.readFileSync(path.join(root,'../netlify.toml'),'utf8');
   const command=JSON.parse(config.match(/^\s*command\s*=\s*(".*")\s*$/m)[1]);
   const r=cp.spawnSync('bash',['-c',command],{cwd:dir,encoding:'utf8'});assert.equal(r.status,0,r.stderr);
