@@ -142,6 +142,22 @@ function createService({db,upstream}){
    source:cycle.financeSource==='scadenze'?'scadenze':'calendario',snapshot:paymentSnapshot(row,cycle),pending:Boolean(cycle.sharedPending)};
  }
 
+ async function readPaymentSummary(actor, clientId) {
+  if(actor?.role!=='owner')fail('Incassi riservati alla Direzione',403);
+  const row=await load(clientId);
+  if(!visibleClient(row))fail('Cliente attivo non trovato',404);
+  const {cycle:stored}=current(row);
+  if(stored.legacy&&!stored.startDate&&!stored.sessionsTotal&&!stored.amount)
+   return {source:'calendario',pacchetto:false};
+  const shared=stored.financeSource==='scadenze';
+  const cycle=shared?L.currentCycle(synchronize(row,await paymentsFor(row))):stored;
+  const {total,paid,balance,status}=L.cycleFinancial(cycle);
+  const reconciled=status!=='Da riconciliare'&&!cycle.sharedPending&&
+   (!shared||(cycle.sharedPaymentIds||[]).every(id=>cycle.payments.some(payment=>payment.externalId===id)));
+  return {source:shared?'scadenze':'calendario',pacchetto:true,valuta:'EUR',
+   concordato:total,pagato:reconciled?paid:null,saldo:reconciled?balance:null};
+ }
+
  async function registerAgentPayment(actor, payment) {
   if(actor?.role!=='owner')fail('Incassi riservati alla Direzione',403);
   const row=await load(payment.clientId);
@@ -171,7 +187,7 @@ function createService({db,upstream}){
   return {balance:L.cycleFinancial(verified).balance};
  }
 
- return {handle,describePayment,registerAgentPayment};
+ return {handle,describePayment,readPaymentSummary,registerAgentPayment};
 }
 async function upstream(action,payload){
  const url=process.env.SCADENZE_API_URL,token=process.env.SCADENZE_API_TOKEN;

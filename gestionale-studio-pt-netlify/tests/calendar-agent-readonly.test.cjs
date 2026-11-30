@@ -85,7 +85,7 @@ test('i soli strumenti del calendario consultano dati reali tramite operazioni d
   }});
   const scoped=await directory('',owner);
   assert.deepEqual(scoped.schemas.map(x=>x.name).sort(),[
-    'confronta_sedute_calendario','consulta_clienti_calendario','consulta_studio_pt','pacchetti_calendario',
+    'confronta_sedute_calendario','consulta_clienti_calendario','consulta_profilo_cliente_calendario','consulta_studio_pt','pacchetti_calendario',
   ]);
   const clients=await scoped.invoke('consulta_clienti_calendario',{ricerca:null,pagina:1,elenca:false,perimetro:'tutti'});
   assert.deepEqual(clients.data,{totale_anagrafiche:2,visibili:1,archiviati_o_ibernati:1,perimetro:'tutti'});

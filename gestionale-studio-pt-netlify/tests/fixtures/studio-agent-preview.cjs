@@ -1,13 +1,19 @@
 'use strict';
 
+const ledger=require('../../app/calendario-studio/js/package-ledger');
 const version='2026-11-29T09:00:00.000Z';
 const seededDate=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const daysFrom=(value,days)=>new Date(Date.parse(value+'T12:00:00Z')+days*86400000).toISOString().slice(0,10);
 const clone=structuredClone;
 
 function initialState(date=seededDate()) {
+  const packageStart=daysFrom(date,-14);
+  const paid=ledger.recordPayment({packageStart,sessionsTotal:10,importo:360,statoPagamento:'Da pagare'},{},
+    {amount:240,date:packageStart,method:'Bonifico'},{idFactory:()=> 'incasso-prova-ada'}).client;
   return {first:daysFrom(date,1),destination:daysFrom(date,3),followup:daysFrom(date,4),
-    clients:[{id:'pt-test-ada',nome:'Ada',cognome:'Prova',active:true,stato_abbonamento:'Attivo',pt_assegnato:'staff_1'}],
+    clients:[{id:'pt-test-ada',nome:'Ada',cognome:'Prova',active:true,stato_abbonamento:'Attivo',pt_assegnato:'staff_1',
+      nascita:'1992-03-12',package_start:packageStart,sessions_total:paid.sessionsTotal,importo:paid.importo,
+      stato_pagamento:paid.statoPagamento,notes:paid.notes}],
     operators:[{id:'staff_1',operator_id:'staff_1',nome:'Direzione',cognome:'Prova',active:true,system_roles:['PT','owner']}],
     appointments:[{id:'test-lesson',date:daysFrom(date,1),start_time:'09:00:00',service_id:'pt11',status:'prenotato',
       operator_id:'staff_1',client_ids:['pt-test-ada'],duration_min:60,buffer_min:0,notes:'[CICLO-PACCHETTO-ID prova]'}],
@@ -80,7 +86,8 @@ function makeFixture({readState,writeState,expectedToken}={}) {
     return {...state,sessionHistoryVisible:true,sessionRecords:[],loadHistory:[]};
   }
 
-  return {database,requestPT,readState,writeState};
+  const provider=async()=>invalid('Registro esterno escluso dal banco di prova.',403);
+  return {database,requestPT,readState,writeState,provider};
 }
 
 module.exports={initialState,makeFixture};

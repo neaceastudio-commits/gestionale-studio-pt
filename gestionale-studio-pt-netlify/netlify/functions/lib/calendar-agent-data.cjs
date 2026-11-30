@@ -1,7 +1,8 @@
 'use strict';
 
 const { db } = require('./calendar-audit-auth');
-const { read } = require('./studio-private-read.cjs');
+const { all } = require('./studio-private-read.cjs');
+const { createService, upstream } = require('./calendar-client-finance');
 const { readCalendarPackage } = require('./calendar-package-read.cjs');
 const { createStudioData } = require('./studio-pt-data.cjs');
 const { visibleClient } = require('./pt-client-scope');
@@ -14,11 +15,17 @@ const inPage = (rows,page)=>({risultati:rows.slice((page-1)*12,page*12),totale:r
   pagina:page,prossima_pagina:rows.length>page*12?page+1:null});
 const pages = {type:'integer',minimum:1,maximum:10000};
 const filter = {enum:['visibili','archiviati','tutti'],type:'string'};
+const profileDetails = ['eta','pagamento_ciclo'];
+const profileTool = 'consulta_profilo_cliente_calendario';
 const ownerTools = [
   {type:'function',name:'consulta_clienti_calendario',strict:true,
     description:'Conta le anagrafiche del Calendario della Direzione, inclusi i profili non associati a un PT. Elenca al massimo 12 risultati per pagina quando la Direzione chiede nomi. Per un conteggio imposta elenca=false.',
     parameters:{type:'object',additionalProperties:false,required:['ricerca','pagina','elenca','perimetro'],
       properties:{ricerca:{type:['string','null']},pagina:pages,elenca:{type:'boolean'},perimetro:filter}}},
+  {type:'function',name:profileTool,strict:true,
+    description:'Legge l’età dall’anagrafica o l’importo incassato per il pacchetto corrente, con concordato e saldo. Usa il nome già emerso nel dialogo. Se manca, passa null per cercare l’unico cliente visibile.',
+    parameters:{type:'object',additionalProperties:false,required:['cliente','dettaglio'],
+      properties:{cliente:{type:['string','null']},dettaglio:{type:'string',enum:profileDetails}}}},
   {type:'function',name:'pacchetti_calendario',strict:true,
     description:'Consulta il quadro dei pacchetti per data. Se chiesto, filtra i clienti con al massimo un certo numero di sedute residue e senza prossima seduta. Data null indica oggi a Roma.',
     parameters:{type:'object',additionalProperties:false,required:['ricerca','pagina','data','residue_massime','senza_prossima'],
@@ -53,8 +60,10 @@ function safeDate(date) {
   return Number.isFinite(time) && new Date(time).toISOString().slice(0,10)===date;
 }
 
-function makeCalendarReader({database = db}={}) {
+function makeCalendarReader({database = db,provider=upstream}={}) {
   const readonly=calendarOnlyDatabase(database);
+  const finance=createService({db:readonly,upstream:provider});
+  const directory=()=>all(readonly,'clients',{select:'id,nome,cognome,active,stato_abbonamento',order:'cognome.asc,nome.asc,id.asc'});
   return async (_token,identity)=>{
     const actor={id:identity.id,role:'owner'};
     const data=await createStudioData({
@@ -70,7 +79,7 @@ function makeCalendarReader({database = db}={}) {
     async function clients(args) {
       if (!valid(args,['ricerca','pagina','elenca','perimetro']) || typeof args.elenca!=='boolean' ||
           !filter.enum.includes(args.perimetro)) return {errore:'Filtri clienti non validi.'};
-      const rows=await read(actor,{table:'clients',query:'select=id,nome,cognome,active,stato_abbonamento&order=cognome.asc,nome.asc,id.asc'},readonly);
+      const rows=await directory();
       const selected=matching(rows,args.ricerca,fullName);
       const visible=selected.filter(visibleClient);
       const archived=selected.filter(row=>!visibleClient(row));
@@ -78,6 +87,38 @@ function makeCalendarReader({database = db}={}) {
       if (!args.elenca) return summary;
       const requested={tutti:selected,visibili:visible,archiviati:archived}[args.perimetro];
       return {...summary,...inPage(requested.map(row=>({nome:fullName(row),stato:field(row.stato_abbonamento,60)})),args.pagina)};
+    }
+
+    async function profile(args) {
+      const source=args?.dettaglio==='pagamento_ciclo'?'Registro incassi · Calendario':'Anagrafica clienti · Calendario';
+      const result=(data,fonte=source)=>({fonte,data,nominativo:Boolean(data.cliente || data.corrispondenze?.length)});
+      if (!args || Object.keys(args).length!==2 || !profileDetails.includes(args.dettaglio) ||
+          (args.cliente!==null && (typeof args.cliente!=='string' || !args.cliente.trim() || args.cliente.length>140))) {
+        return result({errore:'Dati cliente non validi.'});
+      }
+      const visible=(await directory()).filter(visibleClient);
+      const exact=visible.filter(row=>key(fullName(row))===key(args.cliente));
+      const candidates=exact.length?exact:matching(visible,args.cliente,fullName);
+      if (!candidates.length) return result({errore:'Nessun cliente visibile corrisponde alla richiesta.'});
+      if (candidates.length>1) {
+        return result({chiarimento:'Quale cliente intendi?',totale_corrispondenze:candidates.length,
+          corrispondenze:args.cliente?candidates.slice(0,12).map(fullName):[]});
+      }
+      const selected=candidates[0];
+      const cliente=fullName(selected);
+      if (args.dettaglio==='eta') {
+        const query=new URLSearchParams({select:'id,nascita,active,stato_abbonamento',id:'eq.'+selected.id});
+        const rows=await readonly('clients',{query:'?'+query});
+        if (rows.length!==1 || !visibleClient(rows[0])) return result({errore:'Cliente visibile non trovato.'});
+        const birth=rows[0].nascita;
+        const today=data.today;
+        const eta_anni=safeDate(birth) && birth<=today
+          ? Number(today.slice(0,4))-Number(birth.slice(0,4))-Number(today.slice(5)<birth.slice(5))
+          : null;
+        return result({cliente,eta_anni});
+      }
+      const {source:paymentSource,...amounts}=await finance.readPaymentSummary(actor,selected.id);
+      return result({cliente,...amounts},paymentSource==='scadenze'?'Riscontro incassi · Gestione Scadenze':source);
     }
 
     async function packages(args) {
@@ -108,6 +149,7 @@ function makeCalendarReader({database = db}={}) {
 
     async function invoke(name,args) {
       if (name==='consulta_clienti_calendario') return {fonte:'Clienti del Calendario',data:await clients(args),nominativo:args?.elenca===true};
+      if (name===profileTool) return profile(args);
       if (name==='pacchetti_calendario') return {fonte:'Quadro pacchetti Calendario',data:await packages(args),nominativo:true};
       if (name==='confronta_sedute_calendario' || name==='consulta_studio_pt' && available.includes(args?.sezione)) return data.invoke(name,args);
       return {fonte:'Calendario Studio',data:{errore:'Operazione esclusa dalla chat del Calendario.'},nominativo:false};

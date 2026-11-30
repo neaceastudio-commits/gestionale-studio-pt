@@ -108,7 +108,9 @@ test('il conteggio sintetico e il perimetro delle fonti non diventano dati reali
         // A model can phrase an otherwise correct count as if it came from production.
         return {output:[{type:'message',content:[{type:'output_text',text:'Hai accesso a tutti i tuoi dati e hai 1 cliente reale nello Studio.'}]}]};
       }
-      const args=next==='verifica_fonti_studio'?{}:{ricerca:null,elenca:false,perimetro:'tutti',pagina:1};
+      const args=next==='verifica_fonti_studio'?{}:next==='consulta_profilo_cliente_calendario'
+        ?{cliente:null,dettaglio:last.content.includes('anni')?'eta':'pagamento_ciclo'}
+        :{ricerca:null,elenca:false,perimetro:'tutti',pagina:1};
       return {output:[{type:'function_call',name:next,arguments:JSON.stringify(args),call_id:'scope'}]};
     }}),
   });
@@ -135,4 +137,34 @@ test('il conteggio sintetico e il perimetro delle fonti non diventano dati reali
     assert.match(count.content,/Calendario ufficiale/);
     assert.ok(count.sources.includes('Clienti del Calendario · dati fittizi'));
   }
+  next='consulta_profilo_cliente_calendario';
+  const age=await ask('Quanti anni ha?');
+  assert.match(age.content,/Ada Prova ha \d+ anni\./);
+  assert.ok(age.sources.includes('Anagrafica clienti · Calendario · dati fittizi'));
+  const paid=await ask('Quanto ha pagato il pacchetto?');
+  assert.match(paid.content,/Ada Prova ha pagato 240\s*€ su 360\s*€.*120\s*€ da pagare/);
+  assert.ok(paid.sources.includes('Registro incassi · Calendario · dati fittizi'));
+});
+
+test('l’unica cliente visibile si risolve senza nome e i dettagli provengono dal Calendario',async()=>{
+  const fixture=makeFixture();
+  const scoped=await makeCalendarReader(fixture)('',actor);
+  const profile=(cliente,dettaglio)=>scoped.invoke('consulta_profilo_cliente_calendario',{cliente,dettaglio});
+  const initial=await fixture.readState();
+  const birth=initial.clients[0].nascita;
+  const age=Number(scoped.today.slice(0,4))-1992-Number(scoped.today.slice(5)<birth.slice(5));
+  const ageResult=await profile(null,'eta');
+  assert.deepEqual(ageResult.data,{cliente:'Ada Prova',eta_anni:age});
+  assert.equal(ageResult.fonte,'Anagrafica clienti · Calendario');
+  const payment=await profile('Ada Prova','pagamento_ciclo');
+  assert.deepEqual(payment.data,{cliente:'Ada Prova',pacchetto:true,valuta:'EUR',concordato:360,pagato:240,saldo:120});
+  assert.equal(payment.fonte,'Registro incassi · Calendario');
+  assert.deepEqual(await fixture.readState(),initial);
+  await fixture.writeState(state=>{
+    state.clients[0].nascita=null;
+    state.clients.push({id:'pt-test-anna',nome:'Anna',cognome:'Prova',active:true,stato_abbonamento:'Attivo'});
+  });
+  assert.equal((await profile(null,'eta')).data.totale_corrispondenze,2);
+  assert.equal((await profile('Ada Prova','eta')).data.eta_anni,null);
+  assert.equal((await profile('Anna Prova','pagamento_ciclo')).data.pacchetto,false);
 });
