@@ -90,6 +90,7 @@ window.CalendarAudit = (() => {
     const result=await call('session');if(result.error){
       const button=element('button','Accedi al Calendario');button.className='topbar-btn';button.id='calendar-audit-login-button';button.onclick=login;(document.querySelector('.topbar-right')||document.body).append(button);return;
     }actor=result.actor;sessionStorage.setItem(key,token());
+    if (actor.role==='owner' && actor.id==='staff_1') window.CalendarAgent?.enable(token());
     setInterval(checkUpdate,60000);
     if(actor.role==='owner'){document.getElementById('expected-renewals-button')?.removeAttribute('hidden');const b=element('button','Registro attività');b.className='btn';b.id='calendar-audit-button';b.onclick=open;(document.querySelector('.topbar-right')||document.body).append(b)}
   }

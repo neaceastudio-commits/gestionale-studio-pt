@@ -4,6 +4,11 @@ const fs=require('node:fs'),path=require('node:path');
 const target=path.resolve(__dirname,'../../.netlify/calendar-functions/calendar-client-finance.js');
 fs.mkdirSync(path.dirname(target),{recursive:true});
 fs.writeFileSync(target,'exports.handler = require("../../gestionale-studio-pt-netlify/netlify/functions/calendar-client-finance.js").handler;\n');
+const agent=path.join(path.dirname(target),'calendar-agent-readonly.mjs');
+fs.writeFileSync(agent,`import handler from "../../gestionale-studio-pt-netlify/netlify/functions/calendar-agent-readonly.mjs";
+export default handler;
+export const config = { rateLimit: { action: 'rate_limit', aggregateBy: ['ip','domain'], windowSize: 60, windowLimit: 30 } };
+`);
 
 // The copied renewal function uses the same schedule module as the browser.
 const lib=path.join(path.dirname(target),'lib');
