@@ -80,8 +80,13 @@ test('i soli strumenti del calendario consultano dati reali tramite operazioni d
   const requests=[];
   const directory=calendar.makeCalendarReader({database:async (name,options)=>{
     requests.push([name,options.method||'GET']);
-    return name==='clients' ? [{id:'a',nome:'Ada',cognome:'Prova',active:true},
-      {id:'b',nome:'Bruno',cognome:'Prova',active:false,stato_abbonamento:'Ibernato'}] : [];
+    if (name!=='clients') return [];
+    const rows=[{id:'a',nome:'Ada',cognome:'Prova',active:true},
+      {id:'b',nome:'Bruno',cognome:'Prova',active:false,stato_abbonamento:'Ibernato',
+        nascita:'1992-01-01',package_start:'2025-05-01',sessions_total:10,importo:300,stato_pagamento:'Pagato'},
+      {id:'qa_baiobit_e2e_mx24x0pa',nome:'Verifica',cognome:'Baiobit',active:false}];
+    const id=new URLSearchParams(options.query).get('id');
+    return id?rows.filter(row=>id==='eq.'+row.id):rows;
   }});
   const scoped=await directory('',owner);
   assert.deepEqual(scoped.schemas.map(x=>x.name).sort(),[
@@ -89,7 +94,14 @@ test('i soli strumenti del calendario consultano dati reali tramite operazioni d
   ]);
   const clients=await scoped.invoke('consulta_clienti_calendario',{ricerca:null,pagina:1,elenca:false,perimetro:'tutti'});
   assert.deepEqual(clients.data,{totale_anagrafiche:2,visibili:1,archiviati_o_ibernati:1,perimetro:'tutti'});
+  const archived=await scoped.invoke('consulta_profilo_cliente_calendario',{cliente:'Bruno Prova',dettaglio:'eta'});
+  assert.equal(archived.data.cliente,'Bruno Prova');
+  assert.ok(Number.isInteger(archived.data.eta_anni));
+  const archivedPayment=await scoped.invoke('consulta_profilo_cliente_calendario',{cliente:'Bruno Prova',dettaglio:'pagamento_ciclo'});
+  assert.equal(archivedPayment.data.pagato,300);
+  const testProfile=await scoped.invoke('consulta_profilo_cliente_calendario',{cliente:'Verifica Baiobit',dettaglio:'eta'});
+  assert.ok(testProfile.data.errore);
   assert.ok((await scoped.invoke('prepara_trasferimento_pt',{})).data.errore);
   assert.throws(()=>calendar.calendarOnlyDatabase(()=>{})('clients',{method:'PATCH',body:{}}));
-  assert.deepEqual(requests,[['clients','GET']]);
+  assert.deepEqual(requests,Array(6).fill(['clients','GET']));
 });

@@ -20,7 +20,7 @@ test('Storico esclude soltanto i due profili di prova Baiobit e aggiorna il cont
     State: { getClients: () => clients, getAppointments: () => [] },
     document: { getElementById: id => id === 'view-clients' ? panel : null },
   });
-  for (const script of ['package-ledger', 'pt-session-model', 'services', 'clients']) {
+  for (const script of ['package-ledger', 'pt-session-model', 'services', 'calendar-client-directory', 'clients']) {
     const file = path.join(root, 'app/calendario-studio/js', script + '.js');
     vm.runInContext(readFileSync(file, 'utf8'), context, { filename: file });
   }

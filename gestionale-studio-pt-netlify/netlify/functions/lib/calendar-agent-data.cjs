@@ -6,6 +6,7 @@ const { createService, upstream } = require('./calendar-client-finance');
 const { readCalendarPackage } = require('./calendar-package-read.cjs');
 const { createStudioData } = require('./studio-pt-data.cjs');
 const { visibleClient } = require('./pt-client-scope');
+const clientDirectory = require('../../../app/calendario-studio/js/calendar-client-directory');
 
 const getTables = new Set(['clients','operators','operator_effective_roles','appointments','operator_availability']);
 const field = (value,limit=120)=>String(value??'').trim().slice(0,limit);
@@ -23,7 +24,7 @@ const ownerTools = [
     parameters:{type:'object',additionalProperties:false,required:['ricerca','pagina','elenca','perimetro'],
       properties:{ricerca:{type:['string','null']},pagina:pages,elenca:{type:'boolean'},perimetro:filter}}},
   {type:'function',name:profileTool,strict:true,
-    description:'Legge l’età dall’anagrafica o l’importo incassato per il pacchetto corrente, con concordato e saldo. Usa il nome già emerso nel dialogo. Se manca, passa null per cercare l’unico cliente visibile.',
+    description:'Legge l’età dall’anagrafica o l’importo incassato per il pacchetto corrente, con concordato e saldo. Cerca anche nello Storico se hai il nome. Se manca il nome, passa null per cercare l’unico cliente attivo.',
     parameters:{type:'object',additionalProperties:false,required:['cliente','dettaglio'],
       properties:{cliente:{type:['string','null']},dettaglio:{type:'string',enum:profileDetails}}}},
   {type:'function',name:'pacchetti_calendario',strict:true,
@@ -63,7 +64,8 @@ function safeDate(date) {
 function makeCalendarReader({database = db,provider=upstream}={}) {
   const readonly=calendarOnlyDatabase(database);
   const finance=createService({db:readonly,upstream:provider});
-  const directory=()=>all(readonly,'clients',{select:'id,nome,cognome,active,stato_abbonamento',order:'cognome.asc,nome.asc,id.asc'});
+  const directory=async()=>(await all(readonly,'clients',
+    {select:'id,nome,cognome,active,stato_abbonamento',order:'cognome.asc,nome.asc,id.asc'})).filter(clientDirectory.listed);
   return async (_token,identity)=>{
     const actor={id:identity.id,role:'owner'};
     const data=await createStudioData({
@@ -81,8 +83,8 @@ function makeCalendarReader({database = db,provider=upstream}={}) {
           !filter.enum.includes(args.perimetro)) return {errore:'Filtri clienti non validi.'};
       const rows=await directory();
       const selected=matching(rows,args.ricerca,fullName);
-      const visible=selected.filter(visibleClient);
-      const archived=selected.filter(row=>!visibleClient(row));
+      const visible=selected.filter(clientDirectory.active);
+      const archived=selected.filter(row=>!clientDirectory.active(row));
       const summary={totale_anagrafiche:selected.length,visibili:visible.length,archiviati_o_ibernati:archived.length,perimetro:args.perimetro};
       if (!args.elenca) return summary;
       const requested={tutti:selected,visibili:visible,archiviati:archived}[args.perimetro];
@@ -96,10 +98,11 @@ function makeCalendarReader({database = db,provider=upstream}={}) {
           (args.cliente!==null && (typeof args.cliente!=='string' || !args.cliente.trim() || args.cliente.length>140))) {
         return result({errore:'Dati cliente non validi.'});
       }
-      const visible=(await directory()).filter(visibleClient);
-      const exact=visible.filter(row=>key(fullName(row))===key(args.cliente));
-      const candidates=exact.length?exact:matching(visible,args.cliente,fullName);
-      if (!candidates.length) return result({errore:'Nessun cliente visibile corrisponde alla richiesta.'});
+      const rows=await directory();
+      const pool=args.cliente?rows:rows.filter(clientDirectory.active);
+      const exact=pool.filter(row=>key(fullName(row))===key(args.cliente));
+      const candidates=exact.length?exact:matching(pool,args.cliente,fullName);
+      if (!candidates.length) return result({errore:'Nessun cliente del Calendario corrisponde alla richiesta.'});
       if (candidates.length>1) {
         return result({chiarimento:'Quale cliente intendi?',totale_corrispondenze:candidates.length,
           corrispondenze:args.cliente?candidates.slice(0,12).map(fullName):[]});
@@ -107,9 +110,11 @@ function makeCalendarReader({database = db,provider=upstream}={}) {
       const selected=candidates[0];
       const cliente=fullName(selected);
       if (args.dettaglio==='eta') {
-        const query=new URLSearchParams({select:'id,nascita,active,stato_abbonamento',id:'eq.'+selected.id});
+        const query=new URLSearchParams({select:'id,nascita,active',id:'eq.'+selected.id});
         const rows=await readonly('clients',{query:'?'+query});
-        if (rows.length!==1 || !visibleClient(rows[0])) return result({errore:'Cliente visibile non trovato.'});
+        if (rows.length!==1 || (!args.cliente && !clientDirectory.active(rows[0]))) {
+          return result({errore:'Cliente non trovato nel perimetro della richiesta.'});
+        }
         const birth=rows[0].nascita;
         const today=data.today;
         const eta_anni=safeDate(birth) && birth<=today
@@ -117,7 +122,7 @@ function makeCalendarReader({database = db,provider=upstream}={}) {
           : null;
         return result({cliente,eta_anni});
       }
-      const {source:paymentSource,...amounts}=await finance.readPaymentSummary(actor,selected.id);
+      const {source:paymentSource,...amounts}=await finance.readPaymentSummary(actor,selected.id,{includeHistory:args.cliente!==null});
       return result({cliente,...amounts},paymentSource==='scadenze'?'Riscontro incassi · Gestione Scadenze':source);
     }
 

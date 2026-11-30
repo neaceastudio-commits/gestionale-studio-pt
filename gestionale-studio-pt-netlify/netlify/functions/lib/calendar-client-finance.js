@@ -15,10 +15,12 @@ function validDate(value){
  if(s>today)fail('Indica la data di un incasso già ricevuto',400);return s;
 }
 function createService({db,upstream}){
- async function load(id){
+ async function load(id,{includeHistory=false}={}){
   if(!id||typeof id!=='string'||id.length>200)fail('Seleziona un cliente',400);
   const rows=await db('clients',{query:'?select=id,nome,cognome,email,active,stato_abbonamento,notes,importo,stato_pagamento,package_start,data_conferma,sessions_total,package_frequency,giorni_settimana,pt_assegnato&id=eq.'+encodeURIComponent(id)});
-  if(rows.length!==1||rows[0].active===false)fail('Cliente attivo non trovato',404);return rows[0];
+  if(rows.length!==1||(!includeHistory&&rows[0].active===false))
+   fail(includeHistory?'Cliente non trovato':'Cliente attivo non trovato',404);
+  return rows[0];
  }
  async function save(actor,row,client){
   const result=await db('rpc/calendar_save_client_finance',{method:'POST',body:{p_actor_id:actor.id,p_client_id:row.id,p_expected:{...financeFields(row),email:row.email??null},p_values:values(client)}});
@@ -142,10 +144,9 @@ function createService({db,upstream}){
    source:cycle.financeSource==='scadenze'?'scadenze':'calendario',snapshot:paymentSnapshot(row,cycle),pending:Boolean(cycle.sharedPending)};
  }
 
- async function readPaymentSummary(actor, clientId) {
+ async function readPaymentSummary(actor, clientId, options) {
   if(actor?.role!=='owner')fail('Incassi riservati alla Direzione',403);
-  const row=await load(clientId);
-  if(!visibleClient(row))fail('Cliente attivo non trovato',404);
+  const row=await load(clientId,options);
   const {cycle:stored}=current(row);
   if(stored.legacy&&!stored.startDate&&!stored.sessionsTotal&&!stored.amount)
    return {source:'calendario',pacchetto:false};
