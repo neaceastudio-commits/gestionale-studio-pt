@@ -30,3 +30,7 @@
 #calendar-agent-review dt { font-weight: 600; }
 #calendar-agent-review dd { margin: 0; overflow-wrap: anywhere; }
 #calendar-agent-review .calendar-agent-actions { justify-content: flex-start; flex-wrap: wrap; }
+.calendar-agent-style-number { display: inline-block; font-size: 24px; font-weight: 800; background: #182b40; color: #fff; padding: 6px 14px; border-radius: 6px; }
+html[data-calendar-theme-dates] .week-col .week-daynum { color: var(--calendar-theme-dates); }
+html[data-calendar-theme-times] :is(.appt-time, .event-time, .week-event-time, .hour-line span, .room-time) { color: var(--calendar-theme-times); }
+html[data-calendar-theme-counts] .kpi-value { color: var(--calendar-theme-counts); }

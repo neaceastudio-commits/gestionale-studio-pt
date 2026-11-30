@@ -4,6 +4,7 @@ const {createHmac,randomUUID,timingSafeEqual}=require('node:crypto');
 const {createService,upstream}=require('./calendar-client-finance');
 const {db}=require('./calendar-audit-auth');
 const {visibleClient}=require('./pt-client-scope');
+const {makePlanning}=require('./calendar-agent-planning.cjs');
 
 const paymentTool={type:'function',name:'prepara_incasso_calendario',strict:true,
   description:'Prepara la registrazione di un incasso già ricevuto. Cerca il cliente e restituisce il riepilogo da confermare nell’interfaccia. Usa null per importo, data, metodo o nota quando la Direzione non li ha indicati. Per oggi usa la data di Roma indicata. Non scegliere il metodo al posto della Direzione.',
@@ -62,19 +63,28 @@ function makeActions({database=db,provider=upstream,date=currentDate}={}) {
     fail('Elenco clienti incompleto. Riprova più tardi.',503);
   }
 
-  function forSession(actor,secret,scope) {
+  async function findCustomer(value) {
+    const term=typeof value==='string'&&value.length<=140?normalize(value):'';
+    if(!term)return {data:{chiarimento:'Indica il nome del cliente.'}};
+    const matches=await findCustomers(term);
+    if(matches.length===1)return {customer:matches[0]};
+    return {data:{chiarimento:matches.length?'Indica il cognome o il nome completo.':'Cliente attivo non trovato.',clienti:matches.slice(0,8).map(name)}};
+  }
+
+  const planning=makePlanning({database,date,findCustomer});
+
+  function forSession(actor,secret,scope,theme) {
     if(actor?.accessLevel!=='owner')fail('Azioni riservate alla Direzione.',403);
     const financeActor={id:actor.id,role:'owner'};
+    const commands=theme?[...planning,theme]:planning;
 
     async function preview(args) {
       if(!args||Array.isArray(args)||Object.keys(args).length!==fields.length||!fields.every(field=>Object.hasOwn(args,field))) {
         return {data:{errore:'Campi dell’incasso non validi.'}};
       }
-      const term=typeof args.cliente==='string'&&args.cliente.length<=140?normalize(args.cliente):'';
-      if(!term)return {data:{chiarimento:'Indica il nome del cliente.'}};
-      const matches=await findCustomers(term);
-      if(matches.length!==1)return {data:{chiarimento:matches.length?'Indica il cognome o il nome completo.':'Cliente attivo non trovato.',clienti:matches.slice(0,8).map(name)}};
-      const [customer]=matches;
+      const match=await findCustomer(args.cliente);
+      if(!match.customer)return {data:match.data};
+      const {customer}=match;
       const missing=[];
       const cents=Math.round(args.importo*100);
       if(typeof args.importo!=='number'||!Number.isSafeInteger(cents)||cents<=0||Math.abs(args.importo-cents/100)>1e-8)missing.push('un importo positivo con massimo due decimali');
@@ -95,12 +105,30 @@ function makeActions({database=db,provider=upstream,date=currentDate}={}) {
 
     async function confirm(ticket) {
       const plan=unseal(ticket,actor,secret,scope);
-      if(plan.kind!=='payment')fail('Azione non disponibile.',400);
+      if(plan.kind!=='payment'){
+        const command=commands.find(item=>item.kind===plan.kind);
+        if(!command)fail('Azione non disponibile.',400);
+        return command.confirm(financeActor,plan);
+      }
       const result=await finance.registerAgentPayment(financeActor,plan);
-      return {amount:plan.amount,date:plan.date,balance:result.balance};
+      return {kind:'payment',amount:plan.amount,date:plan.date,balance:result.balance};
     }
 
-    return {schema:paymentTool,preview,confirm};
+    async function invoke(name,args) {
+      if(name===paymentTool.name)return {fonte:'Pagamenti Calendario',nominativo:true,...await preview(args)};
+      const command=commands.find(item=>item.schema.name===name);
+      if(!command)fail('Azione non disponibile.',400);
+      try {
+        const result=await command.preview(args);
+        const ticket=result.plan&&seal({kind:command.kind,...result.plan,requestId:randomUUID(),expires:Date.now()+10*60*1000},actor,secret,scope);
+        return {fonte:'Calendario Studio',nominativo:true,data:result.data,...(ticket?{review:{...result.summary,ticket}}:{})};
+      }catch(error) {
+        if(!error.statusCode)throw error;
+        return {fonte:'Calendario Studio',nominativo:true,data:{errore:error.message}};
+      }
+    }
+
+    return {schemas:[paymentTool,...commands.map(command=>command.schema)],preview,invoke,confirm};
   }
 
   return {forSession};

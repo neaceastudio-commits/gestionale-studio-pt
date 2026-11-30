@@ -14,14 +14,49 @@ window.CalendarAgent=(()=>{
   const send=form.querySelector('button[type="submit"]');
   const fresh=document.getElementById('calendar-agent-new');
   const reviewPanel=document.getElementById('calendar-agent-review');
+  const title=document.getElementById('calendar-agent-review-title');
   const fields=document.getElementById('calendar-agent-review-fields');
   const confirm=document.getElementById('calendar-agent-confirm');
   const discard=document.getElementById('calendar-agent-discard');
+  const previewStyle=document.getElementById('calendar-agent-preview');
+  const styleSample=document.getElementById('calendar-agent-style-sample');
+  const styleNumber=styleSample.querySelector('span');
   const euros=new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR'});
   const dateLabel=value=>value.split('-').reverse().join('/');
+  const formats={
+    payment:{title:'Riepilogo incasso',confirm:()=> 'Conferma incasso',fields:r=>[['Cliente',r.client],['Importo',euros.format(r.amount)],
+      ['Data',dateLabel(r.date)],['Metodo',r.method],['Registro',r.register],['Nota',r.note]],
+    receipt:r=>`Incasso registrato e verificato: ${euros.format(r.amount)} del ${dateLabel(r.date)}. Saldo ${euros.format(r.balance)}.`},
+    move:{title:'Riepilogo spostamento',confirm:()=> 'Conferma spostamento',fields:r=>[['Cliente',r.client],['PT',r.operator],
+      ['Da',`${dateLabel(r.fromDate)} alle ${r.fromTime}`],['A',`${dateLabel(r.toDate)} alle ${r.toTime}`],['Partecipanti',String(r.participants)]],
+    receipt:r=>`${r.already?'La seduta risulta già':'Seduta'} spostata al ${dateLabel(r.date)} alle ${r.time}.${r.warning?' Il Calendario segnala una sovrapposizione.':''}`},
+    lifecycle:{title:'Riepilogo stato cliente',confirm:r=>r.target==='Ibernato'?'Conferma ibernazione':'Conferma eliminazione dal Calendario',
+      fields:r=>[['Cliente',r.client],['Nuovo stato nello Storico',r.target],['Prenotazioni future da aggiornare',String(r.appointments)],
+        ['Dati conservati','Scheda, pacchetto, pagamenti e sedute già chiuse.']],
+      receipt:r=>r.already?`Il cliente risulta già nello Storico con stato ${r.target}.`:`Cliente spostato nello Storico · ${r.target}. Prenotazioni aggiornate: ${r.appointments}.`},
+    theme:{title:'Riepilogo stile',confirm:()=> 'Pubblica stile',fields:r=>[['Elemento',r.label],['Colore',r.color||'Predefinito']],
+      receipt:()=> 'Stile pubblicato nel Calendario.'},
+  };
   let token='';
   let busy=false;
   let review=null;
+  let theme={};
+  let previewActive=false;
+
+  function applyTheme(colors) {
+    const documentStyle=document.documentElement;
+    for(const target of ['dates','times','counts']) {
+      const color=colors[target];
+      const valid=typeof color==='string'&&/^#[\da-f]{6}$/i.test(color);
+      documentStyle.toggleAttribute('data-calendar-theme-'+target,valid);
+      if(valid)documentStyle.style.setProperty('--calendar-theme-'+target,color);
+      else documentStyle.style.removeProperty('--calendar-theme-'+target);
+    }
+  }
+
+  fetch(path+'?view=appearance',{cache:'no-store'}).then(response=>response.ok?response.json():null).then(result=>{
+    if(result?.theme){theme=result.theme;if(!previewActive)applyTheme(theme);}
+  }).catch(()=>{});
 
   function render(rows=[]) {
     messages.replaceChildren(...rows.map(row=>{
@@ -54,17 +89,28 @@ window.CalendarAgent=(()=>{
   }
 
   function setBusy(value) {
-    busy=send.disabled=fresh.disabled=confirm.disabled=discard.disabled=value;
+    busy=send.disabled=fresh.disabled=discard.disabled=previewStyle.disabled=value;
+    confirm.disabled=value||review?.kind==='theme'&&!previewActive;
+  }
+
+  function resetStylePreview() {
+    if(previewActive)applyTheme(theme);
+    previewActive=false;
+    styleSample.hidden=true;
   }
 
   function setReview(value) {
-    review=value?.kind==='payment'?value:null;
+    resetStylePreview();
+    review=value&&Object.hasOwn(formats,value.kind)?value:null;
     reviewPanel.hidden=!review;
+    previewStyle.hidden=review?.kind!=='theme';
     fields.replaceChildren();
     if(!review){sessionStorage.removeItem(reviewKey);return;}
     sessionStorage.setItem(reviewKey,JSON.stringify(review));
-    for(const [label,value] of [['Cliente',review.client],['Importo',euros.format(review.amount)],
-      ['Data',dateLabel(review.date)],['Metodo',review.method],['Registro',review.register],['Nota',review.note]]) {
+    const format=formats[review.kind];
+    title.textContent=format.title;
+    confirm.textContent=format.confirm(review);
+    for(const [label,value] of format.fields(review)) {
       if(!value)continue;
       const term=document.createElement('dt');term.textContent=label;
       const detail=document.createElement('dd');detail.textContent=value;
@@ -95,6 +141,7 @@ window.CalendarAgent=(()=>{
     }
   });
   close.addEventListener('click',()=>dialog.close());
+  dialog.addEventListener('close',resetStylePreview);
 
   form.addEventListener('submit',async event=>{
     event.preventDefault();
@@ -121,17 +168,30 @@ window.CalendarAgent=(()=>{
 
   confirm.addEventListener('click',async()=>{
     if(!review||!token||busy)return;
+    if(review.kind==='theme'&&!previewActive)return;
     setBusy(true);
-    status.textContent='Verifico e registro l’incasso…';
+    status.textContent='Verifico e applico la modifica…';
     try {
       const {receipt}=await request('confirm_action',{ticket:review.ticket});
+      if(receipt.kind==='theme')theme={...theme,[receipt.target]:receipt.color};
       setReview(null);
-      status.textContent=`Incasso registrato e verificato: ${euros.format(receipt.amount)} del ${dateLabel(receipt.date)}. Saldo ${euros.format(receipt.balance)}.`;
-      if(typeof SupabaseSync!=='undefined')void SupabaseSync.pullAll().catch(()=>{});
+      status.textContent=formats[receipt.kind].receipt(receipt);
+      if(receipt.kind!=='theme'&&typeof SupabaseSync!=='undefined')void SupabaseSync.pullAll().catch(()=>{});
     }catch(error) {
       if([400,401,403,410].includes(error.status))setReview(null);
-      status.textContent=error.status?error.message:'Risposta interrotta. Riprova dallo stesso riepilogo prima di creare un nuovo incasso.';
+      status.textContent=error.status?error.message:'Risposta interrotta. Riprova dallo stesso riepilogo prima di creare una nuova proposta.';
     }finally {setBusy(false);}
+  });
+
+  previewStyle.addEventListener('click',()=>{
+    if(review?.kind!=='theme'||busy)return;
+    previewActive=true;
+    applyTheme({...theme,[review.target]:review.color});
+    styleNumber.textContent={dates:'30',times:'16:00',counts:'12'}[review.target];
+    styleNumber.style.color=review.color||'';
+    styleSample.hidden=false;
+    status.textContent='Anteprima attiva in questa pagina.';
+    setBusy(false);
   });
 
   discard.addEventListener('click',()=>{

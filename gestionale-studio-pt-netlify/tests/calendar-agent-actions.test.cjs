@@ -71,7 +71,7 @@ test('la conferma resta fuori dal modello e la Direzione salva e rilegge un solo
   assert.equal(f.writes,0);
   const result=await send(confirmation);
   assert.equal(result.status,200);
-  assert.deepEqual((await result.json()).receipt,{amount:300,date,balance:200});
+  assert.deepEqual((await result.json()).receipt,{kind:'payment',amount:300,date,balance:200});
   assert.equal((await send(confirmation)).status,200);
   assert.equal(f.writes,1);
   assert.equal(ledger.currentCycle(f.row).payments[0].method,'Bonifico');
