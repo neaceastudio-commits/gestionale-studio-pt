@@ -105,10 +105,15 @@ test('il conteggio sintetico e il perimetro delle fonti non diventano dati reali
     createDialogue:options=>createHandler({...options,respond:async request=>{
       const last=request.input.at(-1);
       if(last.type==='function_call_output'){
+        if(next==='risposta_senza_dati_studio'){
+          assert.equal(request.tool_choice,'none');
+          return {output:[{type:'message',content:[{type:'output_text',text:'Ciao, come posso aiutarti?'}]}]};
+        }
         // A model can phrase an otherwise correct count as if it came from production.
         return {output:[{type:'message',content:[{type:'output_text',text:'Hai accesso a tutti i tuoi dati e hai 1 cliente reale nello Studio.'}]}]};
       }
-      const args=next==='verifica_fonti_studio'?{}:next==='consulta_profilo_cliente_calendario'
+      assert.equal(request.tool_choice,'required');
+      const args=['verifica_fonti_studio','risposta_senza_dati_studio'].includes(next)?{}:next==='consulta_profilo_cliente_calendario'
         ?{cliente:null,dettaglio:last.content.includes('anni')?'eta':'pagamento_ciclo'}
         :{ricerca:null,elenca:false,perimetro:'tutti',pagina:1};
       return {output:[{type:'function_call',name:next,arguments:JSON.stringify(args),call_id:'scope'}]};
@@ -144,6 +149,10 @@ test('il conteggio sintetico e il perimetro delle fonti non diventano dati reali
   const paid=await ask('Quanto ha pagato il pacchetto?');
   assert.match(paid.content,/Ada Prova ha pagato 240\s*€ su 360\s*€.*120\s*€ da pagare/);
   assert.ok(paid.sources.includes('Registro incassi · Calendario · dati fittizi'));
+  next='risposta_senza_dati_studio';
+  const greeting=await ask('Ciao');
+  assert.match(greeting.content,/Ciao, come posso aiutarti/);
+  assert.deepEqual(greeting.sources,[]);
 });
 
 test('l’unica cliente visibile si risolve senza nome e i dettagli provengono dal Calendario',async()=>{
