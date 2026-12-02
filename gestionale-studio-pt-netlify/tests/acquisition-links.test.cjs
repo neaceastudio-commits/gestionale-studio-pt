@@ -29,10 +29,24 @@ test('un lead Nutrizione riceve soltanto il link nutrizionale', () => {
   assert.equal(links[0].url, 'https://anamnesi-nutrizione.netlify.app/?id=acq_nutri');
 });
 
-test('un lead misto riceve i due moduli separati', () => {
+test('un lead Nutrizione e PT riceve un solo link con il percorso PT selezionato', () => {
   const links = evaluate(`linksAnamnesi({id:'acq_both',servizi:'PT,Nutrizione'})`);
-  assert.equal(links.length, 2);
-  assert.deepEqual(Array.from(links, item => item.label), ['Personal training', 'Nutrizione']);
+  assert.equal(links.length, 1);
+  assert.equal(links[0].label, 'Nutrizione + Personal Training');
+  assert.equal(links[0].url, 'https://anamnesi-nutrizione.netlify.app/?percorso=pt');
+});
+
+test('un lead Nutrizione e Coaching riceve un solo link con Coaching selezionato', () => {
+  const links = evaluate(`linksAnamnesi({id:'acq_both',servizi:'Nutrizione,Coaching online'})`);
+  assert.equal(links.length, 1);
+  assert.equal(links[0].label, 'Nutrizione + Coaching a distanza');
+  assert.equal(links[0].url, 'https://anamnesi-nutrizione.netlify.app/?percorso=coaching');
+});
+
+test('uno storico con entrambi i servizi aggiuntivi riceve il selettore del percorso', () => {
+  const links = evaluate(`linksAnamnesi({id:'acq_all',servizi:'PT,Nutrizione,Coaching online'})`);
+  assert.equal(links.length, 1);
+  assert.equal(links[0].url, 'https://anamnesi-nutrizione.netlify.app/');
 });
 
 test('un lead Coaching riceve il modulo Coaching', () => {

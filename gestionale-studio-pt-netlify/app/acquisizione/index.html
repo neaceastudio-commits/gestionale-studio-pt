@@ -1183,7 +1183,23 @@ function apriScheda(id){
 function sr(l,v){if(!v)return'';return`<div class="sb-row"><span class="sb-label">${escapeHtml(l)}</span><span class="sb-val">${escapeHtml(v)}</span></div>`}
 
 function linkAnamnesi(base,c){const url=new URL(base);url.searchParams.set('id',c.id);return url.toString()}
-function linksAnamnesi(c){const srv=normSrv(c?.servizi);const links=[];if(srv.includes('PT')||!srv.length)links.push({label:'Personal training',url:linkAnamnesi(ANAMNESI_PT_URL,c)});if(srv.includes('Nutrizione'))links.push({label:'Nutrizione',url:linkAnamnesi(ANAMNESI_NUTRIZIONE_URL,c)});if(srv.some(s=>s.toLowerCase().includes('coach')))links.push({label:'Coaching online',url:linkAnamnesi(ANAMNESI_COACHING_URL,c)});return links}
+function linksAnamnesi(c){
+  const services=normSrv(c?.servizi);
+  const hasPt=services.includes('PT');
+  const hasNutrition=services.includes('Nutrizione');
+  const hasCoaching=services.some(service=>service.toLowerCase().includes('coach'));
+  if(hasNutrition&&(hasPt||hasCoaching)){
+    const url=new URL(ANAMNESI_NUTRIZIONE_URL);
+    if(hasPt&&hasCoaching)return [{label:'Nutrizione e allenamento',url:url.toString()}];
+    url.searchParams.set('percorso',hasPt?'pt':'coaching');
+    return [{label:hasPt?'Nutrizione + Personal Training':'Nutrizione + Coaching a distanza',url:url.toString()}];
+  }
+  const links=[];
+  if(hasPt||!services.length)links.push({label:'Personal training',url:linkAnamnesi(ANAMNESI_PT_URL,c)});
+  if(hasNutrition)links.push({label:'Nutrizione',url:linkAnamnesi(ANAMNESI_NUTRIZIONE_URL,c)});
+  if(hasCoaching)links.push({label:'Coaching online',url:linkAnamnesi(ANAMNESI_COACHING_URL,c)});
+  return links;
+}
 async function inviaAnamnesi(){
   const c=acquisizioni.find(x=>x.id===idCorrente);if(!c)return;
   const links=linksAnamnesi(c);const nome=String(c.nome||'').trim();
