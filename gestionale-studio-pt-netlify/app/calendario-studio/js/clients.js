@@ -5,6 +5,12 @@
 
 const Clients = (() => {
   let viewMode = 'active';
+  const alertCategories = {
+    packages: 'Pacchetti e residui',
+    schedule: 'Programmazione',
+    renewals: 'Rinnovi',
+    payments: 'Pagamenti',
+  };
   function parseDate(dateStr) {
     const parts = String(dateStr || '').split('-').map(Number);
     if (parts.length !== 3 || parts.some(n => !Number.isFinite(n))) return null;
@@ -97,34 +103,34 @@ const Clients = (() => {
     }
 
     const alertDetails = [];
-    const addAlert = (id, label, explanation, solution, action, actionLabel) =>
-      alertDetails.push({ id, label, explanation, solution, action, actionLabel });
-    if (hasPackage && total <= 0) addAlert('missing-total', 'Sessioni totali mancanti',
+    const addAlert = (category, id, label, explanation, solution, action, actionLabel) =>
+      alertDetails.push({ category, id, label, explanation, solution, action, actionLabel });
+    if (hasPackage && total <= 0) addAlert('packages', 'missing-total', 'Sessioni totali mancanti',
       'Il cliente ha un pacchetto, ma non è indicato un numero valido di sedute acquistate. Il residuo non può essere verificato.',
       'Controlla il pacchetto acquistato e imposta le sessioni totali in “Modifica pacchetto”. Non usare le sedute dello storico come totale del ciclo attuale.', 'edit', 'Apri Modifica pacchetto');
-    if (serviceMetrics.needsCycleSetup) addAlert('cycle', 'Conferma il ciclo corrente',
+    if (serviceMetrics.needsCycleSetup) addAlert('packages', 'cycle', 'Conferma il ciclo corrente',
       'È stato rilevato un rinnovo precedente, ma la separazione del ciclo corrente dallo storico deve ancora essere confermata.',
       'Nel quadro pacchetto verifica la data di inizio e le sedute acquistate, poi usa “Conferma separazione”. Se i dati non corrispondono al pacchetto acquistato, correggili prima di confermare.', 'lessons', 'Verifica il ciclo');
-    if (residualMismatch) addAlert('residual', `Residuo da riallineare: salvato ${storedRemaining}, corretto ${computedRemaining}`,
+    if (residualMismatch) addAlert('packages', 'residual', `Residuo da riallineare: salvato ${storedRemaining}, corretto ${computedRemaining}`,
       `Il residuo salvato (${storedRemaining}) è diverso da quello calcolato dalle sedute e dalle rettifiche del ciclo (${computedRemaining}).`,
       'Verifica prima il ciclo, gli stati delle sedute e le eventuali assenze scalate o rettifiche nel quadro pacchetto. Se il conteggio è corretto, nella lista Clienti usa “Allinea residuo”.', 'lessons', 'Controlla sedute e residuo');
-    if (total > 0 && remaining <= 2 && remaining > 0) addAlert('almost-finished', 'Pacchetto quasi finito',
+    if (total > 0 && remaining <= 2 && remaining > 0) addAlert('renewals', 'almost-finished', 'Pacchetto quasi finito',
       `Restano ${remaining} sedute da utilizzare nel ciclo corrente. È un promemoria per organizzare la prosecuzione.`,
       'Concorda con il cliente se proseguire. Controlla il rinnovo previsto nel quadro pacchetto oppure prepara il rinnovo da “Pagamenti e rinnovo”. Confermare il rinnovo non equivale a registrare un incasso.', 'finance', 'Apri pagamenti e rinnovo');
-    if (toSchedule > 0) addAlert('to-schedule', `${toSchedule} da programmare`,
+    if (toSchedule > 0) addAlert('schedule', 'to-schedule', `${toSchedule} da programmare`,
       `${toSchedule} sedute del residuo del ciclo non sono ancora coperte da prenotazioni.`,
       'Controlla prima se ci sono appuntamenti già in agenda fuori dal ciclo. Nel quadro pacchetto puoi includerli, quando consentito, oppure usare “Genera mancanti”. Per la coppia PT 1:2 verifica entrambi i partecipanti prima di programmare.', 'lessons', 'Apri la programmazione');
-    if (overPlanned > 0) addAlert('over-planned', `${overPlanned} oltre pacchetto`,
+    if (overPlanned > 0) addAlert('schedule', 'over-planned', `${overPlanned} oltre pacchetto`,
       `Il conteggio delle sedute consumate e programmate supera di ${overPlanned} il totale acquistato nel ciclo.`,
       'Controlla le singole sedute, gli stati e il ciclo associato. Correggi eventuali duplicati o prenotazioni errate; se le sedute appartengono a un rinnovo, verifica il rinnovo prima di intervenire. Non aumentare il totale senza riscontro del pacchetto acquistato.', 'lessons', 'Verifica le singole sedute');
-    if (remaining > 0 && !next) addAlert('no-next', 'Nessun prossimo appuntamento',
+    if (remaining > 0 && !next) addAlert('schedule', 'no-next', 'Nessun prossimo appuntamento',
       'Ci sono sedute residue, ma nessuna prenotazione del ciclo corrente da oggi in avanti.',
       'Concorda la prossima data con il cliente e prenotala dal quadro pacchetto. Verifica anche eventuali lezioni rimaste “Prenotato” in date passate. Se il percorso è in pausa, l’avviso può restare come promemoria.', 'lessons', 'Controlla gli appuntamenti');
-    if (total > 0 && completed >= total) addAlert('completed', 'Pacchetto completato',
+    if (total > 0 && completed >= total) addAlert('renewals', 'completed', 'Pacchetto completato',
       'Le sedute segnate come fatte nel ciclo hanno raggiunto il totale acquistato. È un’informazione sulla conclusione del pacchetto.',
       'Se il cliente prosegue, verifica il rinnovo previsto o prepara quello successivo. Se non prosegue, usa “Non rinnova” per conservarlo nello storico. Controlla separatamente gli eventuali pagamenti aperti.', 'finance', 'Apri pagamenti e rinnovo');
     if (!(typeof App !== 'undefined' && App.isPortalPtMode?.()) && finance.balance > 0) {
-      addAlert('payment', `Pagamento aperto: ${new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(finance.balance)}`,
+      addAlert('payments', 'payment', `Pagamento aperto: ${new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(finance.balance)}`,
         'Il valore del ciclo non risulta interamente coperto dagli incassi registrati o associati. L’avviso descrive il saldo presente nel gestionale.',
         'In “Pagamenti” controlla gli incassi del ciclo e il riscontro con Scadenze. Se il pagamento è già in Scadenze, associalo al ciclo; altrimenti registra soltanto l’incasso effettivamente ricevuto. Una fattura o la conferma di un rinnovo non attestano un pagamento.', 'finance', 'Verifica i pagamenti');
     }
@@ -191,11 +197,29 @@ const Clients = (() => {
     return clients.map(client => ({ client, metrics: getPackageMetrics(client, appointmentsByClient.get(client.id) ?? []) }));
   }
 
+  function alertClientCount(count) {
+    return `${count} ${count === 1 ? 'cliente' : 'clienti'}`;
+  }
+
   function openAlertSummary() {
-    const items = collectPackageMetrics(visibleAlertClients()).filter(item => item.metrics.alerts.length);
+    const items = collectPackageMetrics(visibleAlertClients()).filter(({ metrics }) => metrics?.alertDetails.length);
+    const sections = Object.entries(alertCategories).map(([category, label]) => {
+      const clients = items.map(({ client, metrics }) => ({
+        client,
+        alerts: metrics.alertDetails.filter(alert => alert.category === category),
+      })).filter(({ alerts }) => alerts.length);
+      if (!clients.length) return '';
+      return `<section class="package-alert-category" aria-label="${label}">
+        <div class="package-alert-category-header"><h4>${label}</h4><small>${alertClientCount(clients.length)}</small></div>
+        <ul class="package-alert-category-clients" role="list">
+          ${clients.map(({ client, alerts }) => `<li><strong class="package-alert-client">${escapeHtml(`${client.nome} ${client.cognome}`)}</strong><div class="package-alert-tags">${alerts.map(alert => alertButton(client, alert)).join('')}</div></li>`).join('')}
+        </ul>
+      </section>`;
+    }).join('');
     UI.openModal(`<div class="modal-header"><h3>Alert gestione</h3><button class="modal-close" aria-label="Chiudi" onclick="UI.closeModal()">×</button></div>
-      <div class="modal-body package-alert-guide"><p>${items.length} clienti con avvisi. Seleziona un alert per leggerne il significato e le possibili azioni.</p>
-      ${items.map(({ client, metrics }) => `<section><h4>${escapeHtml(`${client.nome} ${client.cognome}`)}</h4><div class="package-alert-tags">${metrics.alertDetails.map(alert => alertButton(client, alert)).join('')}</div></section>`).join('') || '<p>Nessun pacchetto richiede attenzione.</p>'}</div>`);
+      <div class="modal-body package-alert-guide">${sections
+        ? `<p>${alertClientCount(items.length)} con avvisi. Seleziona un alert per leggere le possibili azioni.</p>${sections}`
+        : '<p>Nessun pacchetto richiede attenzione.</p>'}</div>`);
   }
 
   function openAlerts(clientId, alertId = '') {
