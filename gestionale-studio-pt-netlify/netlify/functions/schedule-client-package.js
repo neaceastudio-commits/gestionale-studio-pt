@@ -2,6 +2,7 @@
 
 const crypto = require('crypto');
 const planner = require('./lib/package-calendar-planner');
+const { activatePair } = require('./lib/acquisition-pair-activation');
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://cdywqyqqmjhgkzwrrixc.supabase.co';
 const SUPABASE_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -185,6 +186,16 @@ exports.handler = async event => {
     const input = JSON.parse(event.body || '{}');
     const session = await assertOwnerSession(input.accessToken);
     if (!session) return response(401, { success: false, error: 'Sessione Direzione non valida o scaduta' });
+
+    if (input.operation === 'activate_pair') {
+      try {
+        const result = await activatePair(input, session, supabaseRequest);
+        return response(result.status, result.body);
+      } catch (error) {
+        console.error('[acquisition-pair-activation]', error);
+        return response(503, { success: false, error: 'Conferma non disponibile. Riprova dalla stessa finestra.' });
+      }
+    }
 
     const clientId = String(input.clientId || '').trim();
     const startDate = String(input.startDate || '').slice(0, 10);

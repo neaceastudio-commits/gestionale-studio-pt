@@ -19,6 +19,13 @@
   let busy = false;
   let previewed = null;
   let previewEpoch = 0;
+  let pairPreview = null;
+  let pairRequest = null;
+  const isPair = () => document.getElementById('conf-package')?.value === 'PT 1:2';
+  const labelForOperator = id => {
+    const operator = staffAll.find(person => person.id === id);
+    return operator ? [operator.nome, operator.cognome].filter(Boolean).join(' ') : id;
+  };
   function ownerId() { try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || '{}').operatorId || ''; } catch (_) { return ''; } }
   function pendingPlans() { return JSON.parse(localStorage.getItem(PENDING_KEY) || '{}'); }
   function remember(plan) {
@@ -99,7 +106,7 @@
         const checkbox = label.querySelector('input[type="checkbox"]');
         if (!checkbox) return null;
         const timeInput = label.querySelector('input[data-neacea-day-time]');
-        return { label, checkbox, timeInput, durationInput: label.querySelector('select[data-neacea-day-duration]') };
+        return { label, checkbox, timeInput, durationInput: label.querySelector('select[data-neacea-day-duration]'), operatorInput: label.querySelector('select[data-neacea-day-operator]') };
       })
       .filter(Boolean);
   }
@@ -113,6 +120,8 @@
     style.textContent = `
       #conf-days{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important}
       #conf-days label{display:grid!important;grid-template-columns:22px 1fr 90px 92px;align-items:center;gap:7px!important;border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 9px;background:var(--bg2)}
+      #conf-days [data-neacea-day-operator]{grid-column:2 / -1;font-size:12px}
+      #conf-days [data-neacea-day-operator][hidden]{display:none}
       #conf-days select[data-neacea-day-duration]{min-width:0;padding:6px;font-size:12px}
       #conf-days input[data-neacea-day-time]{min-width:0;padding:6px 7px;font-size:12px}
       #conf-days input[data-neacea-day-time]:disabled{opacity:.45;background:var(--bg)}
@@ -150,6 +159,14 @@
       duration.addEventListener('change', () => { refreshScheduleSummary(); refreshPtMirror(); });
       checkbox.addEventListener('change', () => { duration.disabled = !checkbox.checked; });
       label.appendChild(duration);
+      const operator = document.createElement('select');
+      operator.setAttribute('data-neacea-day-operator', '1');
+      operator.setAttribute('aria-label', `PT ${checkbox.value}`);
+      operator.hidden = true;
+      operator.disabled = true;
+      operator.addEventListener('click', event => event.stopPropagation());
+      checkbox.addEventListener('change', () => { operator.disabled = !checkbox.checked; });
+      label.appendChild(operator);
     });
 
     const help = document.createElement('div');
@@ -173,8 +190,9 @@
 
   function resetDayTimes() {
     const fallback = defaultTimeForCurrentLead();
-    scheduleRows().forEach(({ checkbox, timeInput, durationInput }) => {
+    scheduleRows().forEach(({ checkbox, timeInput, durationInput, operatorInput }) => {
       checkbox.checked = false;
+      if (operatorInput) { operatorInput.value = ''; operatorInput.disabled = true; }
       if (durationInput) { durationInput.value = '60'; durationInput.disabled = true; }
       if (timeInput) {
         timeInput.value = fallback;
@@ -182,6 +200,123 @@
       }
     });
     refreshScheduleSummary();
+  }
+
+  function setPairFields(reset = false) {
+    const fields = document.getElementById('conf-pair-fields');
+    if (!fields) return;
+    const pair = isPair();
+    fields.hidden = !pair;
+    document.getElementById('conf-pt-label').textContent = pair ? 'PT referente della coppia' : 'PT assegnato';
+    document.querySelector('#mo-conferma .modal-title').textContent = pair ? 'Attiva coppia PT 1:2' : 'Attiva cliente';
+    if (reset) {
+      const current = currentLead();
+      const others = acquisizioni.filter(lead => lead.id !== current?.id &&
+        isActivePtLead(lead) && normSrv(lead.servizi).includes('PT'));
+      const partners = document.getElementById('conf-pair-lead');
+      partners.replaceChildren(new Option('Seleziona secondo lead', ''), ...others.map(lead =>
+        new Option([lead.nome, lead.cognome].filter(Boolean).join(' '), lead.id)));
+      document.getElementById('conf-pair-amount').value = '';
+      document.getElementById('conf-pair-payment').value = 'Da pagare';
+      const operators = staffAll.filter(operator => staffRoles(operator).some(role => /^(pt|personal_trainer|personal trainer)$/i.test(role)));
+      scheduleRows().forEach(({ operatorInput }) => {
+        operatorInput.replaceChildren(new Option('Seleziona PT della seduta', ''), ...operators.map(operator =>
+          new Option(labelForOperator(operator.id), operator.id)));
+      });
+      pairRequest = null;
+    }
+    scheduleRows().forEach(({ checkbox, operatorInput }) => {
+      operatorInput.hidden = !pair;
+      operatorInput.disabled = !pair || !checkbox.checked;
+    });
+  }
+
+  function showPairError(message = '') {
+    const alert = document.getElementById('conf-pair-error');
+    if (!alert) return;
+    alert.textContent = message;
+    alert.hidden = !message;
+  }
+
+  function pairInput() {
+    const first = currentLead();
+    const partner = acquisizioni.find(lead => lead.id === document.getElementById('conf-pair-lead').value);
+    const get = id => document.getElementById(id).value;
+    const schedule = scheduleRows().filter(row => row.checkbox.checked).map(row => ({
+      weekday: row.checkbox.value,
+      time: row.timeInput.value,
+      durationMin: Number(row.durationInput.value),
+      operatorId: row.operatorInput.value,
+    }));
+    if (!first || !partner || first.id === partner.id) throw Error('Seleziona il secondo lead PT.');
+    if (!get('conf-tipo') || !get('conf-pt') || !get('conf-data')) throw Error('Completa abbonamento, PT referente e data di inizio.');
+    const total = Number(get('conf-sess-tot'));
+    const used = Number(get('conf-sess-used'));
+    if (!Number.isInteger(total) || total < 1 || total > 100 || !Number.isInteger(used) || used < 0 || used >= total) {
+      throw Error('Indica da 1 a 100 sedute e lascia almeno una seduta da programmare.');
+    }
+    if (!schedule.length || schedule.some(day => !day.time || !day.operatorId)) throw Error('Seleziona almeno un giorno e indica orario e PT per ogni giorno.');
+    const leads = [
+      { lead: first, amount: get('conf-importo'), paymentStatus: get('conf-pagamento') },
+      { lead: partner, amount: get('conf-pair-amount'), paymentStatus: get('conf-pair-payment') },
+    ].map(({ lead, amount, paymentStatus }) => ({
+      id: lead.id, updatedAt: lead.updatedAt, notes: buildClientAnamnesisNotes(lead), amount: Number(amount), paymentStatus,
+    }));
+    if (leads.some(lead => lead.amount < 0)) throw Error('Gli importi devono essere pari o superiori a zero.');
+    return { operation: 'activate_pair', startDate: get('conf-data'), referentId: get('conf-pt'),
+      packageType: get('conf-tipo'), total, used, leads, schedule };
+  }
+
+  async function executePair(btn) {
+    busy = true;
+    btn.disabled = true;
+    const fields = document.getElementById('conf-new-client-fields');
+    fields.inert = true;
+    showPairError();
+    const epoch = previewEpoch;
+    try {
+      const input = pairInput();
+      const key = JSON.stringify(input);
+      if (pairRequest?.key !== key) pairRequest = { key, requestId: crypto.randomUUID() };
+      const confirmation = pairPreview?.key === key ? pairPreview.confirmation : undefined;
+      const response = await fetch(SCHEDULER_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...input, accessToken: sessionToken(), requestId: pairRequest.requestId, dryRun: !confirmation, confirmation }),
+      });
+      const result = await response.json();
+      if (epoch !== previewEpoch) return;
+      if (!response.ok || !result.success) {
+        if (result.code === 'preview_changed') { pairPreview = null; document.getElementById('conf-plan-preview').hidden = true; }
+        const conflicts = (result.conflicts || []).map(slot =>
+          `${confSlotLabel(slot.date, slot.startTime)} · ${labelForOperator(slot.operatorId)} · ${slot.reasons.map(reason => REASON_LABELS[reason] || reason).join(', ')}`);
+        throw Error([result.error || 'Attivazione in coppia non riuscita.', ...conflicts].join('\n'));
+      }
+      if (!confirmation) {
+        pairPreview = { key, confirmation: result.confirmation };
+        renderPreview(document.getElementById('conf-plan-preview'), {
+          confirmation: result.confirmation,
+          plan: { warnings: result.confirmation.warnings },
+          paired: true,
+        });
+        document.getElementById('conf-plan-preview').scrollIntoView({ block: 'start' });
+        return;
+      }
+      if (result.sessionsRemainingChanged !== false || result.created !== confirmation.slots.length) throw Error('Conferma incompleta. Riprova dalla stessa finestra.');
+      closeMo('mo-conferma');
+      pairPreview = null;
+      pairRequest = null;
+      await carica();
+      showView('lista');
+      showToast(`Coppia attivata · ${result.created} sedute condivise programmate`, 'success');
+    } catch (error) {
+      if (epoch === previewEpoch) showPairError(error.message || 'Conferma non disponibile. Riprova dalla stessa finestra.');
+    } finally {
+      busy = false;
+      fields.inert = false;
+      btn.disabled = false;
+      if (isPair()) btn.textContent = pairPreview ? `Attiva la coppia e programma ${pairPreview.confirmation.slots.length} sedute` : 'Mostra le sedute';
+    }
   }
 
   function selectedSchedule() {
@@ -235,11 +370,13 @@
   }
 
   function invalidatePreview() {
-    previewed = null; previewEpoch++;
+    previewed = null; pairPreview = null; previewEpoch++;
+    showPairError();
     const box = document.getElementById('conf-plan-preview'); if (box) box.hidden = true;
     if (!busy && !clienteEsistenteConferma && PT_PACKAGES.has(document.getElementById('conf-package')?.value)) document.getElementById('btn-conf').textContent = 'Mostra le sedute';
   }
   function previewKey(plan) { return JSON.stringify({ leadId: plan.leadId, packageType: plan.packageType, ptId: plan.ptId, startDate: plan.startDate, schedule: plan.schedule, activation: plan.activation }); }
+  const REASON_LABELS = { operator: 'PT occupato', client: 'Cliente occupato', room_capacity: 'Capienza sala', operator_unavailable: 'Fuori disponibilità / apertura' };
   function renderPreview(box, result) {
     box.replaceChildren(); box.hidden = false;
     const slots = result.confirmation.slots;
@@ -248,17 +385,16 @@
     heading.textContent = `${slots.length} sedute da creare · ${dateLabel(slots[0]?.date)} → ${dateLabel(slots.at(-1)?.date)}`;
     box.appendChild(heading);
     const table = document.createElement('table'); table.style.cssText = 'width:100%;font-size:12px;border-collapse:collapse';
-    const header = document.createElement('tr'); for (const text of ['Data e ora', 'Durata', 'Avvisi']) { const th = document.createElement('th'); th.style.textAlign = 'left'; th.textContent = text; header.appendChild(th); } table.appendChild(header);
-    const labels = { operator: 'PT occupato', client: 'Cliente occupato', room_capacity: 'Capienza sala', operator_unavailable: 'Fuori disponibilità / apertura' };
+    const header = document.createElement('tr'); for (const text of (result.paired ? ['Data e ora', 'PT', 'Durata', 'Avvisi'] : ['Data e ora', 'Durata', 'Avvisi'])) { const th = document.createElement('th'); th.style.textAlign = 'left'; th.textContent = text; header.appendChild(th); } table.appendChild(header);
     for (const slot of slots) {
       const row = document.createElement('tr');
-      const reasons = (result.plan.warnings || []).filter(w => w.date === slot.date && w.time === slot.startTime).flatMap(w => w.reasons).map(r => labels[r] || r);
-      for (const value of [confSlotLabel(slot.date, slot.startTime), `${slot.durationMin} min`, reasons.length ? `⚠ ${reasons.join(' · ')}` : '']) { const cell = document.createElement('td'); cell.style.cssText = 'padding:6px 3px;border-bottom:1px solid var(--border)'; cell.textContent = value; row.appendChild(cell); }
+      const reasons = (result.plan.warnings || []).filter(w => w.date === slot.date && w.time === slot.startTime).flatMap(w => w.reasons).map(r => REASON_LABELS[r] || r);
+      for (const value of [confSlotLabel(slot.date, slot.startTime), ...(result.paired ? [labelForOperator(slot.operatorId)] : []), `${slot.durationMin} min`, reasons.length ? `⚠ ${reasons.join(' · ')}` : '']) { const cell = document.createElement('td'); cell.style.cssText = 'padding:6px 3px;border-bottom:1px solid var(--border)'; cell.textContent = value; row.appendChild(cell); }
       table.appendChild(row);
     }
     box.appendChild(table);
     const note = document.createElement('p'); note.style.cssText = 'font-size:12px;line-height:1.5';
-    note.textContent = result.plan.flexMode ? 'Modalità flessibile: i conflitti sono informativi. Verranno create queste date e questi orari, senza scalare il residuo.' : 'Verranno create soltanto le sedute mostrate. Il residuo non cambia.';
+    note.textContent = result.paired ? 'Ogni appuntamento include entrambi i clienti. Le lezioni scalano alla chiusura della seduta.' : result.plan.flexMode ? 'Modalità flessibile: i conflitti sono informativi. Verranno create queste date e questi orari, senza scalare il residuo.' : 'Verranno create soltanto le sedute mostrate. Il residuo non cambia.';
     if (result.plan.skipped?.length) note.textContent += ` ${result.plan.skipped.length} date non disponibili escluse: verifica l’elenco prima di confermare.`;
     box.appendChild(note);
   }
@@ -305,6 +441,7 @@
     originalOpenConfirmation(id);
     setTimeout(() => {
       ensureScheduleUi();
+      setPairFields(true);
       resetDayTimes();
       invalidatePreview();
     }, 0);
@@ -318,7 +455,14 @@
       if (timeInput) timeInput.disabled = !checkbox.checked;
       if (durationInput) durationInput.disabled = !checkbox.checked;
     });
+    setPairFields();
     refreshScheduleSummary();
+  };
+
+  const originalRefreshPtMirror = refreshPtMirror;
+  refreshPtMirror = function integratedRefreshPtMirror(force) {
+    if (isPair()) { document.getElementById('pt-mirror').style.display = 'none'; return; }
+    return originalRefreshPtMirror(force);
   };
 
   const originalSelectMirror = selectPtFromMirror;
@@ -338,6 +482,7 @@
   eseguiConferma = async function integratedExecuteConfirmation() {
     ensureScheduleUi();
     if (busy) return;
+    if (isPair() && !clienteEsistenteConferma) return executePair(document.getElementById('btn-conf'));
     const pending = pendingPlans()[idConferma];
     if (pending) {
       busy = true;
