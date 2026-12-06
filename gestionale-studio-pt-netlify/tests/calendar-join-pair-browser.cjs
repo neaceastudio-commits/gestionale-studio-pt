@@ -15,6 +15,7 @@ const {chromium}=require(require.resolve('playwright',{paths:[path.join(root,'to
  await page.route('**/*',async route=>{const req=route.request(),u=new URL(req.url());
   if(u.hostname.startsWith('fonts.'))return route.fulfill({body:''});
   if(u.pathname.endsWith('calendar-private-data'))return require('./helpers/calendar-private-route.cjs').fulfill(route,f);
+  if(u.pathname.endsWith('calendar-agent-readonly')&&u.searchParams.get('view')==='appearance')return route.fulfill({json:{theme:{}}});
   if(u.pathname.endsWith('calendar-runtime'))return route.fulfill({json:{CALENDAR_FLEX_MODE:true}});
   if(u.pathname.endsWith('whatsapp-agenda')||u.pathname.endsWith('calendar-client-finance'))return route.fulfill({status:403,json:{error:'disabled'}});
   if(u.pathname.endsWith('apple-caldav-link'))return route.fulfill({json:{eligible:false}});
@@ -36,7 +37,7 @@ const {chromium}=require(require.resolve('playwright',{paths:[path.join(root,'to
  const after=await f.all('appointments');assert.equal(after.length,before.length);for(const row of after.filter(a=>a.id.startsWith('solo-'))){assert.equal(row.service_id,'pt12');assert.deepEqual(row.client_ids,['b','a']);}
  await page.reload();await page.waitForFunction(()=>State.getAppointments().filter(a=>a.id.startsWith('solo-')&&a.serviceId==='pt12'&&a.clientIds.length===2).length===2);
  assert.deepEqual(errors,[]);
- const bad={operation:'join_pair_sessions',accessToken:'PT',calendarRevision:'20261111-package-suspension-v1',payload:requests[1].payload};assert.equal((await handler({httpMethod:'POST',body:JSON.stringify(bad)})).statusCode,403);
+ const bad={operation:'join_pair_sessions',accessToken:'PT',calendarRevision:requests[1].calendarRevision,payload:requests[1].payload};assert.equal((await handler({httpMethod:'POST',body:JSON.stringify(bad)})).statusCode,403);
  assert.equal((await handler({httpMethod:'POST',body:JSON.stringify({...bad,accessToken:'OWNER',calendarRevision:'old'})})).statusCode,409);
  console.log('PASS pair Continue: existing bookings offered, inline error, read-only preview, rollback, lost-response retry, independent readback, reload, same IDs and balances; real local SQL. Assets: '+(process.env.CALENDAR_ASSET_ORIGIN||'local candidate'));
 }finally{await browser?.close();await f.close()}})().catch(e=>{console.error(e);process.exitCode=1});

@@ -1263,7 +1263,7 @@ const App = {
     const pkgCheckboxes = Object.keys(CONFIG.PACKAGE_SERVICE_MAP).map(p => {
       const svcs = CONFIG.PACKAGE_SERVICE_MAP[p].map(id => CONFIG.SERVICES[id]?.label).filter(Boolean);
       return `<label class="checkbox-label">
-        <input type="checkbox" name="pkg" value="${p}" ${curPkgs.includes(p)?'checked':''} onchange="App._onPackageChange()">
+        <input type="checkbox" name="pkg" value="${p}" ${curPkgs.includes(p)?'checked':''} onchange="App._onPackageChange(this)">
         <span>${p} <small style="color:var(--text3)">(${svcs.join(', ')})</small></span>
       </label>`;
     }).join('');
@@ -1410,7 +1410,12 @@ const App = {
     return false;
   },
 
-  _onPackageChange() {
+  _onPackageChange(changed) {
+    if (changed?.checked && ['PT 1:1', 'PT 1:2'].includes(changed.value)) {
+      const other = changed.value === 'PT 1:1' ? 'PT 1:2' : 'PT 1:1';
+      const previousFormat = document.querySelector(`input[name="pkg"][value="${other}"]`);
+      if (previousFormat) previousFormat.checked = false;
+    }
     const checked = [...document.querySelectorAll('input[name="pkg"]:checked')].map(el => el.value);
     const preview = document.getElementById('package-calendar-preview');
     if (!preview) return;
@@ -1516,7 +1521,15 @@ const App = {
       if (document.getElementById('view-clients')?.classList.contains('active')) Clients.render();
       UI.showToast(clientId ? 'Cliente aggiornato' : 'Cliente salvato', 'success');
       if (document.getElementById('view-situation')?.classList.contains('active')) ClientJourney.load();
-      if (correctSessions) PTSessionCorrection.open(confirmed.id);
+      if (correctSessions) {
+        PTSessionCorrection.open(confirmed.id);
+      } else if (currentClient && !App.isPortalPtMode() && confirmed.sessionsRemaining > 0) {
+        const previousFormat = App._packageServiceId(currentClient);
+        const currentFormat = App._packageServiceId(confirmed);
+        if (previousFormat !== currentFormat && [previousFormat, currentFormat].every(format => format === 'pt11' || format === 'pt12')) {
+          App.openPackageOverview(confirmed.id, {regenerate: true});
+        }
+      }
     } catch (error) {
       errorBox.textContent = 'Salvataggio non riuscito: ' + (error.message || error);
     } finally { App._clientSaveBusy = false; if (button?.isConnected) button.disabled = false; }
@@ -2118,11 +2131,13 @@ const App = {
     return groups;
   },
 
-  openPackageOverview(clientId) {
+  openPackageOverview(clientId, {regenerate = false} = {}) {
     if (!App.guardPackageManagement(clientId)) return;
     const client = State.getClients().find(c => c.id === clientId);
     if (!client) return;
-    if (App.isSummaryCalendar()) return App._openClientHistory(client);
+    if (App.isSummaryCalendar()) return regenerate
+      ? App.withCalendarHistory(() => App.openPackageOverview(clientId, {regenerate}))
+      : App._openClientHistory(client);
 
     const isArchived = client.active === false;
     const storedArchivedStatus = String(client.statoAbbonamento || client.stato_abbonamento || '').trim();
@@ -2618,7 +2633,7 @@ const App = {
         for (const [value, panel] of tables) panel.hidden = value !== key;
       });
     }
-    if (!isArchived && typeof PackageSchedule !== 'undefined') PackageSchedule.mount(client.id, document.getElementById('pkg-weekly-schedule'));
+    if (!isArchived && typeof PackageSchedule !== 'undefined') PackageSchedule.mount(client.id, document.getElementById('pkg-weekly-schedule'), {regenerate});
     if (!isArchived && !App.isPortalPtMode() && typeof SharedFinance !== 'undefined') SharedFinance.mount(client.id);
     if (!isArchived && !App.isPortalPtMode()) App._updateRenewalPlanPreview();
     if (!isArchived && !App.isPortalPtMode() && typeof ExpectedRenewals !== 'undefined') ExpectedRenewals.attachPackage(client.id);
