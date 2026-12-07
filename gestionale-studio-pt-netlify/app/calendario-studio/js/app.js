@@ -1558,8 +1558,8 @@ const App = {
       appt.clientIds?.includes(clientId) &&
       App._isPtAppointment(appt)
     );
-    const individual = appointments.filter(appt => appt.clientIds.length === 1 && appt.operatorId && appt.operatorId === previousTrainerId);
-    return { individual, preserved: appointments.length - individual.length };
+    return appointments.filter(appt => ['pt11', 'pt12', 'circuit'].includes(appt.serviceId) &&
+      appt.clientIds.length === 1 && appt.operatorId && appt.operatorId === previousTrainerId);
   },
 
   _refreshClientTransferSummary(clientId) {
@@ -1567,7 +1567,7 @@ const App = {
     const fromDate = document.getElementById('transfer-effective-date')?.value;
     if (!summary || !fromDate) return;
     const plan = App._clientTransferPlan(clientId, fromDate);
-    summary.textContent = `Anteprima: ${plan.individual.length} sedute del referente da riassegnare. ${plan.preserved} sedute condivise o con altro PT da conservare. Il server ricontrolla le assegnazioni alla decorrenza.`;
+    summary.textContent = `Prenotazioni individuali del referente da verificare: ${plan.length}. Le sedute già registrate, le sostituzioni e le sedute condivise conservano il PT assegnato. Il totale effettivo è confermato dal server alla decorrenza.`;
   },
 
   async _readClientTransferStatus(clientId) {
@@ -2571,7 +2571,7 @@ const App = {
           <h4 id="pkg-single-sessions">Singole sedute: date e orari</h4>
           <p>Modifica il PT degli appuntamenti, non il PT assegnato al cliente.</p>
           <p>Data e ora sono indipendenti per ogni riga. Puoi scegliere anche giorni diversi da quelli del pacchetto; restano i controlli sulla disponibilità del PT, del cliente e della sala.</p>
-          ${!App.isPortalPtMode() ? '<p>Cliente prestato: assegna la seduta al nuovo PT e abilitalo in “Condividi cliente con PT”. Potrà compilare carichi, ripetizioni e note; la scheda resta al referente. “Trasferisci PT” cambia invece il referente del cliente.</p>' : ''}
+          ${!App.isPortalPtMode() ? '<p>Per una sostituzione, assegna la seduta al PT che la svolgerà. Il sostituto può compilare carichi, ripetizioni e note della seduta assegnata. Per cambiare chi gestisce la scheda, usa “Trasferisci PT”.</p>' : ''}
           ${!isArchived && !App.isPortalPtMode() ? `
           <div class="package-panel" aria-label="Cambio orario multiplo">
             <h4>Cambia orario a più sedute</h4>

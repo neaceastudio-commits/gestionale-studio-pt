@@ -75,6 +75,8 @@ const recordPaymentSource = appSource.slice(
   ['Acquisizione assegna solo clienti ancora senza PT', acquisitionSource.includes('if(!currentPt&&p.ptId)patch.pt_assegnato=p.ptId;')],
   ['Trasferimento cliente riservato alla Direzione', appSource.includes('openTransferClient(clientId)') && appSource.includes('if (!App.guardStudioManagement()) return;')],
   ['Trasferimento delegato a un’operazione tracciata', appSource.includes("CalendarAudit.call('client_transfer', { ...payload, requestId: App._clientTransferRequest.id })") && calendarGateway.includes("db('rpc/calendar_pt_client_transfer'")],
+  ['Istruzioni indicano l’assegnazione della seduta al sostituto', appSource.includes('Per una sostituzione, assegna la seduta al PT che la svolgerà.')],
+  ['Anteprima distingue le prenotazioni da verificare dal totale confermato', appSource.includes('Prenotazioni individuali del referente da verificare:') && appSource.includes('Il totale effettivo è confermato dal server alla decorrenza.')],
   ['Anteprima del trasferimento limitata alle sedute individuali del referente', appSource.includes("appt.date >= fromDate") && appSource.includes("appt.status === 'prenotato'") && appSource.includes('appt.clientIds.length === 1 && appt.operatorId && appt.operatorId === previousTrainerId')],
   ['Comando trasferimento nascosto ai PT', clientsSource.includes("ptMode ? '' : `<button class=\"btn-icon-sm\" title=\"Trasferisci cliente a un altro PT\"")],
   ['Riepiloghi clienti contenuti nelle proprie colonne', clientsSource.includes('data-table client-data-table') && uiFixesSource.includes('.client-data-table .session-mini') && uiFixesSource.includes('white-space: normal;')],
