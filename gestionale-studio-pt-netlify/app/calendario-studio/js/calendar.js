@@ -413,7 +413,7 @@ const Calendar = (() => {
     const rooms = Object.values(CONFIG.ROOMS);
 
     const roomHeaders = rooms.map(r =>
-      `<th class="room-th">${r.label}<span class="room-th-max"> max ${r.max}</span></th>`
+      `<th class="room-th" role="columnheader">${r.label}<span class="room-th-max"> max ${r.max}</span></th>`
     ).join('');
 
     const rows = sat.map(s => {
@@ -427,7 +427,7 @@ const Calendar = (() => {
           const svc = Services.getService(a.serviceId);
           return svc && svc.room === r.id && !svc.isBlock && Services.overlaps(slot, a, false);
         });
-        return `<td class="room-cell">
+        return `<td class="room-cell" role="cell" data-label="${App._escapeHtml(r.label)}">
           <div class="room-cell-bar">
             <div class="room-bar-mini" style="width:${rd.pct}%;background:${color}"></div>
           </div>
@@ -453,8 +453,8 @@ const Calendar = (() => {
         ? `<span class="block-badge" title="${blocks.map(b => Services.operatorFullName(b.operatorId) + ': ' + (b.notes||'blocco')).join(', ')}">🚫 ${blocks.length}</span>`
         : '';
 
-      return `<tr class="room-row">
-        <td class="room-time">${s.time}<br><span class="room-time-end">${s.label.split('\u2013')[1] || ''}</span>${blockBadge}</td>
+      return `<tr class="room-row" role="row">
+        <td class="room-time" role="cell">${s.time}<br><span class="room-time-end">${s.label.split('\u2013')[1] || ''}</span>${blockBadge}</td>
         ${roomCells}
       </tr>`;
     }).join('');
@@ -462,9 +462,9 @@ const Calendar = (() => {
     panel.innerHTML = `
       <div class="view-header">
         <div class="nav-arrows">
-          <button class="btn btn-ghost btn-sm" onclick="Calendar.prevDay()">\u2039</button>
+          <button class="btn btn-ghost btn-sm" aria-label="Giorno precedente" onclick="Calendar.prevDay()">\u2039</button>
           <h2 class="view-title">Sale \u2014 ${italianDate(currentDate)}</h2>
-          <button class="btn btn-ghost btn-sm" onclick="Calendar.nextDay()">\u203a</button>
+          <button class="btn btn-ghost btn-sm" aria-label="Giorno successivo" onclick="Calendar.nextDay()">\u203a</button>
           <button class="btn btn-ghost btn-sm" onclick="Calendar.goToday()">Oggi</button>
         </div>
       </div>
@@ -474,9 +474,9 @@ const Calendar = (() => {
           <span class="card-subtitle">3 risorse indipendenti</span>
         </div>
         <div style="overflow-x:auto">
-          <table class="room-table">
-            <thead><tr><th>Orario</th>${roomHeaders}</tr></thead>
-            <tbody>${rows}</tbody>
+          <table class="room-table calendar-responsive-table" role="table">
+            <thead role="rowgroup"><tr role="row"><th role="columnheader">Orario</th>${roomHeaders}</tr></thead>
+            <tbody role="rowgroup">${rows}</tbody>
           </table>
         </div>
       </div>

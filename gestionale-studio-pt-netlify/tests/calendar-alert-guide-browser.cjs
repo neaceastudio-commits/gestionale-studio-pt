@@ -127,6 +127,20 @@ const { chromium } = require(require.resolve('playwright', { paths: [path.resolv
     await page.getByRole('heading', { name: 'Spiegazioni e soluzioni', exact: true }).waitFor();
     await page.screenshot({ path: '/tmp/neacea-calendar-alert-missing-mobile.png' });
 
+    await page.evaluate(() => UI.closeModal());
+    for (const [view, selector] of [
+      ['clients', '.client-data-table'], ['room', '.room-table'],
+      ['operators', '.data-table'], ['availability', '.pt-package-table'],
+    ]) {
+      await page.evaluate(name => Calendar.switchView(name), view);
+      const table = page.locator('#view-' + view + ' ' + selector);
+      await table.waitFor();
+      const bounds = await table.boundingBox();
+      assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 391, `${view} table fits the screen`);
+      assert.ok(await table.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `${view} table content fits its container`);
+    }
+    await page.evaluate(() => Calendar.switchView('clients'));
+
     // Existing PT permissions apply to guidance and its navigation as well.
     await page.evaluate(() => { UI.closeModal(); App.portalPt = { enabled: true, authorized: true, operator: { id: 'pt' } }; Clients.render(); Clients.openAlertSummary(); });
     assert.deepEqual(await categories.locator('h4').allTextContents(), ['Pacchetti e residui', 'Programmazione', 'Rinnovi']);

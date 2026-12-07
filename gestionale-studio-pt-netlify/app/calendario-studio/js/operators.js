@@ -22,37 +22,37 @@ const Operators = (() => {
         </button>
       </div>
       <div class="card">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Nome</th>
-              <th>Email</th>
-              <th>Ruoli</th>
-              <th>Stato</th>
-              <th>Azioni</th>
+        <table class="data-table staff-directory-table calendar-responsive-table" role="table">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader">Nome</th>
+              <th role="columnheader">Email</th>
+              <th role="columnheader">Ruoli</th>
+              <th role="columnheader">Stato</th>
+              <th role="columnheader">Azioni</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             ${ops.map(op => `
-              <tr class="${op.active ? '' : 'row-inactive'}">
-                <td>
+              <tr role="row" class="${op.active ? '' : 'row-inactive'}">
+                <td role="cell">
                   <div class="op-name-cell">
-                    <span class="op-avatar" style="background:${op.color}">${op.nome[0]}${op.cognome[0]}</span>
+                    <span class="op-avatar" style="background:${op.color}">${op.nome?.charAt(0) || ''}${op.cognome?.charAt(0) || ''}</span>
                     <span>${op.nome} ${op.cognome}</span>
                   </div>
                 </td>
-                <td class="text-muted">${op.email}</td>
-                <td>
+                <td class="text-muted" role="cell">${op.email}</td>
+                <td role="cell">
                   <div class="role-tags">
                     ${op.roles.map(r => `<span class="role-tag">${r}</span>`).join('')}
                   </div>
                 </td>
-                <td>
+                <td role="cell">
                   <span class="status-badge ${op.active ? 'status-attivo' : 'status-inattivo'}">
                     ${op.active ? 'Attivo' : 'Non attivo'}
                   </span>
                 </td>
-                <td>
+                <td role="cell">
                   <div class="action-btns">
                     <button class="btn-icon-sm" title="Modifica" onclick="Operators.openModal('${op.id}')">✏️</button>
                     <button class="btn-icon-sm" title="${op.active ? 'Disattiva' : 'Attiva'}" onclick="Operators.toggleActive('${op.id}')">

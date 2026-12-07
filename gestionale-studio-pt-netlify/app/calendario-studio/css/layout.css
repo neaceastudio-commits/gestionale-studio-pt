@@ -424,20 +424,6 @@
   #view-clients .client-management-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   #view-clients .client-header-actions { width: 100%; }
   #view-clients .client-view-tab, #view-clients .client-header-actions > button { min-height: 44px; }
-  .client-table-card .calendar-client-results { overflow-x: visible; }
-  .client-table-card .client-data-table { display: block; width: 100%; min-width: 0; }
-  .client-table-card .client-data-table thead { clip-path: inset(50%); position: absolute; width: 1px; height: 1px; overflow: hidden; }
-  .client-table-card .client-data-table tbody { display: grid; }
-  .client-table-card .client-data-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 10px; border-bottom: 1px solid var(--border); }
-  .client-table-card .client-data-table tbody td { width: auto; min-width: 0; padding: 6px 4px; border: 0; overflow-wrap: anywhere; }
-  .client-table-card .client-data-table tbody td:nth-child(1),
-  .client-table-card .client-data-table tbody td:nth-child(2),
-  .client-table-card .client-data-table tbody td:nth-child(n+5) { grid-column: 1 / -1; }
-  .client-table-card .sessions-cell { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 10px; }
-  .client-table-card .sessions-bar-wrap { width: 100%; min-width: 0; }
-  .client-table-card .session-mini { grid-column: 1 / -1; }
-  .client-table-card .action-btns { flex-wrap: wrap; }
-  .client-table-card .action-btns .btn-icon-sm { min-width: 44px; min-height: 44px; }
   .calendar-client-search { padding: 10px 12px; }
 
   #modal-overlay .modal-box { max-height: calc(100dvh - 16px); width: calc(100% - 16px); }
@@ -450,4 +436,89 @@
 
 @media (prefers-reduced-motion: reduce) {
   .topbar *, .calendar-day-entry, #modal-overlay * { transition: none; }
+}
+
+
+@media (max-width: 1100px) {
+  .topbar .calendar-more-toggle:has(+ .calendar-more-panel .topbar-tab.active) { background: #274c70; color: #fff; }
+  .client-table-card .calendar-client-results { overflow-x: visible; }
+  #view-clients .client-data-table { display: block; width: 100%; min-width: 0; }
+  #view-clients .client-data-table thead { clip-path: inset(50%); position: absolute; width: 1px; height: 1px; overflow: hidden; }
+  #view-clients .client-data-table tbody { display: grid; }
+  #view-clients .client-data-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 10px; border-bottom: 1px solid var(--border); }
+  #view-clients .client-data-table tbody td { width: auto; min-width: 0; padding: 6px 4px; border: 0; overflow-wrap: anywhere; }
+  #view-clients .client-data-table tbody td:nth-child(1),
+  #view-clients .client-data-table tbody td:nth-child(2),
+  #view-clients .client-data-table tbody td:nth-child(n+5) { grid-column: 1 / -1; }
+  .client-table-card .sessions-cell { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 10px; }
+  .client-table-card .sessions-bar-wrap { width: 100%; min-width: 0; }
+  .client-table-card .session-mini { grid-column: 1 / -1; }
+  .client-table-card .action-btns { flex-wrap: wrap; }
+  .client-table-card .action-btns .btn-icon-sm { min-width: 44px; min-height: 44px; }
+}
+
+@media (max-width: 1024px) {
+  :is(#view-room .room-table, #view-availability .pt-package-table, #view-operators .staff-directory-table, #modal-overlay .package-lesson-table .package-timeline-table) {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .calendar-responsive-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .calendar-responsive-table tbody { display: grid; }
+  .calendar-responsive-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .calendar-responsive-table tbody tr:last-child { border-bottom: 0; }
+  .calendar-responsive-table tbody td:nth-child(n) {
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .calendar-responsive-table td[data-label]::before {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--text2);
+    font-size: 11px;
+    font-weight: 800;
+    content: attr(data-label);
+  }
+  #view-operators .staff-directory-table td:is(:nth-child(-n+2), :last-child),
+  #view-availability .pt-package-table td:is([colspan], :first-child, :nth-child(2)),
+  #modal-overlay .package-lesson-table td:last-child { grid-column: 1 / -1; }
+  #view-operators .staff-directory-table .action-btns { flex-wrap: wrap; }
+  #view-operators .staff-directory-table .btn-icon-sm,
+  #modal-overlay .package-row-actions button { min-width: 44px; min-height: 44px; }
+  #view-availability .pt-package-table .pt-status { white-space: normal; }
+
+  #view-room .room-table tbody tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #view-room .room-time { grid-column: 1 / -1; background: var(--blue-xpale); padding: 6px 8px; border-radius: 6px; }
+  #view-room .room-time br { display: none; }
+  #view-room .room-time-end { margin: 0 0 0 4px; }
+  #view-room .room-cell { min-height: 0; }
+  #view-room .room-cell::before { min-height: 2.45em; }
+  #view-room .room-svc-tag { white-space: normal; }
+  #view-room .card-header { align-items: flex-start; flex-direction: column; }
+
+  .package-lesson-table .package-timeline-table input:not([type="checkbox"]),
+  .package-lesson-table .package-timeline-table select { width: 100%; min-width: 0; max-width: 100%; }
+}
+
+@media (max-width: 760px) {
+  :is(.main-content, #modal-overlay) select:not([multiple]) {
+    height: 44px;
+    max-width: 100%;
+    font-size: 16px;
+  }
 }

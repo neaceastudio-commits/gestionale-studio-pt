@@ -2217,30 +2217,30 @@ const App = {
         `<option value="${value}" ${PTSessionModel.statusValue(a)===value?'selected':''}>${label}</option>`
       ).join('');
       return `
-        <tr>
-          <td>
+        <tr role="row">
+          <td role="cell" data-label="Data">
             ${!App.isPortalPtMode() && canEditRow && isCurrentCycle && a.status === 'prenotato' && a.date >= today && a.clientIds?.length === 1 ? `<input type="checkbox" name="pkg-batch-session" onchange="App._updatePackageTimeBatchSummary()" value="${a.id}" aria-label="Seleziona seduta del ${a.date} alle ${a.startTime}">` : ''}
-            <input id="pkg-date-${a.id}" class="form-input package-date-input" type="date" value="${a.date}" ${rowReadOnlyAttr}>
+            <input id="pkg-date-${a.id}" aria-label="Data della seduta" class="form-input package-date-input" type="date" value="${a.date}" ${rowReadOnlyAttr}>
           </td>
-          <td>
+          <td role="cell" data-label="Ora">
             <div class="time-edit-cell">
-              <input id="pkg-time-${a.id}" class="form-input package-time-input" type="time" value="${a.startTime}" step="900" ${rowReadOnlyAttr}>
+              <input id="pkg-time-${a.id}" aria-label="Ora della seduta" class="form-input package-time-input" type="time" value="${a.startTime}" step="900" ${rowReadOnlyAttr}>
             </div>
           </td>
-          <td><span class="role-tag">${svc?.label || a.serviceId}</span></td>
-          <td>
-            ${canEditRow ? `<select id="pkg-operator-${a.id}" class="form-input package-operator-input">
+          <td role="cell" data-label="Servizio"><span class="role-tag">${svc?.label || a.serviceId}</span></td>
+          <td role="cell" data-label="PT">
+            ${canEditRow ? `<select id="pkg-operator-${a.id}" aria-label="PT della seduta" class="form-input package-operator-input">
               <option value="">—</option>
               ${operatorOptions}
             </select>` : `<span class="text-muted">${Services.operatorFullName(a.operatorId) || '—'}</span>`}
           </td>
-          <td>
-            ${canEditRow ? `<select id="pkg-status-${a.id}" class="form-input package-status-input">
+          <td role="cell" data-label="Stato">
+            ${canEditRow ? `<select id="pkg-status-${a.id}" aria-label="Stato della seduta" class="form-input package-status-input">
               ${statusOptions}
             </select>` : `<span class="status-pill status-${a.status}">${PTSessionModel.statusLabel(a,CONFIG.STATUS)}</span>`}
           </td>
-          <td><span class="role-tag package-lesson-cycle">${cycleLabel}</span>${a.status==='prenotato'&&a.date<today?'<p role="alert">Esito da verificare · nessuna presenza attribuita</p>':''}${canInclude ? `<button class="btn" onclick="App._includeAppointmentInPackage('${a.id}','${client.id}')">Includi nel ciclo</button>` : ''}</td>
-          <td>
+          <td role="cell" data-label="Ciclo"><span class="role-tag package-lesson-cycle">${cycleLabel}</span>${a.status==='prenotato'&&a.date<today?'<p role="alert">Esito da verificare · nessuna presenza attribuita</p>':''}${canInclude ? `<button class="btn" onclick="App._includeAppointmentInPackage('${a.id}','${client.id}')">Includi nel ciclo</button>` : ''}</td>
+          <td role="cell">
             ${!canEditRow ? '<span class="client-history-readonly">Solo lettura</span>' : `<div class="package-row-actions">
               <button class="btn" title="Salva soltanto questa seduta" onclick="App._updatePackageAppointmentRow('${a.id}')">Salva seduta</button>
               <button class="btn-icon-sm" title="Modifica completa" onclick="UI.closeModal();App._renderAppointmentModal('${a.id}','${a.date}')">✏️</button>
@@ -2251,9 +2251,9 @@ const App = {
     };
     const lessonTable = (rows, section, label) => rows.length ? `
       <div class="package-lesson-table">
-        <table class="package-timeline-table" aria-label="${App._escapeHtml(label)}">
-          <thead><tr><th>Data</th><th>Ora</th><th>Servizio</th><th>PT</th><th>Stato</th><th>Ciclo</th><th>Azioni</th></tr></thead>
-          <tbody>${rows.map(a => lessonRow(a, section)).join('')}</tbody>
+        <table class="package-timeline-table calendar-responsive-table" role="table" aria-label="${App._escapeHtml(label)}">
+          <thead role="rowgroup"><tr role="row"><th role="columnheader">Data</th><th role="columnheader">Ora</th><th role="columnheader">Servizio</th><th role="columnheader">PT</th><th role="columnheader">Stato</th><th role="columnheader">Ciclo</th><th role="columnheader">Azioni</th></tr></thead>
+          <tbody role="rowgroup">${rows.map(a => lessonRow(a, section)).join('')}</tbody>
         </table>
       </div>` : '<p class="package-lesson-empty">Nessuna seduta registrata.</p>';
     const lessonGroup = (key, label) => `
