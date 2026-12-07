@@ -4108,6 +4108,7 @@ const App = {
         const birthdaysChanged = typeof Birthdays !== 'undefined' ? await Birthdays.refresh(force) : false;
         if (force || birthdaysChanged || result?.changed !== false) Calendar.render();
         else Calendar.refreshClock?.();
+        void Calendar.refreshStudioAgenda?.();
         if (!silent) UI.showToast('Calendario aggiornato da Supabase', 'success');
       } catch (err) {
         console.warn('[Supabase] refresh non riuscito:', err);

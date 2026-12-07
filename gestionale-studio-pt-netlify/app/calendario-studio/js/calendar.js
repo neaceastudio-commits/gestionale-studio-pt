@@ -9,6 +9,8 @@ const Calendar = (() => {
   let currentView = 'dashboard';
   let availabilityServiceId = 'pt11';
   let dashboardDate = '';
+  let studioAgenda = null;
+  const agendaViews = new Set(['dashboard', 'day', 'week', 'room']);
 
   function fmt(d) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -86,6 +88,87 @@ const Calendar = (() => {
   // DASHBOARD
   // ─────────────────────────────────────────────────────
 
+  function loadStudioAgenda(agenda) {
+    if (agenda.pending) return agenda.pending;
+    agenda.pending = (async () => {
+      const { firstDay, lastDay } = agenda;
+      const result = await window.CalendarAudit?.call?.('studio_agenda', { firstDay, lastDay });
+      const rows = Array.isArray(result?.appointments) ? result.appointments : null;
+      const changed = !agenda.loaded || JSON.stringify(rows) !== JSON.stringify(agenda.rows);
+      agenda.rows = rows;
+      agenda.loaded = true;
+      agenda.pending = null;
+      if (changed && studioAgenda === agenda && agendaViews.has(currentView)) render();
+    })();
+    return agenda.pending;
+  }
+
+  function agendaForRange(firstDay, lastDay = firstDay) {
+    const operatorId = typeof App !== 'undefined' && App.portalOperatorId?.();
+    if (!operatorId) return null;
+    if (studioAgenda?.operatorId !== operatorId || studioAgenda.firstDay !== firstDay || studioAgenda.lastDay !== lastDay) {
+      studioAgenda = { operatorId, firstDay, lastDay, rows: null, loaded: false, pending: null };
+      void loadStudioAgenda(studioAgenda);
+    }
+    return studioAgenda;
+  }
+
+  function refreshStudioAgenda() {
+    if (studioAgenda && agendaViews.has(currentView) && studioAgenda.operatorId === App.portalOperatorId?.()) {
+      return loadStudioAgenda(studioAgenda);
+    }
+  }
+
+  function withStudioAppointments(appointments, date, agenda) {
+    if (!agenda?.rows?.length) return appointments;
+    const byId = new Map(appointments.map(appointment => [appointment.id, appointment]));
+    for (const appointment of agenda.rows) {
+      if (appointment.date === date) byId.set(appointment.id, { ...appointment, clientIds: [], readOnly: true });
+    }
+    return Array.from(byId.values());
+  }
+
+  function agendaLegend(agenda) {
+    if (!agenda) return '';
+    const status = !agenda.loaded ? 'Caricamento agenda Studio…' : !agenda.rows ? 'Agenda Studio non disponibile. Riprova aggiornando il Calendario.' : '';
+    return `<div class="calendar-agenda-legend">
+      <span class="calendar-agenda-access calendar-agenda-own">In gestione</span>
+      <span class="calendar-agenda-access">Sola lettura</span>
+      ${status ? `<span role="status">${status}</span>` : ''}
+    </div>`;
+  }
+
+  function agendaBadge(appointment, agenda) {
+    if (!agenda) return '';
+    if (appointment.readOnly) return '<span class="calendar-agenda-access">Sola lettura</span>';
+    return '<span class="calendar-agenda-access calendar-agenda-own">In gestione</span>';
+  }
+
+  function agendaEntryClass(appointment, agenda) {
+    if (!agenda) return '';
+    return appointment.readOnly ? 'calendar-agenda-readonly' : 'calendar-agenda-managed';
+  }
+
+  function agendaOperator(appointment) {
+    const name = Services.operatorFullName(appointment.operatorId);
+    return App._escapeHtml(name && name !== '-' ? name : appointment.operatorId ? 'Operatore' : 'Da assegnare');
+  }
+
+  function participantCount(appointment) {
+    return appointment.readOnly ? Number(appointment.participantCount) : appointment.clientIds.length;
+  }
+
+  function refreshDashboardGreeting(operators) {
+    const greeting = document.getElementById('dashboard-greeting');
+    if (!greeting) return;
+    const portalId = typeof App !== 'undefined' ? App.portalOperatorId?.() : '';
+    const operatorId = portalId || window.CalendarAudit?.verifiedOperatorId?.();
+    const operator = operatorId && (operators ?? State.getOperators()).find(item => item.id === operatorId);
+    const name = operator?.nome?.trim() || '';
+    greeting.querySelector('em').textContent = name;
+    greeting.hidden = !name;
+  }
+
   function renderDashboard(preview = null) {
     const panel = document.getElementById('view-dashboard');
     if (!panel) return;
@@ -95,10 +178,12 @@ const Calendar = (() => {
     const operators = new Map((preview?.operators ?? State.getOperators()).map(operator => [operator.id, operator]));
     const findClient = id => clients.get(id);
     const fullName = (person, fallback) => person ? `${person.nome} ${person.cognome}`.trim() : fallback;
-    const appts = Services.getAppointmentsForDate(today, preview?.appointments, findClient)
-      .filter(a => a.status !== 'annullato')
+    const agenda = agendaForRange(today);
+    const ownAppointments = Services.getAppointmentsForDate(today, preview?.appointments, findClient)
+      .filter(a => a.status !== 'annullato');
+    const appts = withStudioAppointments(ownAppointments, today, agenda)
       .sort((a, b) => a.startTime.localeCompare(b.startTime));
-    const kpi = Services.getKPIForDate(today, appts, findClient);
+    const kpi = Services.getKPIForDate(today, ownAppointments, findClient);
 
     const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
 
@@ -106,7 +191,7 @@ const Calendar = (() => {
       <div class="view-header">
         <div>
           <div class="eyebrow">Neacea · Calendario</div>
-          <div class="page-title">Buongiorno, <em>Gianluca</em></div>
+          <div class="page-title">Buongiorno<span id="dashboard-greeting" hidden>, <em></em></span></div>
           <div class="page-sub">${italianDate(new Date())}</div>
         </div>
         <button class="btn-primary" ${preview ? 'disabled' : 'onclick="App.openNewAppointment()"'}>+ Appuntamento</button>
@@ -115,7 +200,7 @@ const Calendar = (() => {
       ${typeof Birthdays !== 'undefined' ? Birthdays.render(today) : ''}
       <div class="kpi-grid">
         <div class="kpi-card" style="--kpi-color:var(--blue)">
-          <div class="kpi-label">Appuntamenti oggi</div>
+          <div class="kpi-label">${agenda ? 'I tuoi appuntamenti oggi' : 'Appuntamenti oggi'}</div>
           <div class="kpi-value">${kpi.totalAppts}</div>
           <div class="kpi-sub-text">sessioni programmate</div>
         </div>
@@ -148,8 +233,9 @@ const Calendar = (() => {
 
       <div class="card dashboard-agenda">
         <div class="card-header">
-          <span class="card-title">📋 Prossimi appuntamenti oggi</span>
+          <span class="card-title">${agenda ? 'Agenda Studio di oggi' : '📋 Prossimi appuntamenti oggi'}</span>
         </div>
+        ${agendaLegend(agenda)}
         <div class="appt-list">
           ${appts.length === 0 ? '<p class="empty-state">Nessun appuntamento oggi</p>' :
             appts.map(a => {
@@ -158,22 +244,23 @@ const Calendar = (() => {
               const isPast = startMin + a.durationMin < nowMin;
               const isNow = startMin <= nowMin && nowMin < startMin + a.durationMin;
               return `
-                <div data-start-min="${startMin}" data-duration-min="${Number(a.durationMin)}" class="appt-row ${isPast ? 'appt-past' : ''} ${isNow ? 'appt-now' : ''}"
-                     ${preview ? '' : `onclick="App.openDetail('${a.id}')"`}>
+                <div data-start-min="${startMin}" data-duration-min="${Number(a.durationMin)}" class="appt-row ${isPast ? 'appt-past' : ''} ${isNow ? 'appt-now' : ''} ${agendaEntryClass(a, agenda)}"
+                     ${preview || a.readOnly ? '' : `onclick="App.openDetail('${a.id}')"`}>
                   <div class="appt-color-bar" style="background:${svc?.color}"></div>
                   <div class="appt-time">
                     <span class="appt-start">${a.startTime}</span>
                     <span class="appt-dur">${a.durationMin}min</span>
                   </div>
                   <div class="appt-info">
-                    <div class="appt-service" style="color:${svc?.color}">${svc?.label}</div>
+                    <div class="appt-service" style="color:${svc?.color}">${svc?.label || 'Appuntamento'}</div>
                     <div class="appt-clients">${a.clientIds.map(id => fullName(findClient(id), id || '-')).join(', ')}</div>
                   </div>
-                  <div class="appt-op">${fullName(operators.get(a.operatorId), '-')}</div>
+                  <div class="appt-op">${a.readOnly ? App._escapeHtml(fullName(operators.get(a.operatorId), a.operatorId ? 'Operatore' : 'Da assegnare')) : fullName(operators.get(a.operatorId), '-')}</div>
                   <div class="appt-status">
-                    ${renewalBadge(a, !preview)}${PTSessionModel.provisional(a)?'<span class="status-pill">Orario da confermare</span>':forcedOverlapBadge(a)}
-                    <span class="status-pill status-${a.status}">${PTSessionModel.statusLabel(a,CONFIG.STATUS)}</span>
-                    ${svc?.isGroup ? `<span class="circuit-badge">${a.clientIds.length}/${svc.maxClients}</span>` : ''}
+                    ${agendaBadge(a, agenda)}
+                    ${a.readOnly ? '' : renewalBadge(a, !preview) + (PTSessionModel.provisional(a) ? '<span class="status-pill">Orario da confermare</span>' : forcedOverlapBadge(a))}
+                    <span class="status-pill status-${a.readOnly ? App._escapeHtml(a.status) : a.status}">${a.readOnly ? App._escapeHtml(PTSessionModel.statusLabel(a,CONFIG.STATUS)) : PTSessionModel.statusLabel(a,CONFIG.STATUS)}</span>
+                    ${svc?.isGroup ? `<span class="circuit-badge">${participantCount(a)}/${svc.maxClients}</span>` : ''}
                   </div>
                 </div>`;
             }).join('')}
@@ -191,6 +278,7 @@ const Calendar = (() => {
         </div>
       </div>
     `;
+    refreshDashboardGreeting(preview?.operators);
   }
 
   // ─────────────────────────────────────────────────────
@@ -199,8 +287,9 @@ const Calendar = (() => {
 
   function renderDay() {
     const dateStr = fmt(currentDate);
-    const appts = Services.getAppointmentsForDate(dateStr).filter(a => a.status !== 'annullato');
-    const sat = Services.getSaturationTimeline(dateStr);
+    const agenda = agendaForRange(dateStr);
+    const appts = withStudioAppointments(Services.getAppointmentsForDate(dateStr), dateStr, agenda).filter(a => a.status !== 'annullato');
+    const sat = Services.getSaturationTimeline(dateStr, agenda?.rows ? appts : undefined);
     const panel = document.getElementById('view-day');
     if (!panel) return;
 
@@ -222,14 +311,17 @@ const Calendar = (() => {
       const status = PTSessionModel.provisional(appointment)
         ? 'Orario da confermare'
         : PTSessionModel.statusLabel(appointment, CONFIG.STATUS);
-      return `<button type="button" class="calendar-day-entry" data-day-appointment="${escape(appointment.id)}">
+      const tag = appointment.readOnly ? 'div' : 'button';
+      const action = appointment.readOnly ? '' : `type="button" data-day-appointment="${escape(appointment.id)}"`;
+      return `<${tag} class="calendar-day-entry ${agendaEntryClass(appointment, agenda)}" ${action}>
         <span class="calendar-entry-time"><strong>${escape(appointment.startTime.slice(0, 5))}</strong><small>${Number(appointment.durationMin)} min</small></span>
         <span class="calendar-entry-info"><strong>${escape(clients || service?.label || 'Appuntamento')}</strong>
           ${clients && service?.label ? `<span>${escape(service.label)}</span>` : ''}
-          <span>${escape(Services.operatorFullName(appointment.operatorId))}</span>
+          <span>${appointment.readOnly ? agendaOperator(appointment) : escape(Services.operatorFullName(appointment.operatorId))}</span>
+          ${agendaBadge(appointment, agenda)}
           <span class="status-pill status-${escape(appointment.status)}">${escape(status)}</span>
         </span>
-      </button>`;
+      </${tag}>`;
     }).join('');
     const clusters = [];
     let currentCluster = [];
@@ -273,14 +365,15 @@ const Calendar = (() => {
       const left = `calc(${leftPercent}% + ${leftPixels}px)`;
       const svc = Services.getService(a.serviceId);
       eventsHtml += `
-        <div class="cal-event" style="${posStyle(a)};left:${left};width:${width};background:${svc?.colorLight};border-left:3px solid ${svc?.color};cursor:pointer"
-             onclick="App.openDetail('${a.id}')">
-          <div class="event-time">${a.startTime}</div>
-          <div class="event-svc" style="color:${svc?.color}">${svc?.label}</div>
+        <div class="cal-event ${agendaEntryClass(a, agenda)}" style="${posStyle(a)};left:${left};width:${width};background:${svc?.colorLight};border-left:3px solid ${svc?.color};cursor:pointer"
+             ${a.readOnly ? '' : `onclick="App.openDetail('${a.id}')"`}>
+          <div class="event-time">${escape(a.startTime)}</div>
+          <div class="event-svc" style="color:${svc?.color}">${svc?.label || 'Appuntamento'}</div>
           <div class="event-client">${a.clientIds.map(id => Services.clientFullName(id)).join(', ')}</div>
-          <div class="event-op">${Services.operatorFullName(a.operatorId)}</div>
-          ${renewalBadge(a)}${PTSessionModel.provisional(a)?'<span class="status-pill">Da confermare</span>':forcedOverlapBadge(a, true)}
-          ${svc?.isGroup ? `<div class="event-circuit">${a.clientIds.length}/${svc.maxClients} posti</div>` : ''}
+          <div class="event-op">${a.readOnly ? agendaOperator(a) : Services.operatorFullName(a.operatorId)}</div>
+          ${agendaBadge(a, agenda)}
+          ${a.readOnly ? '' : renewalBadge(a) + (PTSessionModel.provisional(a) ? '<span class="status-pill">Da confermare</span>' : forcedOverlapBadge(a, true))}
+          ${svc?.isGroup ? `<div class="event-circuit">${participantCount(a)}/${svc.maxClients} posti</div>` : ''}
         </div>`;
     });
 
@@ -314,6 +407,7 @@ const Calendar = (() => {
         </div>
         <button class="btn-primary" onclick="App.openNewAppointment('${dateStr}')">+ Nuovo</button>
       </div>
+      ${agendaLegend(agenda)}
       ${typeof Birthdays !== 'undefined' ? Birthdays.render(dateStr) : ''}
       <div class="day-layout">
         <section class="calendar-day-agenda" aria-label="Appuntamenti del giorno">
@@ -352,10 +446,11 @@ const Calendar = (() => {
     const panel = document.getElementById('view-week');
     if (!panel) return;
     const todayS = todayStr();
+    const agenda = agendaForRange(fmt(days[0]), fmt(days[6]));
 
     const cols = days.map(d => {
       const dateStr = fmt(d);
-      const appts = Services.getAppointmentsForDate(dateStr).filter(a => a.status !== 'annullato')
+      const appts = withStudioAppointments(Services.getAppointmentsForDate(dateStr), dateStr, agenda).filter(a => a.status !== 'annullato')
         .sort((a, b) => a.startTime.localeCompare(b.startTime));
       const isToday = dateStr === todayS;
       const dayName = new Intl.DateTimeFormat('it-IT', { weekday: 'short' }).format(d);
@@ -373,13 +468,15 @@ const Calendar = (() => {
               appts.map(a => {
                 const svc = Services.getService(a.serviceId);
                 return `
-                  <div class="week-event" style="background:${svc?.colorLight};border-left:3px solid ${svc?.color}"
-                       onclick="App.openDetail('${a.id}')">
-                    <span class="week-event-time">${a.startTime}</span>
-                    <span class="week-event-svc" style="color:${svc?.color}">${svc?.label}</span>
+                  <div class="week-event ${agendaEntryClass(a, agenda)}" style="background:${svc?.colorLight};border-left:3px solid ${svc?.color}"
+                       ${a.readOnly ? '' : `onclick="App.openDetail('${a.id}')"`}>
+                    <span class="week-event-time">${a.readOnly ? App._escapeHtml(a.startTime) : a.startTime}</span>
+                    <span class="week-event-svc" style="color:${svc?.color}">${svc?.label || 'Appuntamento'}</span>
                     <span class="week-event-client">${a.clientIds.map(id => Services.clientFullName(id)).join(', ')}</span>
-                    ${renewalBadge(a)}${PTSessionModel.provisional(a)?'<span class="status-pill">Da confermare</span>':forcedOverlapBadge(a, true)}
-                    ${svc?.isGroup ? `<span class="circuit-mini">${a.clientIds.length}/${svc.maxClients}</span>` : ''}
+                    ${a.readOnly ? `<span class="week-event-client">${agendaOperator(a)}</span>` : ''}
+                    ${agendaBadge(a, agenda)}
+                    ${a.readOnly ? '' : renewalBadge(a) + (PTSessionModel.provisional(a) ? '<span class="status-pill">Da confermare</span>' : forcedOverlapBadge(a, true))}
+                    ${svc?.isGroup ? `<span class="circuit-mini">${participantCount(a)}/${svc.maxClients}</span>` : ''}
                   </div>`;
               }).join('')}
             <button class="week-add-btn" onclick="App.openNewAppointment('${dateStr}')">+</button>
@@ -397,6 +494,7 @@ const Calendar = (() => {
         </div>
         <button class="btn-primary" onclick="App.openNewAppointment()">+ Nuovo</button>
       </div>
+      ${agendaLegend(agenda)}
       <div class="week-grid">${cols}</div>
     `;
   }
@@ -407,7 +505,9 @@ const Calendar = (() => {
 
   function renderRoom() {
     const dateStr = fmt(currentDate);
-    const sat = Services.getSaturationTimeline(dateStr);
+    const agenda = agendaForRange(dateStr);
+    const allAppts = withStudioAppointments(Services.getAppointmentsForDate(dateStr), dateStr, agenda).filter(a => a.status !== 'annullato');
+    const sat = Services.getSaturationTimeline(dateStr, agenda?.rows ? allAppts : undefined);
     const panel = document.getElementById('view-room');
     if (!panel) return;
     const rooms = Object.values(CONFIG.ROOMS);
@@ -417,7 +517,6 @@ const Calendar = (() => {
     ).join('');
 
     const rows = sat.map(s => {
-      const allAppts = Services.getAppointmentsForDate(dateStr).filter(a => a.status !== 'annullato');
       const slot = { startTime: s.time, durationMin: 60, bufferMin: 0 };
 
       const roomCells = rooms.map(r => {
@@ -435,10 +534,11 @@ const Calendar = (() => {
           <div class="room-cell-svcs">
             ${appts.map(a => {
               const svc = Services.getService(a.serviceId);
-              return `<span class="room-svc-tag" style="background:${svc?.colorLight};color:${svc?.color};border:1px solid ${svc?.color}44"
-                           onclick="App.openDetail('${a.id}')" title="${a.clientIds.map(id=>Services.clientFullName(id)).join(', ')}">
-                ${svc?.label}${svc?.isGroup ? ` ${a.clientIds.length}/${svc.maxClients}` : ''}
-                ${Services.hasForcedPt11Overlap(a) ? ' ⚠ 2x PT' : ''}
+              const action = a.readOnly ? `title="${agendaOperator(a)}"` : `onclick="App.openDetail('${a.id}')" title="${a.clientIds.map(id=>Services.clientFullName(id)).join(', ')}"`;
+              return `<span class="room-svc-tag ${agendaEntryClass(a, agenda)}" style="background:${svc?.colorLight};color:${svc?.color};border:1px solid ${svc?.color}44" ${action}>
+                ${svc?.label}${svc?.isGroup ? ` ${participantCount(a)}/${svc.maxClients}` : ''}
+                ${a.readOnly ? '' : Services.hasForcedPt11Overlap(a) ? ' ⚠ 2x PT' : ''}
+                ${agendaBadge(a, agenda)}
               </span>`;
             }).join('')}
           </div>
@@ -450,7 +550,7 @@ const Calendar = (() => {
         return svc?.isBlock && Services.overlaps(slot, a, false);
       });
       const blockBadge = blocks.length
-        ? `<span class="block-badge" title="${blocks.map(b => Services.operatorFullName(b.operatorId) + ': ' + (b.notes||'blocco')).join(', ')}">🚫 ${blocks.length}</span>`
+        ? `<span class="block-badge" title="${App._escapeHtml(blocks.map(b => Services.operatorFullName(b.operatorId) + ': ' + (b.notes||'blocco')).join(', '))}">🚫 ${blocks.length}</span>`
         : '';
 
       return `<tr class="room-row" role="row">
@@ -468,6 +568,7 @@ const Calendar = (() => {
           <button class="btn btn-ghost btn-sm" onclick="Calendar.goToday()">Oggi</button>
         </div>
       </div>
+      ${agendaLegend(agenda)}
       <div class="card">
         <div class="card-header">
           <h3 class="card-title">Saturazione per sala e fascia oraria</h3>
@@ -539,5 +640,5 @@ const Calendar = (() => {
 
   function getCurrentDateStr() { return fmt(currentDate); }
 
-  return { renderDashboard, switchView, render, refreshClock, prevDay, nextDay, prevWeek, nextWeek, goToday, getCurrentDateStr, fmt, setAvailabilityService };
+  return { renderDashboard, refreshDashboardGreeting, refreshStudioAgenda, switchView, render, refreshClock, prevDay, nextDay, prevWeek, nextWeek, goToday, getCurrentDateStr, fmt, setAvailabilityService };
 })();

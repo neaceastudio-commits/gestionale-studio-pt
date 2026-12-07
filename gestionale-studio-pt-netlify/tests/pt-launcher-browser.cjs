@@ -5,10 +5,13 @@ const { pathToFileURL } = require('node:url');
 const { test } = require('node:test');
 const { chromium } = require('playwright');
 const { accessCode, verifyAccessToken } = require('../netlify/functions/lib/pt-auth');
-const { handler } = require('../netlify/functions/pt-launcher-session');
+const { handler } = require(process.env.PT_LAUNCHER_TEST_HANDLER || '../netlify/functions/pt-launcher-session');
+const { handler: calendarActivity } = require('../netlify/functions/calendar-activity');
 
 const root = path.resolve(__dirname, '..');
-const launcherRoot = path.resolve(root, '../../neacea-launcher');
+const launcherRoot = process.env.LAUNCHER_TEST_ROOT || path.resolve(root, '../../neacea-launcher');
+const calendarAssetOrigin = process.env.CALENDAR_ASSET_ORIGIN;
+const fetchAsset = globalThis.fetch;
 const studio = 'https://studio.neacea.com';
 const calendar = 'https://calendario.neacea.com';
 const direction = 'https://cruscotto-pt.neacea.com';
@@ -17,7 +20,7 @@ const operator = { id: 'staff_test', email: 'test@example.test', nome: 'Profilo'
 const serviceKey = 'synthetic-launcher-service-key-for-browser-tests';
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
 
-test('a remembered Launcher login opens the real Calendar and Direction pages without a second code', async (t) => {
+test('the Launcher opens the Calendar with editable assigned sessions and the Studio agenda in read-only mode', async (t) => {
   const { default: studioSession } = await import(pathToFileURL(path.join(launcherRoot, 'netlify/functions/studio-session.mjs')));
   process.env.PT_ACCESS_SECRET = 'synthetic-key-for-browser-tests';
   process.env.SUPABASE_SECRET_KEY = 'synthetic-directory-for-browser-tests';
@@ -27,6 +30,16 @@ test('a remembered Launcher login opens the real Calendar and Direction pages wi
   let role = 'owner';
   let enabled = true;
   let loginCount = 0;
+  const date = new Intl.DateTimeFormat('sv-SE', { timeZone:'Europe/Rome' }).format();
+  const colleague = { id:'staff_colleague', nome:'Anna', cognome:'Studio' };
+  const clients = [
+    { id:'my-client', nome:'Cliente', cognome:'Assegnato', active:true, pt_assegnato:operator.id },
+    { id:'private-client', nome:'Nome', cognome:'Riservato', active:true, pt_assegnato:colleague.id },
+  ];
+  const appointments = [
+    { id:'my-appointment', client_ids:['my-client'], operator_id:operator.id, start_time:'10:00:00' },
+    { id:'other-appointment', client_ids:['private-client'], operator_id:colleague.id, start_time:'11:00:00', notes:'Nota riservata' },
+  ].map(row => ({date, service_id:'pt11', duration_min:60, status:'prenotato', ...row}));
   const code = accessCode(operator.email, operator.id);
   t.mock.method(globalThis, 'fetch', async (input, options) => {
     const url = new URL(input);
@@ -39,17 +52,18 @@ test('a remembered Launcher login opens the real Calendar and Direction pages wi
     if (url.pathname.endsWith('/operator_effective_roles')) {
       return Response.json([{ ...operator, operator_id: operator.id, legacy_roles: role === 'owner' ? ['PT', 'Direzione'] : ['PT'] }]);
     }
+    if(url.pathname.endsWith('/appointments')) return Response.json(appointments);
     assert.ok(url.pathname.endsWith('/operators'));
     return Response.json([{ id: operator.id, active: true, portal_access_enabled: enabled, portal_access_version: 1 }]);
   });
 
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
-  const roots = new Map([[studio, launcherRoot], [calendar, path.join(root, 'app/calendario-studio')], [direction, path.join(root, 'app/cruscotto-pt')]]);
+  const roots = new Map([[studio, launcherRoot], [calendar, path.join(root, 'app/calendario-studio')], [direction, process.env.DIRECTION_TEST_ROOT || path.join(root, 'app/cruscotto-pt')]]);
   const errors = [];
   const bridgeRequests = [];
   async function context(options) {
-    const ctx = await browser.newContext(options);
+    const ctx = await browser.newContext({ timezoneId:'Europe/Rome', ...options });
     ctx.setDefaultTimeout(10000);
     ctx.on('page', page => page.on('pageerror', error => errors.push(error.message)));
     await ctx.route('**/*', async route => {
@@ -76,7 +90,15 @@ test('a remembered Launcher login opens the real Calendar and Direction pages wi
           return route.fulfill({ headers: cors, json: { success: true, operatorId: actor.id, email: actor.email } });
         }
         if (input.operation === 'session') return route.fulfill({ headers: cors, json: { actor } });
-        const rows = (input.table === 'operators' || input.table === 'operator_effective_roles') ? [{ ...operator, active: true, roles: ['PT'] }] : [];
+        if (input.operation === 'studio_agenda') {
+          const result = await calendarActivity({httpMethod:'POST', body:request.postData()});
+          return route.fulfill({status:result.statusCode, headers:result.headers, body:result.body});
+        }
+        const rows = {
+          operators:[operator,colleague].map(row => ({ ...row, active:true, roles:['PT'] })),
+          clients:claims.accessLevel === 'pt' ? clients.slice(0,1) : clients,
+          appointments:claims.accessLevel === 'pt' ? appointments.filter(row => row.operator_id === actor.id) : appointments,
+        }[input.table] || [];
         return route.fulfill({ headers: cors, json: rows });
       }
       if (name.startsWith('/.netlify/') || name.startsWith('/rest/') || url.origin === calendarFunctions) {
@@ -87,6 +109,11 @@ test('a remembered Launcher login opens the real Calendar and Direction pages wi
       const file = path.join(site, name === '/' ? 'index.html' : name.slice(1));
       const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'application/javascript' };
       try {
+        if (url.origin === calendar && calendarAssetOrigin) {
+          const asset = await fetchAsset(new URL(name + url.search, calendarAssetOrigin));
+          assert.equal(asset.status, 200, name);
+          return route.fulfill({contentType:types[path.extname(file)], body:Buffer.from(await asset.arrayBuffer())});
+        }
         return await route.fulfill({ contentType: types[path.extname(file)], body: await readFile(file) });
       } catch (error) {
         if (error.code !== 'ENOENT') throw error;
@@ -121,12 +148,14 @@ test('a remembered Launcher login opens the real Calendar and Direction pages wi
   assert.equal(await launcher.locator('.studio-access').evaluate(panel => panel.scrollWidth <= panel.clientWidth), true);
   const [ownerCalendar] = await Promise.all([launcher.waitForEvent('popup'), launcher.locator('[data-studio-app="calendario"]').click()]);
   try {
+    await ownerCalendar.getByRole('button', { name: 'Altro', exact: true }).click();
     await ownerCalendar.getByRole('button', { name: 'Registro attività' }).waitFor();
   } catch (error) {
     t.diagnostic(JSON.stringify({ bridgeRequests, errors, url: ownerCalendar.url(), view: await ownerCalendar.locator('#view-dashboard').innerText() }));
     throw error;
   }
   assert.equal(ownerCalendar.url(), `${calendar}/`);
+  await ownerCalendar.getByText('Buongiorno, Profilo', { exact: true }).waitFor();
   const [ownerDirection] = await Promise.all([launcher.waitForEvent('popup'), launcher.locator('[data-studio-app="cruscotto"]').click()]);
   await ownerDirection.getByText('Direzione verificata · salvataggi abilitati').waitFor();
   await ownerDirection.locator('#syncStatus').filter({ hasText: /Aggiornato/ }).waitFor();
@@ -138,16 +167,47 @@ test('a remembered Launcher login opens the real Calendar and Direction pages wi
   await reopened.close();
 
   role = 'pt';
+  operator.nome = 'Ugo';
   const trainerContext = await context();
   const trainer = await trainerContext.newPage();
   await login(trainer, false);
   assert.equal((await trainerContext.cookies(studio))[0].expires, -1);
   const [trainerCalendar] = await Promise.all([trainer.waitForEvent('popup'), trainer.locator('[data-studio-app="calendario"]').click()]);
-  await trainerCalendar.waitForFunction(() => window.App?.portalPt?.authorized || document.querySelector('#portal-pt-badge')?.textContent.includes('Profilo'));
+  await trainerCalendar.waitForFunction(() => document.querySelector('#portal-pt-badge')?.textContent.includes('Ugo'));
   assert.equal(trainerCalendar.url(), `${calendar}/?mode=pt`);
   assert.equal(await trainerCalendar.locator('[data-view="operators"]').isVisible(), false);
+  await trainerCalendar.getByText('Buongiorno, Ugo', { exact: true }).waitFor();
+  const dashboard = trainerCalendar.locator('#view-dashboard');
+  const own = dashboard.locator('.appt-row.calendar-agenda-managed');
+  const other = dashboard.locator('.appt-row.calendar-agenda-readonly');
+  await other.getByText('Anna Studio', { exact:true }).waitFor();
+  assert.equal(await other.getAttribute('onclick'), null);
+  assert.equal(await own.getByText('Cliente Assegnato', { exact:true }).count(), 1);
+  assert.doesNotMatch(await dashboard.innerText(), /Nome Riservato|Nota riservata/);
+  await own.click();
+  await trainerCalendar.getByRole('button', {name:'Modifica', exact:true}).waitFor();
+  await trainerCalendar.evaluate(() => UI.closeModal());
+
+  await trainerCalendar.setViewportSize({width:390,height:844});
+  await trainerCalendar.getByRole('button',{name:'Giorno',exact:true}).click();
+  const agendaList = trainerCalendar.locator('.calendar-day-agenda');
+  await agendaList.locator('.calendar-agenda-readonly').getByText('Anna Studio').waitFor();
+  assert.equal(await agendaList.locator('button.calendar-agenda-readonly').count(),0);
+  assert.equal(await agendaList.locator('button.calendar-agenda-managed').count(),1);
+  await trainerCalendar.getByRole('button',{name:'Settimana',exact:true}).click();
+  await trainerCalendar.locator('.week-event.calendar-agenda-readonly').getByText('Anna Studio').waitFor();
+  await trainerCalendar.getByRole('button',{name:'Altro',exact:true}).click();
+  await trainerCalendar.getByRole('button',{name:'Sale',exact:true}).click();
+  await trainerCalendar.locator('.room-svc-tag.calendar-agenda-readonly[title="Anna Studio"]').first().waitFor();
+  await trainerCalendar.setViewportSize({width:1280,height:720});
   await trainerCalendar.reload();
-  await trainerCalendar.locator('#portal-pt-badge').filter({ hasText: /PT: Profilo/ }).waitFor();
+  await trainerCalendar.locator('#portal-pt-badge').filter({ hasText: /PT: Ugo/ }).waitFor();
+  await trainerCalendar.getByText('Buongiorno, Ugo', { exact: true }).waitFor();
+  appointments[0].operator_id = colleague.id;
+  await trainerCalendar.evaluate(() => App.refreshFromSupabase({force:true}));
+  await dashboard.locator('.appt-row.calendar-agenda-readonly').nth(1).waitFor();
+  assert.equal(await dashboard.locator('.appt-row.calendar-agenda-managed').count(),0);
+  assert.doesNotMatch(await dashboard.innerText(), /Cliente Assegnato/);
   const deniedDirection = await trainerContext.newPage();
   await deniedDirection.goto(`${direction}/#accesso-studio`);
   await deniedDirection.getByText(/Per salvare, accedi con il codice/).waitFor();
@@ -158,4 +218,5 @@ test('a remembered Launcher login opens the real Calendar and Direction pages wi
   assert.equal((await trainerContext.cookies(studio)).length, 0);
   assert.equal(loginCount, 2);
   assert.deepEqual(errors, []);
+  t.diagnostic('Assets: ' + (calendarAssetOrigin || 'candidate'));
 });

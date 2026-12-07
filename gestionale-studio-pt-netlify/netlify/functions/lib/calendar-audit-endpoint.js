@@ -1,9 +1,37 @@
 'use strict';
 const crypto=require('node:crypto');
 const {authenticate,db}=require('./calendar-audit-auth');
+const {all}=require('./studio-private-read.cjs');
 const calendarRevision=require('./calendar-write-revision.cjs');
 const calendarWrites=new Set(['client_transfer','join_pair_sessions','reactivate_pair','package_schedule','regenerate_pt_schedule','save','cancel_and_recover','client_lifecycle','plan_pair_solo','delete','availability','client','operator','assignment','client_group','renew_pt_pair','save_pair_client','correct_pt_sessions','set_client_share','expected_renewals','pt_payments']);
 const reply=(statusCode,body)=>({statusCode,headers:{'Content-Type':'application/json','Cache-Control':'no-store','Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Methods':'POST, OPTIONS'},body:JSON.stringify(body)});
+
+function agendaDay(value) {
+ if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return NaN;
+ const day = new Date(`${value}T00:00:00Z`);
+ return Number.isFinite(+day) && day.toISOString().slice(0,10) === value ? +day : NaN;
+}
+
+async function studioAgenda(actor, payload) {
+ const {firstDay,lastDay} = payload || {};
+ const first = agendaDay(firstDay), last = agendaDay(lastDay);
+ if (!Number.isFinite(first + last) || last < first || last - first >= 7 * 86400000) {
+  return reply(400,{error:'Seleziona un intervallo valido, fino a sette giorni'});
+ }
+ const query = new URLSearchParams([
+  ['select','id,date,start_time,duration_min,service_id,operator_id,status,client_ids'],
+  ['date',`gte.${firstDay}`], ['date',`lte.${lastDay}`],
+  ['status','neq.annullato'], ['order','date.asc,start_time.asc,id.asc'],
+ ]);
+ const rows = await all(db,'appointments',query);
+ const appointments = rows.filter(row => row.operator_id !== actor.id).map(row => ({
+  id:row.id, date:row.date, startTime:row.start_time.slice(0,5), durationMin:row.duration_min,
+  serviceId:row.service_id, operatorId:row.operator_id, status:row.status,
+  participantCount:Array.isArray(row.client_ids) ? new Set(row.client_ids).size : 0,
+ }));
+ return reply(200,{appointments});
+}
+
 exports.createHandler=(source,{ownerOnly=false,enforceCalendarRevision=true}={})=>async event=>{
  if(event.httpMethod==='OPTIONS')return reply(204,{});
  if(event.httpMethod!=='POST')return reply(405,{error:'Metodo non consentito'});
@@ -12,6 +40,11 @@ exports.createHandler=(source,{ownerOnly=false,enforceCalendarRevision=true}={})
   if(!actor)return reply(401,{error:'Rientra dal Portale con una sessione verificata'});
   if(ownerOnly && actor.role!=='owner')return reply(403,{error:'Operazione riservata alla Direzione'});
   if(input.operation==='session')return reply(200,{success:true,actor,...(source==='calendar'?{calendarRevision}:{})});
+  if(input.operation==='studio_agenda'){
+   if(source!=='calendar'||ownerOnly||actor.role!=='pt')return reply(403,{error:'Agenda Studio riservata ai PT con accesso al Calendario'});
+   try { return await studioAgenda(actor,input.payload); }
+   catch { return reply(503,{error:'Agenda Studio non disponibile'}); }
+  }
   // Reject older open tabs before any write, including their lossy client fallback.
   // This is protocol compatibility, not authorization: identity is checked above.
   if(enforceCalendarRevision && source==='calendar' && calendarWrites.has(input.operation) && input.calendarRevision!==calendarRevision) {

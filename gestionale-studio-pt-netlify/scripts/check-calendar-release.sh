@@ -4,6 +4,8 @@ set -euo pipefail
 project_root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$project_root"
 bash scripts/check-calendar-automatic-recovery.sh
+node tests/calendar-audit-postgres.test.cjs
+node --test tests/calendar-dashboard-greeting.test.cjs
 
 node --check app/calendario-studio/js/pt-hours-report.js
 node --check app/calendario-studio/js/pt-availability-overview.js
@@ -58,6 +60,9 @@ node tests/consent-data-integrity.test.cjs
 
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   critical_paths=(
+    tests/calendar-audit-postgres.test.cjs
+    tests/calendar-dashboard-greeting.test.cjs
+    supabase/migrations/20261207173110_calendar_pt_existing_appointment_ownership.sql
     app/calendario-studio/comunicazioni.html
     app/calendario-studio/js/comunicazioni.js
     app/calendario-studio/js/whatsapp-agenda-text.js

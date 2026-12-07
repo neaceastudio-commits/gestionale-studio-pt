@@ -75,7 +75,7 @@ const Services = (() => {
     if (!svc?.room) return 0;
     const configuredLoad = Number(svc.roomLoad || 0);
     if (svc.isGroup || Number(svc.maxClients || 1) > 1) {
-      const count = getActiveClientIds(appt, findClient).length;
+      const count = appt.readOnly ? Number(appt.participantCount) : getActiveClientIds(appt, findClient).length;
       return Math.min(configuredLoad || count, count);
     }
     return configuredLoad;
@@ -336,12 +336,12 @@ const Services = (() => {
     return CONFIG.ROOMS[roomId]?.max || 0;
   }
 
-  function getRoomLoadAt(date, startTime, durationMin, roomId, excludeId = null) {
+  function getRoomLoadAt(date, startTime, durationMin, roomId, excludeId = null, agenda = State.getAppointments()) {
     const slot = { date, startTime, durationMin, bufferMin: 0 };
     const start = timeToMin(startTime);
     const end = start + Number(durationMin || 60);
-    const appointments = State.getAppointments()
-      .filter(a => a.id !== excludeId && a.date === date && a.status !== 'annullato' && isAppointmentVisible(a))
+    const appointments = agenda
+      .filter(a => a.id !== excludeId && a.date === date && a.status !== 'annullato' && (a.readOnly || isAppointmentVisible(a)))
       .filter(a => getService(a.serviceId)?.room === roomId && overlaps(slot, a, false));
     const boundaries = [start, ...appointments.map(a => timeToMin(a.startTime)).filter(t => t > start && t < end)];
     return Math.max(0, ...boundaries.map(t => appointments
@@ -507,7 +507,7 @@ const Services = (() => {
     updateAppointment(apptId, { clientIds: appt.clientIds.filter(id => id !== clientId) });
   }
 
-  function getSaturationTimeline(date) {
+  function getSaturationTimeline(date, agenda) {
     const start = timeToMin(CONFIG.workHours.start);
     const end = timeToMin(CONFIG.workHours.end);
     const step = 60;
@@ -516,7 +516,7 @@ const Services = (() => {
       const time = minToTime(t);
       const rooms = {};
       Object.values(CONFIG.ROOMS).forEach(room => {
-        const load = getRoomLoadAt(date, time, step, room.id);
+        const load = getRoomLoadAt(date, time, step, room.id, null, agenda);
         rooms[room.id] = { load, max: room.max, pct: room.max ? Math.min(100, Math.round(load / room.max * 100)) : 0 };
       });
       rows.push({ time, label: `${time}-${minToTime(t + step)}`, rooms });
