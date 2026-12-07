@@ -51,6 +51,7 @@ const Calendar = (() => {
         !['dashboard', 'clients', 'messaggi'].includes(view)) {
       return App.withCalendarHistory(() => switchView(view, dateStr));
     }
+    const viewChanged = currentView !== view;
     currentView = view;
     if (dateStr) currentDate = parseDate(dateStr);
     document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
@@ -58,10 +59,14 @@ const Calendar = (() => {
     if (panel) panel.classList.add('active');
 
     document.querySelectorAll('.topbar-tab').forEach(l => {
-      l.classList.toggle('active', l.dataset.view === view);
+      const active = l.dataset.view === view;
+      l.classList.toggle('active', active);
+      if (active) l.setAttribute('aria-current', 'page');
+      else l.removeAttribute('aria-current');
     });
 
     render();
+    if (viewChanged) window.scrollTo({ top: 0 });
   }
 
   function render() {
@@ -141,7 +146,7 @@ const Calendar = (() => {
         </div>
       </div>
 
-      <div class="card">
+      <div class="card dashboard-agenda">
         <div class="card-header">
           <span class="card-title">📋 Prossimi appuntamenti oggi</span>
         </div>
@@ -210,6 +215,22 @@ const Calendar = (() => {
     }
 
     const sorted = [...appts].sort((a, b) => a.startTime.localeCompare(b.startTime));
+    const escape = value => App._escapeHtml(value || '');
+    const mobileAppointments = sorted.map(appointment => {
+      const service = Services.getService(appointment.serviceId);
+      const clients = appointment.clientIds.map(id => Services.clientFullName(id)).join(', ');
+      const status = PTSessionModel.provisional(appointment)
+        ? 'Orario da confermare'
+        : PTSessionModel.statusLabel(appointment, CONFIG.STATUS);
+      return `<button type="button" class="calendar-day-entry" data-day-appointment="${escape(appointment.id)}">
+        <span class="calendar-entry-time"><strong>${escape(appointment.startTime.slice(0, 5))}</strong><small>${Number(appointment.durationMin)} min</small></span>
+        <span class="calendar-entry-info"><strong>${escape(clients || service?.label || 'Appuntamento')}</strong>
+          ${clients && service?.label ? `<span>${escape(service.label)}</span>` : ''}
+          <span>${escape(Services.operatorFullName(appointment.operatorId))}</span>
+          <span class="status-pill status-${escape(appointment.status)}">${escape(status)}</span>
+        </span>
+      </button>`;
+    }).join('');
     const clusters = [];
     let currentCluster = [];
     let clusterEnd = -1;
@@ -286,16 +307,20 @@ const Calendar = (() => {
     panel.innerHTML = `
       <div class="view-header">
         <div class="nav-arrows">
-          <button class="act-btn primary" onclick="Calendar.prevDay()">‹</button>
+          <button class="act-btn primary" aria-label="Giorno precedente" onclick="Calendar.prevDay()">‹</button>
           <h2 class="view-title">${italianDate(currentDate)}</h2>
-          <button class="act-btn primary" onclick="Calendar.nextDay()">›</button>
+          <button class="act-btn primary" aria-label="Giorno successivo" onclick="Calendar.nextDay()">›</button>
           <button class="act-btn primary" onclick="Calendar.goToday()">Oggi</button>
         </div>
         <button class="btn-primary" onclick="App.openNewAppointment('${dateStr}')">+ Nuovo</button>
       </div>
       ${typeof Birthdays !== 'undefined' ? Birthdays.render(dateStr) : ''}
       <div class="day-layout">
-        <div class="day-timeline-wrap">
+        <section class="calendar-day-agenda" aria-label="Appuntamenti del giorno">
+          ${mobileAppointments || '<p class="empty-state">Nessun appuntamento in questa data</p>'}
+        </section>
+        <button type="button" class="btn-ghost day-grid-toggle" aria-expanded="false" aria-controls="calendarDayTimeline">Griglia oraria</button>
+        <div class="day-timeline-wrap" id="calendarDayTimeline">
           <div class="day-timeline" style="height:${totalMin * pxPerMin}px">
             ${hoursHtml}
             ${eventsHtml}
@@ -309,6 +334,13 @@ const Calendar = (() => {
         </div>
       </div>
     `;
+    panel.querySelectorAll('[data-day-appointment]').forEach(button => {
+      button.addEventListener('click', () => App.openDetail(button.dataset.dayAppointment));
+    });
+    const gridToggle = panel.querySelector('.day-grid-toggle');
+    gridToggle.addEventListener('click', () => {
+      gridToggle.setAttribute('aria-expanded', gridToggle.getAttribute('aria-expanded') !== 'true');
+    });
   }
 
   // ─────────────────────────────────────────────────────
@@ -358,9 +390,9 @@ const Calendar = (() => {
     panel.innerHTML = `
       <div class="view-header">
         <div class="nav-arrows">
-          <button class="act-btn primary" onclick="Calendar.prevWeek()">‹</button>
+          <button class="act-btn primary" aria-label="Settimana precedente" onclick="Calendar.prevWeek()">‹</button>
           <h2 class="view-title">Settimana ${days[0].getDate()} – ${days[6].getDate()} ${new Intl.DateTimeFormat('it-IT',{month:'long'}).format(days[6])}</h2>
-          <button class="act-btn primary" onclick="Calendar.nextWeek()">›</button>
+          <button class="act-btn primary" aria-label="Settimana successiva" onclick="Calendar.nextWeek()">›</button>
           <button class="act-btn primary" onclick="Calendar.goToday()">Oggi</button>
         </div>
         <button class="btn-primary" onclick="App.openNewAppointment()">+ Nuovo</button>

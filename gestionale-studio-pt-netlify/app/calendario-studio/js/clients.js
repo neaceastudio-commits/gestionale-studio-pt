@@ -431,9 +431,28 @@ const Clients = (() => {
     `).join('');
   }
 
+  let clientSearch = '';
+
+  function filterClientRows(panel) {
+    const normalize = value => String(value).normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('it-IT');
+    const query = normalize(clientSearch.trim()).split(/\s+/).filter(Boolean);
+    let matches = 0;
+    panel.querySelectorAll('[data-client-search-row]').forEach(row => {
+      const searchable = normalize(row.querySelector('[data-client-name]').textContent + ' ' + row.cells[1].textContent);
+      row.hidden = !query.every(word => searchable.includes(word));
+      if (!row.hidden) matches++;
+    });
+    const empty = panel.querySelector('#calendarClientSearchEmpty');
+    empty.hidden = matches > 0;
+    empty.textContent = query.length ? 'Nessun cliente corrisponde alla ricerca.' : 'Nessun cliente in questa vista.';
+  }
+
   function render() {
     const panel = document.getElementById('view-clients');
     if (!panel) return;
+    const oldSearch = document.getElementById('calendarClientSearch');
+    const selection = oldSearch && document.activeElement === oldSearch
+      ? [oldSearch.selectionStart, oldSearch.selectionEnd] : null;
     const ptMode = typeof App !== 'undefined' && App.isPortalPtMode?.();
     const allClients = typeof App !== 'undefined' && App.visibleClients
       ? App.visibleClients(State.getClients())
@@ -460,7 +479,13 @@ const Clients = (() => {
       </div>
       ${showingHistory ? renderHistorySummary(clients) : renderManagementSummary(clients)}
       <div class="card client-table-card">
-        <table class="data-table client-data-table">
+        <div class="calendar-client-search">
+          <label for="calendarClientSearch">Cerca cliente</label>
+          <input class="form-input" id="calendarClientSearch" type="search" autocomplete="off" placeholder="Nome, email o telefono">
+        </div>
+        <p id="calendarClientSearchEmpty" class="empty-state" role="status" hidden>Nessun cliente corrisponde alla ricerca.</p>
+        <div class="calendar-client-results">
+        <table class="data-table client-data-table" role="table">
           <thead>
             <tr>
               <th>Cliente</th>
@@ -481,12 +506,12 @@ const Clients = (() => {
               const svcColor = services[0]?.color || '#94A3B8';
               const remainingPct = metrics.total ? Math.round((metrics.remaining / metrics.total) * 100) : 0;
               return `
-              <tr class="${showingHistory ? 'row-inactive row-history' : ''}" onclick="${showingHistory || ptMode || (typeof App !== 'undefined' && App.isSummaryCalendar?.()) ? `App.openPackageOverview('${c.id}')` : `App.openEditClient('${c.id}')`}">
+              <tr data-client-search-row role="row" class="${showingHistory ? 'row-inactive row-history' : ''}" onclick="${showingHistory || ptMode || (typeof App !== 'undefined' && App.isSummaryCalendar?.()) ? `App.openPackageOverview('${c.id}')` : `App.openEditClient('${c.id}')`}">
                 <td>
                   <div class="op-name-cell">
-                    <span class="op-avatar" style="background:${svcColor}">${c.nome[0]}${c.cognome[0]}</span>
+                    <span class="op-avatar" style="background:${svcColor}">${escapeHtml((String(c.nome || '').charAt(0) + String(c.cognome || '').charAt(0)).toLocaleUpperCase('it-IT'))}</span>
                     <div>
-                      <div style="font-weight:600">${c.nome} ${c.cognome}</div>
+                      <div data-client-name style="font-weight:600">${c.nome} ${c.cognome}</div>
                     </div>
                   </div>
                 </td>
@@ -566,8 +591,21 @@ const Clients = (() => {
             }).join('')}
           </tbody>
         </table>
+        </div>
       </div>
     `;
+    const search = document.getElementById('calendarClientSearch');
+    if (!search) return;
+    search.value = clientSearch;
+    search.addEventListener('input', () => {
+      clientSearch = search.value;
+      filterClientRows(panel);
+    });
+    filterClientRows(panel);
+    if (selection) {
+      search.focus({ preventScroll: true });
+      search.setSelectionRange(...selection);
+    }
   }
 
   async function moveToHistory(clientId, options) {

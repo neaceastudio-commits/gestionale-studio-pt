@@ -53,7 +53,10 @@ if(origin&&!/^https:\/\/(?:[a-f0-9]+--)?new-calendar-neacea\.netlify\.app$/.test
  await save();await page.locator('#calendar-recovery-notice').waitFor({state:'visible'});
  assert.equal((await f.all('appointments')).filter(a=>a.id.startsWith('recovery_')).length,1);
  await page.locator('#calendar-recovery-notice').getByRole('button',{name:'Chiudi',exact:true}).click();
- await page.evaluate(()=>UI.closeModal());await page.getByRole('button',{name:'Rinnovi previsti',exact:true}).click();
+ await page.evaluate(()=>UI.closeModal());
+ const more = page.getByRole('button',{name:'Altro',exact:true});
+ if (await more.isVisible()) await more.click();
+ await page.getByRole('button',{name:'Rinnovi previsti',exact:true}).click();
  await page.getByText(/4 prenotate/).waitFor();
  for(const row of history)assert.deepEqual((await f.all('appointments')).find(a=>a.id===row.id),row);
  assert.deepEqual(await f.all('clients'),balances);

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>NEACEA — Calendario Gestionale</title>
   <link rel="stylesheet" href="css/base.css?v=29">
-  <link rel="stylesheet" href="css/layout.css?v=30">
+  <link rel="stylesheet" href="css/layout.css?v=20261207-agenda">
   <link rel="stylesheet" href="css/calendar.css?v=20261030-shared">
   <link rel="stylesheet" href="css/clients-fix.css?v=30">
   <link rel="stylesheet" href="css/ui-fixes.css?groups=20261206&v=20261105-alert-guide&recovery=20261106&lessons=20261120">
@@ -23,30 +23,34 @@
 
 <!-- ── TOPBAR ──────────────────────────────────── -->
 <div class="topbar">
-  <span class="topbar-brand">Neacea</span>
-  <div class="topbar-divider"></div>
-  <span class="topbar-sub">Calendario</span>
-  <div class="topbar-divider"></div>
-
-  <div class="topbar-tabs" inert>
-    <button class="topbar-tab active" data-view="dashboard">◻ Dashboard</button>
-    <button class="topbar-tab" data-view="day">📋 Giorno</button>
-    <button class="topbar-tab" data-view="week">🗓 Settimana</button>
-    <button class="topbar-tab" data-view="room">📊 Sale</button>
-    <button class="topbar-tab" data-view="availability">⏱ Disponibilità</button>
-    <button class="topbar-tab" data-view="situation">★ Situazione clienti</button>
-    <button class="topbar-tab" data-view="clients">👤 Clienti</button>
-    <button class="topbar-tab" data-view="operators">👥 Staff</button>
-    <button class="topbar-tab" data-view="messaggi" id="messages-tab" hidden>Messaggi</button>
+  <div class="calendar-wordmark">
+    <span class="topbar-brand">NEACEA</span>
+    <span class="topbar-sub">Calendario</span>
   </div>
 
-  <div class="topbar-right" inert>
-    <button id="calendar-agent-button" type="button" class="topbar-btn" hidden>Agente AI</button>
-    <button id="expected-renewals-button" hidden class="topbar-btn" onclick="ExpectedRenewals.open()">Rinnovi previsti</button>
-    <span id="topbar-clock" style="font-size:11px;color:rgba(255,255,255,.5);font-weight:600"></span>
-    <button class="topbar-btn apple-calendar-topbar" onclick="App.openAppleCalendar()"> Apple Calendar</button>
-    <button class="topbar-btn primary" onclick="App.openNewAppointment()">+ Appuntamento</button>
-  </div>
+  <nav class="topbar-tabs" aria-label="Sezioni Calendario Studio" inert>
+    <button class="topbar-tab active" type="button" data-view="dashboard" aria-current="page">Riepilogo</button>
+    <button class="topbar-tab" type="button" data-view="day">Giorno</button>
+    <button class="topbar-tab" type="button" data-view="week">Settimana</button>
+    <button class="topbar-tab" type="button" data-view="clients">Clienti</button>
+    <button class="topbar-tab calendar-more-toggle" id="calendarMore" type="button" aria-expanded="false" aria-controls="calendarMorePanel">Altro</button>
+    <div class="calendar-more-panel" id="calendarMorePanel">
+      <div class="calendar-other-views">
+        <button class="topbar-tab" type="button" data-view="room">Sale</button>
+        <button class="topbar-tab" type="button" data-view="availability">Disponibilità</button>
+        <button class="topbar-tab" type="button" data-view="situation">Situazione clienti</button>
+        <button class="topbar-tab" type="button" data-view="operators">Staff</button>
+        <button class="topbar-tab" type="button" data-view="messaggi" id="messages-tab" hidden>Messaggi</button>
+      </div>
+      <div class="topbar-right" inert>
+        <button id="calendar-agent-button" type="button" class="topbar-btn" hidden>Agente AI</button>
+        <button id="expected-renewals-button" hidden class="topbar-btn" onclick="ExpectedRenewals.open()">Rinnovi previsti</button>
+        <span id="topbar-clock"></span>
+        <button class="topbar-btn apple-calendar-topbar" onclick="App.openAppleCalendar()">Apple Calendar</button>
+      </div>
+    </div>
+    <button class="topbar-btn primary calendar-create" type="button" onclick="App.openNewAppointment()">+ Appuntamento</button>
+  </nav>
 </div>
 
 <!-- ── MAIN ──────────────────────────────────────── -->
@@ -134,9 +138,9 @@
 <script src="js/pt-hours-report.js?v=20261013r"></script>
 <script src="js/services.js?v=20261013fix&recovery=20261106&startup=20261119"></script>
 <script src="js/birthdays.js?v=20261127"></script>
-<script src="js/calendar.js?birthdays=20261127&v=20261116-renewal-edit&startup=20261119&packages=20261119"></script>
+<script src="js/calendar.js?birthdays=20261127&v=20261116-renewal-edit&startup=20261119&packages=20261119&agenda=20261207"></script>
 <script src="js/calendar-client-directory.js?v=20261130"></script>
-<script src="js/clients.js?groups=20261206&sequence=20261116&v=20261112-pair-reactivation&startup=20261119&packages=20261119&history=20261130"></script>
+<script src="js/clients.js?groups=20261206&sequence=20261116&v=20261112-pair-reactivation&startup=20261119&packages=20261119&history=20261130&agenda=20261207"></script>
 <script src="js/operators.js?birthdays=20261127&v=31"></script>
 <script src="js/sheets.js?v=30"></script>
 <script src="js/calendar-audit-view.js?v=20261012a"></script>
@@ -170,6 +174,24 @@
   }
   updateClock();
   setInterval(updateClock, 30000);
+
+  const calendarMenu = document.getElementById('calendarMore');
+  const calendarMenuPanel = document.getElementById('calendarMorePanel');
+  calendarMenu.addEventListener('click', () => {
+    calendarMenu.setAttribute('aria-expanded', calendarMenu.getAttribute('aria-expanded') !== 'true');
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || calendarMenu.getAttribute('aria-expanded') !== 'true') return;
+    calendarMenu.setAttribute('aria-expanded', 'false');
+    calendarMenu.focus();
+  });
+  document.addEventListener('click', event => {
+    if (calendarMenu.contains(event.target) || calendarMenu.getAttribute('aria-expanded') !== 'true') return;
+    const menuAction = event.target.closest('button');
+    if (calendarMenuPanel.contains(event.target) && !menuAction) return;
+    calendarMenu.setAttribute('aria-expanded', 'false');
+    if (calendarMenuPanel.contains(menuAction) && !document.querySelector('.modal-overlay.open, .modal-overlay.active, dialog[open]')) calendarMenu.focus();
+  });
 </script>
 <script src="js/whatsapp-messages-launcher.js?v=1"></script>
 </body>
