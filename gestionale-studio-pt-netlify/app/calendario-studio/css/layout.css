@@ -340,7 +340,8 @@
 .topbar:has(.calendar-wordmark) { background: #102840; }
 .topbar:has(.calendar-wordmark) .topbar-tabs { flex: 1 1 auto; }
 .calendar-more-panel, .calendar-other-views { display: contents; }
-.calendar-more-toggle, .calendar-day-agenda, .day-grid-toggle { display: none; }
+.calendar-more-toggle, .calendar-day-agenda { display: none; }
+#view-day .day-grid-toggle { display: none; }
 .topbar [hidden], .client-table-card [hidden] { display: none !important; }
 .topbar .calendar-create { background: #e6f2fd; border: 1px solid #bedaee; color: #123759; margin: 0; }
 #topbar-clock { color: #d7e5f1; font-size: 12px; }
