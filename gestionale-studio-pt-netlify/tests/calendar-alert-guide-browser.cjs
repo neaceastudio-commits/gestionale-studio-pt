@@ -6,8 +6,9 @@ const { chromium } = require(require.resolve('playwright', { paths: [path.resolv
 
 (async () => {
   const releaseOrigin = process.env.CALENDAR_ALERT_RELEASE_ORIGIN || '';
+  const assetRoot = process.env.CALENDAR_ALERT_ASSET_ROOT || path.join(__dirname, '../app/calendario-studio');
   if (releaseOrigin && !/^https:\/\/(?:[a-f0-9]+--)?new-calendar-neacea\.netlify\.app$/.test(releaseOrigin)) throw Error('Unexpected Calendar release origin');
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH });
   try {
     const clients = ['missing', 'cycle', 'over', 'done', 'regular', 'extra-one', 'extra-two', 'archived'].map(id => ({
       id, nome: id === 'cycle' ? 'Cliente <em>Test</em>' : 'TEST', cognome: id,
@@ -23,13 +24,18 @@ const { chromium } = require(require.resolve('playwright', { paths: [path.resolv
       ['done', 'fatto', '2026-10-02'], ['done', 'fatto', '2026-10-03'],
     ].map(([id, status, date, notes = ''], i) => ({ id: `session-${i}`, client_ids: [id], service_id: 'pt11', operator_id: 'pt', date, start_time: '10:00', duration: 60, status, notes }));
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, timezoneId: 'Europe/Rome' });
+    page.setDefaultTimeout(7500);
     const errors = [], writes = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.route('**/*', async route => {
       const request = route.request(), url = new URL(request.url());
-      if(url.pathname.endsWith('calendar-private-data'))return require('./helpers/calendar-private-route.cjs').fulfill(route,{all:async table=>table==='clients'?clients:table==='appointments'?appointments:table==='operators'?[{id:'pt',nome:'Trainer',cognome:'Test',active:true,roles:['PT']}]:[]},'SIM');
       if (url.pathname.includes('/.netlify/functions/')) {
         const body = request.postData() ? request.postDataJSON() : {};
+        if (url.pathname.endsWith('calendar-private-data')) {
+          if (body.operation === 'session') return route.fulfill({ json: { actor: { id: 'owner', role: 'owner' } } });
+          const tables = { clients, appointments, operators: [{ id: 'pt', nome: 'Trainer', cognome: 'Test', active: true, roles: ['PT'] }] };
+          return route.fulfill({ json: tables[body.table] || [] });
+        }
         if (url.pathname.endsWith('calendar-runtime')) return route.fulfill({ json: { CALENDAR_FLEX_MODE: true } });
         if (url.pathname.endsWith('apple-caldav-link')) return route.fulfill({ json: { eligible: false } });
         if (url.pathname.endsWith('calendar-client-finance')) return route.fulfill({ status: 503, json: { error: 'Riscontro sintetico non disponibile' } });
@@ -46,7 +52,7 @@ const { chromium } = require(require.resolve('playwright', { paths: [path.resolv
         return route.fulfill({ json: table === 'clients' ? clients : table === 'appointments' ? appointments : table === 'operators' ? [{ id: 'pt', nome: 'Trainer', cognome: 'Test', active: true, roles: ['PT'] }] : [] });
       }
       if (url.hostname !== 'calendar.test') return route.fulfill({ body: '' });
-      const file = path.join(__dirname, '../app/calendario-studio', url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
+      const file = path.join(assetRoot, url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
       let contents = fs.readFileSync(file);
       if (releaseOrigin) {
         const response = await fetch(releaseOrigin + url.pathname + url.search, { signal: AbortSignal.timeout(30000) });
@@ -55,29 +61,41 @@ const { chromium } = require(require.resolve('playwright', { paths: [path.resolv
       }
       return route.fulfill({ contentType: file.endsWith('.js') ? 'application/javascript' : file.endsWith('.css') ? 'text/css' : 'text/html', body: contents });
     });
-    await page.goto('https://calendar.test/?access=SIM');
-    await page.waitForFunction(() => State.getClients().length === 8 && State.getAppointments().length === 6);
-    await page.evaluate(() => Calendar.switchView('clients'));
+    await page.goto('https://calendar.test/?access=SIM&view=clients');
+    await page.waitForFunction(() =>
+      document.getElementById('view-clients')?.classList.contains('active') &&
+      State.getClients().length === 8 && State.getAppointments().length === 6
+    );
     const original = await page.evaluate(() => JSON.stringify([State.getClients(), State.getAppointments()]));
     await page.getByRole('button', { name: 'Alert gestione: 7 clienti, apri spiegazioni e soluzioni' }).click();
-    assert.equal(await page.locator('.package-alert-guide section').count(), 7);
+    const categories = page.locator('.package-alert-category');
+    assert.deepEqual(await categories.locator('h4').allTextContents(), [
+      'Pacchetti e residui', 'Programmazione', 'Rinnovi', 'Pagamenti',
+    ]);
+    const category = name => categories.filter({ has: page.getByRole('heading', { name, exact: true }) });
+    assert.equal(await category('Pagamenti').locator('li').count(), 7);
+    assert.equal(await category('Pagamenti').locator('.package-alert-category-header small').textContent(), '7 clienti');
+    assert.match(await page.locator('.package-alert-guide > p').textContent(), /^7 clienti con avvisi/);
+    assert.equal(await category('Pacchetti e residui').locator('li').filter({ hasText: 'Cliente <em>Test</em> cycle' }).count(), 1);
+    assert.equal(await category('Pacchetti e residui').locator('li').filter({ hasText: 'Cliente <em>Test</em> cycle' }).locator('button').count(), 2);
+    assert.equal(await categories.locator('li em').count(), 0);
     assert.ok(!(await page.locator('.package-alert-guide').innerText()).includes('archived'));
 
     // All nine types come from real metrics, each opens meaningful guidance.
     const cases = [
-      ['missing', 'Sessioni totali mancanti', 'Apri Modifica pacchetto', 'Modifica pacchetto e giorni'],
-      ['cycle', 'Conferma il ciclo corrente', 'Verifica il ciclo', 'Quadro pacchetto'],
-      ['cycle', 'Residuo da riallineare:', 'Controlla sedute e residuo', 'Quadro pacchetto'],
-      ['cycle', 'Pacchetto quasi finito', 'Apri pagamenti e rinnovo', 'Quadro pacchetto'],
-      ['regular', 'da programmare', 'Apri la programmazione', 'Quadro pacchetto'],
-      ['over', 'oltre pacchetto', 'Verifica le singole sedute', 'Quadro pacchetto'],
-      ['cycle', 'Nessun prossimo appuntamento', 'Controlla gli appuntamenti', 'Quadro pacchetto'],
-      ['done', 'Pacchetto completato', 'Apri pagamenti e rinnovo', 'Quadro pacchetto'],
-      ['cycle', 'Pagamento aperto:', 'Verifica i pagamenti', 'Quadro pacchetto'],
+      ['Pacchetti e residui', 'missing', 'Sessioni totali mancanti', 'Apri Modifica pacchetto', 'Modifica pacchetto e giorni'],
+      ['Pacchetti e residui', 'cycle', 'Conferma il ciclo corrente', 'Verifica il ciclo', 'Quadro pacchetto'],
+      ['Pacchetti e residui', 'cycle', 'Residuo da riallineare:', 'Controlla sedute e residuo', 'Quadro pacchetto'],
+      ['Rinnovi', 'cycle', 'Pacchetto quasi finito', 'Apri pagamenti e rinnovo', 'Quadro pacchetto'],
+      ['Programmazione', 'regular', 'da programmare', 'Apri la programmazione', 'Quadro pacchetto'],
+      ['Programmazione', 'over', 'oltre pacchetto', 'Verifica le singole sedute', 'Quadro pacchetto'],
+      ['Programmazione', 'cycle', 'Nessun prossimo appuntamento', 'Controlla gli appuntamenti', 'Quadro pacchetto'],
+      ['Rinnovi', 'done', 'Pacchetto completato', 'Apri pagamenti e rinnovo', 'Quadro pacchetto'],
+      ['Pagamenti', 'cycle', 'Pagamento aperto:', 'Verifica i pagamenti', 'Quadro pacchetto'],
     ];
-    for (const [id, label, action, heading] of cases) {
+    for (const [categoryName, id, label, action, heading] of cases) {
       await page.evaluate(() => { UI.closeModal(); Clients.openAlertSummary(); });
-      const section = page.locator('.package-alert-guide section').filter({ has: page.locator('h4', { hasText: id }) }).first();
+      const section = category(categoryName).locator('li').filter({ has: page.locator('.package-alert-client', { hasText: id }) }).first();
       await section.getByRole('button', { name: new RegExp(label) }).click();
       const guide = page.locator('.package-alert-guide');
       await guide.getByText('Cosa significa', { exact: true }).waitFor();
@@ -100,16 +118,34 @@ const { chromium } = require(require.resolve('playwright', { paths: [path.resolv
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     assert.ok(await page.locator('.package-alert-guide').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
     await page.screenshot({ path: '/tmp/neacea-calendar-alert-guide-mobile.png' });
-    await page.evaluate(() => { UI.closeModal(); Calendar.switchView('clients'); });
+    await page.evaluate(() => { UI.closeModal(); Calendar.switchView('clients'); Clients.openAlertSummary(); });
+    assert.ok(await categories.first().isVisible());
+    assert.ok(await page.locator('.package-alert-guide').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await page.evaluate(() => UI.closeModal());
     // Clicking a badge inside the client row must not open the row's edit action.
     await page.locator('#view-clients .package-alert-button').filter({ hasText: 'Sessioni totali mancanti' }).click();
     await page.getByRole('heading', { name: 'Spiegazioni e soluzioni', exact: true }).waitFor();
     await page.screenshot({ path: '/tmp/neacea-calendar-alert-missing-mobile.png' });
 
+    await page.evaluate(() => UI.closeModal());
+    for (const [view, selector] of [
+      ['clients', '.client-data-table'], ['room', '.room-table'],
+      ['operators', '.data-table'], ['availability', '.pt-package-table'],
+    ]) {
+      await page.evaluate(name => Calendar.switchView(name), view);
+      const table = page.locator('#view-' + view + ' ' + selector);
+      await table.waitFor();
+      const bounds = await table.boundingBox();
+      assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 391, `${view} table fits the screen`);
+      assert.ok(await table.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `${view} table content fits its container`);
+    }
+    await page.evaluate(() => Calendar.switchView('clients'));
+
     // Existing PT permissions apply to guidance and its navigation as well.
     await page.evaluate(() => { UI.closeModal(); App.portalPt = { enabled: true, authorized: true, operator: { id: 'pt' } }; Clients.render(); Clients.openAlertSummary(); });
-    assert.equal(await page.locator('.package-alert-guide section').count(), 6);
+    assert.deepEqual(await categories.locator('h4').allTextContents(), ['Pacchetti e residui', 'Programmazione', 'Rinnovi']);
     assert.ok(!(await page.locator('.package-alert-guide').innerText()).includes('Pagamento aperto'));
+    assert.ok(!(await page.locator('.package-alert-guide').innerText()).includes('TEST over'));
     await page.evaluate(() => Clients.openAlerts('cycle', 'almost-finished'));
     await page.getByText('Per gestire rinnovi, pagamenti o archiviazione rivolgiti alla Direzione.', { exact: true }).waitFor();
     assert.equal(await page.getByRole('button', { name: 'Apri pagamenti e rinnovo', exact: true }).count(), 0);
@@ -119,8 +155,11 @@ const { chromium } = require(require.resolve('playwright', { paths: [path.resolv
     await page.evaluate(() => { UI.closeModal(); Clients.openAlerts('over'); Clients.openAlertAction('over', 'over-planned'); Clients.openAlertAction('cycle', 'almost-finished'); });
     assert.equal(await page.locator('.package-alert-guide').count(), 0);
     assert.equal(await page.evaluate(() => JSON.stringify([State.getClients(), State.getAppointments()])), original);
+    await page.evaluate(() => { App.portalPt.operator = { id: 'isolated-pt' }; Clients.openAlertSummary(); });
+    await page.getByText('Nessun pacchetto richiede attenzione.', { exact: true }).waitFor();
+    assert.equal(await categories.count(), 0);
     assert.deepEqual(writes, [], 'Guidance and navigation must never save or repair records');
     assert.deepEqual(errors, []);
-    console.log('PASS alert guidance: all 9 types, summary, dashboard, row clicks, destinations, keyboard, mobile, escaped names, PT visibility and no writes. External services simulated. Assets: ' + (releaseOrigin || 'local candidate'));
+    console.log('PASS alert guidance: all 9 types across 4 categories, unique client counts, empty state, dashboard, row clicks, destinations, keyboard, mobile, escaped names, PT visibility and no writes. External services simulated. Assets: ' + (releaseOrigin || 'local candidate'));
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

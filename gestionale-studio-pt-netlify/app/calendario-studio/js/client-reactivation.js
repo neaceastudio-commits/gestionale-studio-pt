@@ -23,9 +23,10 @@
  async function save(){
   if(busy||!plan||!App.guardStudioManagement())return;busy=true;
   const button=document.getElementById('reactivate-pair-confirm'),error=document.getElementById('reactivate-pair-error');button.disabled=true;
+  const converted=App._packageServiceId(Services.getClient(plan.partnerId))==='pt11';
   try{
    const result=await SupabaseSync.reactivatePair(plan);if(result?.error)throw Error(result.error);
-   await SupabaseSync.pullAll();UI.closeModal();Clients.render();App.openPackageOverview(plan.clientId);UI.showToast('Cliente riattivato e coppia PT 1:2 confermata','success');
+   await SupabaseSync.pullAll();UI.closeModal();Clients.render();App.openPackageOverview(plan.clientId,{regenerate:converted});UI.showToast('Cliente riattivato e coppia PT 1:2 confermata','success');
   }catch(e){error.textContent=e.message||'Riattivazione non confermata: riprova con la stessa coppia.';}
   finally{busy=false;if(button.isConnected)button.disabled=false;}
  }

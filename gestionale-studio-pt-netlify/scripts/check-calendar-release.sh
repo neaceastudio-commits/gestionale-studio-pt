@@ -26,10 +26,12 @@ node --test tests/calendar-empty-renewal-recovery.test.cjs
 node tests/calendar-empty-renewal-browser.cjs
 node tests/apple-calendar-professional.test.cjs
 node tests/calendar-release-regression.cjs
+node --test tests/calendar-pt-client-transfer.test.cjs
 node tools/coaching-editor/check-calendar-clients.cjs
 node tests/client-journey.test.cjs
 node tests/client-journey-scoring.test.cjs
 node --test tests/calendar-package-schedule.test.cjs tests/calendar-pair-reactivation.test.cjs tests/calendar-package-schedule-concurrency.test.cjs
+node --test tests/calendar-regenerate-pt-schedule.test.cjs
 node tests/calendar-schedule-workflows-browser.cjs
 node --test tests/calendar-package-lessons-browser.cjs
 node --test tests/calendar-join-pair.test.cjs tests/calendar-join-pair-concurrency.test.cjs
@@ -101,6 +103,11 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     tests/calendar-pair-reactivation.test.cjs
     tests/calendar-package-schedule-concurrency.test.cjs
     tests/calendar-schedule-workflows-browser.cjs
+    tests/calendar-regenerate-pt-schedule.test.cjs
+    tests/calendar-pt-client-transfer.test.cjs
+    tests/client-transfer-regression.cjs
+    supabase/migrations/20261206182000_calendar_regenerate_pt_schedule.sql
+    supabase/migrations/20261128103049_calendar_pt_client_transfer.sql
     tests/calendar-package-lessons-browser.cjs
     supabase/migrations/20261112103135_calendar_package_schedule.sql
     supabase/migrations/20261112104008_calendar_reactivate_historical_pair.sql

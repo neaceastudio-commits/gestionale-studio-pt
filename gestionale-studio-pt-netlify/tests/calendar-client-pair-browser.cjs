@@ -19,13 +19,16 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     await page.route('**/*', async route => {
       const r = route.request(), u = new URL(r.url());
       if(u.pathname.endsWith('calendar-private-data'))return require('./helpers/calendar-private-route.cjs').fulfill(route,{all:async table=>table==='clients'?clients:table==='appointments'?appointments:table==='operators'?[{id:'pt',nome:'PT',cognome:'TEST',roles:['PT'],active:true}]:[]},'SIM');
+      if (u.pathname.endsWith('calendar-agent-readonly') && u.searchParams.get('view')==='appearance') return route.fulfill({ json: { theme: {} } });
       if (u.hostname.startsWith('fonts.')) return route.fulfill({ body: '' });
       if(u.pathname.endsWith('whatsapp-agenda')) return route.fulfill({status:403,json:{error:'direction_only'}});
       if (u.pathname.endsWith('calendar-runtime')) return route.fulfill({ json: { CALENDAR_FLEX_MODE: true } });
       if (u.pathname.endsWith('apple-caldav-link')) return route.fulfill({ json: { eligible: false, linked: false } });
+      if (u.pathname.endsWith('calendar-client-finance')) return route.fulfill({ status: 403, json: { error: 'disabled' } });
       if (u.pathname.endsWith('calendar-activity')) {
         const body = r.postDataJSON();
         if (body.operation === 'session') return route.fulfill({ json: { actor: { id: 'staff_1', role: 'owner' } } });
+        if (body.operation === 'expected_renewals' && body.payload?.action === 'list') return route.fulfill({ json: { proposals: [], unresolved: [] } });
         writes.push(body);
         if (pending) await pending;
         if (fail) return route.fulfill({ status: 409, json: { error: 'TEST: salvataggio rifiutato' } });
@@ -71,7 +74,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     await page.reload();await page.waitForFunction(()=>State.getClients().length===2);await page.waitForTimeout(600);
     await page.evaluate(()=>App._renderClientModal('test-a',true));
     await page.uncheck('input[name="pkg"][value="PT 1:1"]');await page.check('input[name="pkg"][value="PT 1:2"]');await page.selectOption('#cl-pt-partner','test-b');
-    await page.click('#client-save-button');await page.waitForFunction(()=>!document.querySelector('#modal-overlay.open'));
+    await page.click('#client-save-button');
+    await page.locator('[data-schedule="regenerate"][aria-expanded="true"]').waitFor();
     assert.equal(clients[0].sessions_remaining,7);
     await page.reload(); await page.waitForFunction(() => State.getClients().length === 2);
     assert.deepEqual(await page.evaluate(() => { const c = State.getClients()[0]; return [c.packageTypes, c.tipoServizio, c.sessionsTotal, c.sessionsRemaining]; }), [['PT 1:2'], 'PT 1:2', 12, 7]);

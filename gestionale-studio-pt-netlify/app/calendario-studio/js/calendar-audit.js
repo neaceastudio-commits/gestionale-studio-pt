@@ -4,7 +4,7 @@ window.CalendarAudit = (() => {
   const key='neacea-calendar-audit-session';let actor=null;
   let accessToken=new URLSearchParams(location.search).get('access') || sessionStorage.getItem(key) || '';
   const token=()=>accessToken;
-  const revision='20261111-package-suspension-v1';
+  const revision='20261128-atomic-pt-transfer-v1';
   const readOperations=new Set(['session','list','client_shares']);
   let reloadRequired=false,updateCheck=null;
   const reloadError=()=>({error:'Il Calendario è stato aggiornato. Ricarica la pagina prima di salvare: nessuna modifica è stata applicata.',status:409,code:'CALENDAR_RELOAD_REQUIRED'});
@@ -90,6 +90,7 @@ window.CalendarAudit = (() => {
     const result=await call('session');if(result.error){
       const button=element('button','Accedi al Calendario');button.className='topbar-btn';button.id='calendar-audit-login-button';button.onclick=login;(document.querySelector('.topbar-right')||document.body).append(button);return;
     }actor=result.actor;sessionStorage.setItem(key,token());
+    if (actor.role==='owner' && actor.id==='staff_1') window.CalendarAgent?.enable(token());
     setInterval(checkUpdate,60000);
     if(actor.role==='owner'){document.getElementById('expected-renewals-button')?.removeAttribute('hidden');const b=element('button','Registro attività');b.className='btn';b.id='calendar-audit-button';b.onclick=open;(document.querySelector('.topbar-right')||document.body).append(b)}
   }

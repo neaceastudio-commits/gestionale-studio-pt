@@ -1,0 +1,37 @@
+#calendar-agent-button[hidden] { display: none !important; }
+#calendar-agent-dialog {
+  width: min(640px, calc(100% - 24px));
+  max-height: min(86dvh, 860px);
+  box-sizing: border-box;
+  padding: 20px;
+  border: 1px solid var(--border, #d8dfe5);
+  border-radius: 14px;
+  color: var(--ink, #182b40);
+  background: var(--white, #fff);
+}
+#calendar-agent-dialog::backdrop { background: #14253680; }
+#calendar-agent-dialog header,
+.calendar-agent-actions { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+#calendar-agent-dialog header { margin-bottom: 12px; }
+#calendar-agent-dialog h2,
+#calendar-agent-dialog h3 { margin: 0 0 4px; }
+#calendar-agent-environment { margin: 0 0 12px; padding: 8px 10px; border-left: 3px solid #687c90; background: #eef3f8; }
+#calendar-agent-close { position: static; margin-left: auto; }
+#calendar-agent-messages { max-height: 38dvh; overflow: auto; display: grid; gap: 8px; }
+#calendar-agent-messages article { border: 1px solid var(--border, #d8dfe5); border-radius: 10px; padding: 10px 12px; }
+#calendar-agent-messages article[data-role="user"] { background: #edf3f7; margin-left: min(42px, 7%); }
+#calendar-agent-messages p { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+#calendar-agent-form { display: grid; gap: 6px; margin-top: 14px; }
+#calendar-agent-message { width: 100%; box-sizing: border-box; resize: vertical; padding: 8px; border: 1px solid #b4c1cc; border-radius: 8px; font: inherit; }
+#calendar-agent-new { color: var(--ink, #182b40); border: 1px solid #b4c1cc; }
+#calendar-agent-status { margin: 0; min-height: 1em; }
+#calendar-agent-form .calendar-agent-actions { justify-content: flex-start; flex-wrap: wrap; }
+#calendar-agent-review { margin-top: 12px; padding: 12px; border: 1px solid #b4c1cc; border-radius: 10px; }
+#calendar-agent-review dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 8px 0 12px; }
+#calendar-agent-review dt { font-weight: 600; }
+#calendar-agent-review dd { margin: 0; overflow-wrap: anywhere; }
+#calendar-agent-review .calendar-agent-actions { justify-content: flex-start; flex-wrap: wrap; }
+.calendar-agent-style-number { display: inline-block; font-size: 24px; font-weight: 800; background: #182b40; color: #fff; padding: 6px 14px; border-radius: 6px; }
+html[data-calendar-theme-dates] .week-col .week-daynum { color: var(--calendar-theme-dates); }
+html[data-calendar-theme-times] :is(.appt-time, .event-time, .week-event-time, .hour-line span, .room-time) { color: var(--calendar-theme-times); }
+html[data-calendar-theme-counts] .kpi-value { color: var(--calendar-theme-counts); }
