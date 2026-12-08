@@ -29,6 +29,32 @@ test('expected renewal: isolated balances, actual work, confirmation, activation
  p=await call('create',payload);assert.equal(p.state,'pending');assert.equal((await get('clients','a')).sessions_remaining,7);
  await assert.rejects(call('create',{...payload,id:crypto.randomUUID()}),/proposta aperta/);
  await assert.rejects(call('confirm',{id:p.id,version:999}),/cambiata/);
+ await db.exec("create unique index fixture_trainer_client_unique on trainer_client_assignments(trainer_id,client_id); create table public.pt_session_records(appointment_id text); grant select on public.pt_session_records to service_role");
+ await db.exec(`create table calendar_pt_client_transfers(
+   request_id uuid primary key, client_id text, previous_trainer_id text, new_trainer_id text,
+   actor_id text, effective_date date, status text, result jsonb, finished_at timestamptz);
+ create function calendar_pt_transfer_has_role(actor text, allowed text[]) returns boolean language sql as
+   $$select exists(select from public.operators o where o.id=actor and o.active and
+     exists(select from unnest(o.roles) r where lower(r)=any(allowed)))$$;
+ grant select,update on calendar_pt_client_transfers to service_role;
+ `+sql('20261208153000_calendar_transfer_expected_renewals.sql'));
+ // Exercise the transfer against the real renewal and appointment writers.
+ const transferId=crypto.randomUUID();
+ await db.exec('begin');
+ try {
+  await db.query("insert into calendar_pt_client_transfers values($1,'a','pt','pt-new','owner',current_date,'pending',null,null)",[transferId]);
+  const transfer=async()=>{await db.exec('set local role service_role');const result=await db.query('select calendar_apply_pt_client_transfer($1) r',[transferId]);await db.exec('reset role');return result.rows[0].r;};
+  const result=await transfer();
+  assert.equal(result.moved,8);
+  assert.deepEqual(await transfer(),result);
+  const updated=await get('calendar_expected_renewals',p.id);
+  assert.equal(updated.version,p.version+1);
+  assert.equal(updated.plan.slots[0].operatorId,'pt-new');
+  assert.equal((await get('clients','a')).pt_assegnato,'pt-new');
+  assert.equal((await get('clients','a')).sessions_remaining,7);
+  for(const row of apps)assert.equal((await get('appointments',row.id)).operator_id,'pt-new');
+  assert.equal((await get('appointments','old-a')).operator_id,'pt');
+ } finally { await db.exec('rollback'); }
  // Actual attendance before commercial confirmation earns compensation without using old sessions.
  let appt=await get('appointments',apps[0].id);
  // A trainer edit from the regular appointment editor must retain the renewal
@@ -113,6 +139,7 @@ test('proposal generation copies stable schedules and does not infer a pair from
  const a={id:'old',client_ids:['c'],service_id:'pt11',status:'prenotato',date:'2026-10-12',start_time:'09:00',duration_min:60,operator_id:'pt',notes:''};
  const p=renewal.infer([c],[a,{...a,id:'other',client_ids:['other']}],'2026-10-09');
  assert.equal(p.serviceId,'pt11');assert.equal(p.startDate,'2026-10-13');assert.equal(p.slots[0].time,'09:00');assert.equal(p.issue,'');
+ assert.equal(renewal.infer([{...c,pt_assegnato:'pt-new'}],[a],'2026-10-09').slots[0].operatorId,'pt-new');
  const apps=renewal.appointmentsFor({id:'p',plan:p},[],'2026-10-09');assert.equal(apps.length,8);assert.equal(apps[0].date,'2026-10-19');
  assert.match(renewal.infer([c],[{...a,notes:'[ORARIO-PROVVISORIO]'}],'2026-10-09').issue,/Orari variabili/);
  const {buildCalendar}=require('../netlify/functions/apple-calendar')._test;

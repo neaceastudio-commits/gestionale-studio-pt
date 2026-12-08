@@ -27,7 +27,7 @@ function infer(clients,appointments,day=today()) {
   // A single rescheduled session must not replace the established weekly pattern.
   const counts=new Map();for(const a of candidates){const k=[a.start_time.slice(0,5),a.operator_id,a.duration_min].join('|');const v=counts.get(k)||{n:0,a};v.n++;counts.set(k,v);}
   const ranked=[...counts.values()].sort((a,b)=>b.n-a.n||b.a.date.localeCompare(a.a.date));const a=ranked[0]?.a;
-  return {day:d,time:configured?.find(s=>s.day===d)?.time||a?.start_time.slice(0,5)||currentLedger.time||'',operatorId:a?.operator_id||currentLedger.operatorId||primary.pt_assegnato||'',duration:a?.duration_min||60};
+  return {day:d,time:configured?.find(s=>s.day===d)?.time||a?.start_time.slice(0,5)||currentLedger.time||'',operatorId:(sid==='pt11' ? primary.pt_assegnato : '')||a?.operator_id||currentLedger.operatorId||primary.pt_assegnato||'',duration:a?.duration_min||60};
  });
  const slots=inferredSlots.filter(s=>s.day>=0&&s.time&&s.operatorId);
  const missingDays=days.filter((_,i)=>!inferredSlots[i].time||!inferredSlots[i].operatorId||inferredSlots[i].day<0);
