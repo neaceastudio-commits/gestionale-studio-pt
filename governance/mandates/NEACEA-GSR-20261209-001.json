@@ -1,0 +1,73 @@
+{
+  "id": "NEACEA-GSR-20261209-001",
+  "version": "0.1",
+  "date": "2026-12-09",
+  "scope": [
+    "Censimento read-only",
+    "Audit preliminare",
+    "Preparazione governance calendario isolata"
+  ],
+  "excluded": [
+    "Produzione",
+    "Dati operativi",
+    "Invii",
+    "Nuovi costi",
+    "Permessi critici"
+  ],
+  "milestones": [
+    {
+      "id": "M0",
+      "name": "Baseline e archivio precedente",
+      "status": "verified"
+    },
+    {
+      "id": "M1",
+      "name": "Inventario e audit preliminare",
+      "status": "implemented_unverified"
+    },
+    {
+      "id": "M2",
+      "name": "Kit governance e test locali",
+      "status": "implemented_unverified"
+    },
+    {
+      "id": "M3",
+      "name": "Remediation e isolamento completo",
+      "status": "planned"
+    },
+    {
+      "id": "M4",
+      "name": "Backup e restore drill",
+      "status": "blocked"
+    },
+    {
+      "id": "M5",
+      "name": "Dashboard riservata live",
+      "status": "planned"
+    },
+    {
+      "id": "M6",
+      "name": "Rollout ed enforcement",
+      "status": "planned"
+    }
+  ],
+  "acceptance": [
+    "Nessuna modifica produzione",
+    "Base e live distinti",
+    "11 documenti e riferimenti validi",
+    "Controlli negativi manifest",
+    "Risultati test espliciti",
+    "Rapporto privato con evidenze"
+  ],
+  "risks": [
+    "Repository pubblico: nessuna evidenza riservata nel branch",
+    "Preview con credenziali reali da evitare",
+    "Configurazioni live non equivalenti ai sorgenti"
+  ],
+  "rollback": "Nessun deploy; abbandonare il branch senza toccare la release. Per futuri rilasci vedi RECOVERY.md.",
+  "review": {
+    "self_review": "pending",
+    "independent_review": "not_available"
+  },
+  "production_authorized": false
+}

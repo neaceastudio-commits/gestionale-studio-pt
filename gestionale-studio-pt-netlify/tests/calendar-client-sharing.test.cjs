@@ -1,6 +1,7 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');
 process.env.PT_ACCESS_SECRET='test';process.env.SUPABASE_SECRET_KEY='test';
 const auth=require('../netlify/functions/lib/pt-auth');const {createHandler}=require('../netlify/functions/lib/calendar-audit-endpoint');
+const calendarRevision=require('../netlify/functions/lib/calendar-write-revision.cjs');
 test('calendar sharing endpoint requires verified owner, strips forged actor and uses audited RPC',async()=>{
  const before=global.fetch;const requests=[];
  global.fetch=async(url,options={})=>{
@@ -12,7 +13,9 @@ test('calendar sharing endpoint requires verified owner, strips forged actor and
   return new Response(JSON.stringify(data));
  };
  try{
-  const call=(id,source='calendar',extra={})=>createHandler(source)({httpMethod:'POST',body:JSON.stringify({accessToken:auth.signAccessToken(id==='staff_1'?'owner@test':'b@test',id,id==='staff_1'?'owner':'pt'),operation:'set_client_share',payload:{clientId:'c',operatorId:'b',active:true,actorId:'forged'},...extra})});
+  const call=(id,source='calendar',extra={})=>createHandler(source)({httpMethod:'POST',body:JSON.stringify({calendarRevision,accessToken:auth.signAccessToken(id==='staff_1'?'owner@test':'b@test',id,id==='staff_1'?'owner':'pt'),operation:'set_client_share',payload:{clientId:'c',operatorId:'b',active:true,actorId:'forged'},...extra})});
+  assert.equal((await call('staff_1','calendar',{calendarRevision:undefined})).statusCode,409);
+  assert.equal(requests.length,0,'stale callers must not reach the sharing RPC');
   assert.equal((await call('b')).statusCode,403);
   assert.equal((await call('staff_1','acquisition')).statusCode,403);
   assert.equal((await call('staff_1')).statusCode,200);

@@ -1,0 +1,254 @@
+[
+  {
+    "id": "CAL-AUTH",
+    "name": "Identità e permessi",
+    "rule": "Sessione firmata, ruolo corrente riletto; actor del browser non fidato",
+    "sources": [
+      "gestionale-studio-pt-netlify/netlify/functions/lib/calendar-audit-auth.js"
+    ],
+    "tests": [
+      "gestionale-studio-pt-netlify/tests/calendar-audit-auth.test.cjs"
+    ],
+    "status": "mapped_not_exhaustive"
+  },
+  {
+    "id": "CAL-PRIVATE",
+    "name": "Lettura privata e paginazione",
+    "rule": "Perimetro PT applicato prima della paginazione; Direzione distinta",
+    "sources": [
+      "gestionale-studio-pt-netlify/netlify/functions/lib/studio-private-read.cjs"
+    ],
+    "tests": [
+      "gestionale-studio-pt-netlify/tests/calendar-private-pagination.test.cjs"
+    ],
+    "status": "mapped_not_exhaustive"
+  },
+  {
+    "id": "CAL-SHARE",
+    "name": "Assegnazione/condivisione PT",
+    "rule": "Cliente assegnato e condiviso; verificare revoche e rinnovi",
+    "sources": [
+      "gestionale-studio-pt-netlify/netlify/functions/lib/pt-client-scope.js"
+    ],
+    "tests": [
+      "gestionale-studio-pt-netlify/tests/calendar-client-sharing.test.cjs"
+    ],
+    "status": "mapped_not_exhaustive"
+  },
+  {
+    "id": "CAL-PLAN",
+    "name": "Pianificazione pacchetti",
+    "rule": "Disponibilità, durata, conflitti, slot e calendario coerenti",
+    "sources": [
+      "gestionale-studio-pt-netlify/app/calendario-studio/js/package-schedule.js"
+    ],
+    "tests": [
+      "gestionale-studio-pt-netlify/tests/calendar-package-schedule.test.cjs"
+    ],
+    "status": "mapped_not_exhaustive"
+  },
+  {
+    "id": "CAL-BIRTH",
+    "name": "Compleanni",
+    "rule": "Ricorrenza annuale, 29 febbraio e minimizzazione dati",
+    "sources": [
+      "gestionale-studio-pt-netlify/netlify/functions/lib/calendar-birthdays.cjs"
+    ],
+    "tests": [
+      "gestionale-studio-pt-netlify/tests/calendar-birthdays.test.cjs"
+    ],
+    "status": "mapped_not_exhaustive"
+  },
+  {
+    "id": "CAL-RENEW",
+    "name": "Rinnovi previsti",
+    "rule": "Conferma/attivazione, idempotenza, trasferimento al PT assegnato nel candidato",
+    "sources": [
+      "gestionale-studio-pt-netlify/netlify/functions/lib/expected-renewals.js"
+    ],
+    "tests": [
+      "gestionale-studio-pt-netlify/tests/calendar-expected-renewals.test.cjs"
+    ],
+    "status": "mapped_not_exhaustive"
+  },
+  {
+    "id": "CAL-SAVE",
+    "name": "Persistenza clienti",
+    "rule": "Versione attesa, errore e retry; non confondere salvataggio con completamento",
+    "sources": [
+      "gestionale-studio-pt-netlify/netlify/functions/calendar-activity.js"
+    ],
+    "tests": [
+      "gestionale-studio-pt-netlify/tests/calendar-client-persistence.test.cjs"
+    ],
+    "status": "mapped_not_exhaustive"
+  },
+  {
+    "id": "CAL-RECOVER",
+    "name": "Recupero lezioni",
+    "rule": "Cancellazione con recupero, nessun duplicato su retry",
+    "sources": [
+      "gestionale-studio-pt-netlify/netlify/functions/calendar-activity.js"
+    ],
+    "tests": [
+      "gestionale-studio-pt-netlify/tests/calendar-automatic-recovery.test.cjs"
+    ],
+    "status": "mapped_not_exhaustive"
+  },
+  {
+    "id": "CAL-SUSPEND",
+    "name": "Ibernazione e riattivazione",
+    "rule": "Conservare storico, ore e residui secondo regole",
+    "sources": [
+      "gestionale-studio-pt-netlify/netlify/functions/calendar-activity.js"
+    ],
+    "tests": [
+      "gestionale-studio-pt-netlify/tests/calendar-package-suspension.test.cjs"
+    ],
+    "status": "mapped_not_exhaustive"
+  },
+  {
+    "id": "CAL-PAIR",
+    "name": "Coppia e recupero singolo",
+    "rule": "Partecipanti indipendenti, partner sospeso, ricevuta idempotente",
+    "sources": [
+      "gestionale-studio-pt-netlify/netlify/functions/calendar-activity.js"
+    ],
+    "tests": [
+      "gestionale-studio-pt-netlify/tests/calendar-pair-solo-recovery.test.cjs"
+    ],
+    "status": "mapped_not_exhaustive"
+  },
+  {
+    "id": "CAL-CONCUR",
+    "name": "Concorrenza",
+    "rule": "Rifiutare versioni obsolete e doppie applicazioni",
+    "sources": [
+      "gestionale-studio-pt-netlify/netlify/functions/calendar-activity.js"
+    ],
+    "tests": [
+      "gestionale-studio-pt-netlify/tests/calendar-save-concurrency.test.cjs"
+    ],
+    "status": "mapped_not_exhaustive"
+  },
+  {
+    "id": "CAL-BALANCE",
+    "name": "Residui e rinnovi",
+    "rule": "Assenza scalata prima del rinnovo non deve creare credito",
+    "sources": [
+      "gestionale-studio-pt-netlify/netlify/functions/lib/expected-renewals.js"
+    ],
+    "tests": [
+      "gestionale-studio-pt-netlify/tests/calendar-renewal-residual-regression.test.cjs"
+    ],
+    "status": "mapped_not_exhaustive"
+  },
+  {
+    "id": "CAL-APPLE",
+    "name": "Monitor Apple",
+    "rule": "Monitor distinto da sincronizzazione; test con fixture",
+    "sources": [
+      "gestionale-studio-pt-netlify/tools/apple-caldav-production/functions/apple-caldav-monitor.mjs"
+    ],
+    "tests": [
+      "gestionale-studio-pt-netlify/tests/apple-caldav-monitor.test.cjs"
+    ],
+    "status": "mapped_not_exhaustive"
+  },
+  {
+    "id": "CAL-APPLEAUTH",
+    "name": "Collegamento Apple",
+    "rule": "Autorizzazione manuale e origine delle richieste",
+    "sources": [
+      "gestionale-studio-pt-netlify/tools/apple-caldav-production/functions/lib/manual-link.cjs"
+    ],
+    "tests": [
+      "gestionale-studio-pt-netlify/tests/apple-caldav-manual-auth.test.cjs"
+    ],
+    "status": "mapped_not_exhaustive"
+  },
+  {
+    "id": "CAL-WEBHOOK",
+    "name": "Ricevute WhatsApp",
+    "rule": "Verifica, deduplicazione, ordine stati; accettato non significa consegnato",
+    "sources": [
+      "gestionale-studio-pt-netlify/netlify/functions/lib/whatsapp-delivery.mjs"
+    ],
+    "tests": [
+      "gestionale-studio-pt-netlify/tests/whatsapp-delivery-production.test.mjs"
+    ],
+    "status": "mapped_not_exhaustive"
+  },
+  {
+    "id": "CAL-MATRIX",
+    "name": "Matrici WhatsApp",
+    "rule": "Regole e schedulazione per cliente; nessun invio nel test",
+    "sources": [
+      "gestionale-studio-pt-netlify/netlify/functions/lib/whatsapp-messages-handler.mjs"
+    ],
+    "tests": [
+      "gestionale-studio-pt-netlify/tests/whatsapp-client-matrices.test.mjs"
+    ],
+    "status": "mapped_not_exhaustive"
+  },
+  {
+    "id": "CAL-AGENDA",
+    "name": "Agenda WhatsApp",
+    "rule": "Preview e idempotenza; guard sito/contesto",
+    "sources": [
+      "gestionale-studio-pt-netlify/netlify/functions/whatsapp-agenda.js"
+    ],
+    "tests": [
+      "gestionale-studio-pt-netlify/tests/whatsapp-agenda.test.cjs"
+    ],
+    "status": "mapped_not_exhaustive"
+  },
+  {
+    "id": "CAL-EMAIL",
+    "name": "Agenda email",
+    "rule": "Separare preparazione, invio e ricevuta",
+    "sources": [
+      "gestionale-studio-pt-netlify/tools/email-agenda-production/package.json"
+    ],
+    "tests": [
+      "gestionale-studio-pt-netlify/tests/email-agenda.test.cjs"
+    ],
+    "status": "mapped_not_exhaustive"
+  },
+  {
+    "id": "CAL-FINANCE",
+    "name": "Incassi condivisi",
+    "rule": "Persistenza e concorrenza, accesso Direzione",
+    "sources": [
+      "gestionale-studio-pt-netlify/netlify/functions/calendar-client-finance.js"
+    ],
+    "tests": [
+      "gestionale-studio-pt-netlify/tests/calendar-shared-finance.test.cjs"
+    ],
+    "status": "mapped_not_exhaustive"
+  },
+  {
+    "id": "CAL-CYCLE",
+    "name": "Sequenza cicli",
+    "rule": "Continuità fra pacchetto corrente, rinnovi e recuperi",
+    "sources": [
+      "gestionale-studio-pt-netlify/netlify/functions/lib/expected-renewals.js"
+    ],
+    "tests": [
+      "gestionale-studio-pt-netlify/tests/calendar-cycle-sequence.test.cjs"
+    ],
+    "status": "mapped_not_exhaustive"
+  },
+  {
+    "id": "CAL-BUILD",
+    "name": "Packaging funzioni",
+    "rule": "24 entrypoint e moduli condivisi; runtime agente separato",
+    "sources": [
+      "gestionale-studio-pt-netlify/tools/prepare-calendar-shared-function.cjs"
+    ],
+    "tests": [
+      "gestionale-studio-pt-netlify/tests/calendar-function-build.test.cjs"
+    ],
+    "status": "mapped_not_exhaustive"
+  }
+]

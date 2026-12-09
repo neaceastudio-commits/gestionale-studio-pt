@@ -1,0 +1,25 @@
+# Collaudo
+
+Ambiente locale senza credenziali produzione; Node >=22 <25. Installazione:
+`npm ci --ignore-scripts --no-audit --no-fund`, poi lo stesso comando con
+`--prefix gestionale-studio-pt-netlify/tools/coaching-editor`.
+
+`python3 governance/tools/run_checks.py /tmp/neacea-checks` esegue 20 suite
+selezionate. Ogni file ha timeout, exit code e hash log. L'ambiente del processo
+è ricostruito con una allowlist. Il preload blocca fetch e connessioni native;
+le fixture possono sostituirli. Non è un sandbox per codice malevolo, né copre
+tutti i 203 file presenti nella cartella tests. Non eseguire glob indiscriminati:
+alcuni script sono browser, dipendono da PostgreSQL nativo o possono essere live.
+
+Build isolata: `node --test gestionale-studio-pt-netlify/tests/calendar-function-build.test.cjs`.
+Questa prova installa il runtime agente da npm e compila 24 entrypoint; non
+richiede chiavi né invoca le funzioni. Serve accesso al registry per npm ci.
+`python3 governance/tools/test_control.py` prova alterazione, file mancanti,
+file aggiuntivi, symlink, traversal, duplicati e gate che blocca dati incompleti.
+
+Un errore esistente resta failed; una dipendenza indisponibile resta blocked;
+un test non eseguito non è un successo. Prima del rilascio aggiungere browser
+su fixture isolate: login, viste, clienti assegnati, coppie, rinnovi, incassi,
+concorrenza, iPad, timezone Europe/Rome e cambio ora. Collaudo provider richiede
+ambiente di test e destinatari autorizzati. Nessun test automatico deve inviare
+comunicazioni ai clienti o scrivere sugli appuntamenti reali.

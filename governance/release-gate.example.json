@@ -1,0 +1,9 @@
+{
+  "candidate_commit": "",
+  "production_authorized": false,
+  "open_critical": 1,
+  "rollback": {
+    "verified": false
+  },
+  "checks": {}
+}

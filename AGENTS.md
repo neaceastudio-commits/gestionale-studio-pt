@@ -32,3 +32,16 @@ Prezzo finale IVA inclusa: pubblico meno 20%, arrotondato ai €0,50 più vicini
 netto prima dell’IVA. Preservare i prezzi effettivi già salvati salvo rettifica
 espressamente autorizzata.
 Conservare i costi reali del DDT. Non richiedere di nuovo la politica prezzi.
+
+## NEACEA-GSR-20261209-001 — governance calendario (9 dicembre 2026)
+Per questo mandato prevale il vincolo di sola lettura sulla produzione: nessun
+deploy, modifica dati, cron, invio, migrazione o cambio permessi. Le autorizzazioni
+storiche PT riportate sopra non autorizzano rilasci di questo mandato.
+Prima delle modifiche leggere GOVERNANCE.md, ARCHITECTURE.md, FEATURE_REGISTRY.md,
+SECURITY.md, TESTING.md e il mandato in governance/mandates. Consultare anche la
+documentazione esistente pertinente. Non sovrascrivere modifiche altrui.
+Registrare decisioni, dipendenze, test non eseguiti e limiti delle verifiche.
+Il registro riservato non deve finire nel repository pubblico o nel publish dir.
+Nessuna dichiarazione di completamento senza evidenza. Nessuna review indipendente
+attribuita all'agente autore. Le nuove regole di rilascio vanno autorizzate prima
+di renderle obbligatorie. Leggere RUNBOOK.md per la ripresa del lavoro.

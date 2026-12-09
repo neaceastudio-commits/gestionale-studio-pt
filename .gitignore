@@ -2,6 +2,8 @@
 *.zip
 node_modules/
 .netlify/
+__pycache__/
+*.pyc
 
 # Local environment and reproducible validation output
 .env

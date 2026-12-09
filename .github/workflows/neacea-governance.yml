@@ -1,0 +1,49 @@
+name: NEACEA governance candidate checks
+# Prepared only: no push, pull_request, schedule or deployment trigger.
+# Dispatch availability requires this workflow on the default branch.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: neacea-governance-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  isolated-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Validate governance and integrity negative tests
+        run: |
+          python3 governance/tools/control.py validate
+          python3 governance/tools/test_control.py
+      - name: Install locked dependencies without lifecycle scripts
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund --prefix gestionale-studio-pt-netlify/tools/coaching-editor
+      - name: Pattern secret check (counts only in public logs)
+        run: |
+          python3 governance/tools/control.py scan > /tmp/secret-scan.json
+      - name: Dependency audit (all lockfiles)
+        shell: bash
+        run: |
+          result=0
+          for unit in . gestionale-studio-pt-netlify/tools/calendar-agent-runtime gestionale-studio-pt-netlify/tools/apple-caldav-production gestionale-studio-pt-netlify/tools/email-agenda-production gestionale-studio-pt-netlify/tools/coaching-editor; do
+            npm audit --prefix "$unit" --audit-level=moderate || result=1
+          done
+          exit "$result"
+      - name: Synthetic functional and regression tests
+        run: python3 governance/tools/run_checks.py /tmp/neacea-checks
+      - name: Package the calendar functions without deployment
+        run: node --test gestionale-studio-pt-netlify/tests/calendar-function-build.test.cjs
+      - name: Record limits
+        if: always()
+        run: |
+          echo 'Candidate checks only; no live writes, no release authorization, no independent security certification.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Full history scanning, migration restore, browser acceptance and infrastructure policy remain separate gates.' >> "$GITHUB_STEP_SUMMARY"
