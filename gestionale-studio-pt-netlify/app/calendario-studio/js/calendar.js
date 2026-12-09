@@ -10,7 +10,9 @@ const Calendar = (() => {
   let availabilityServiceId = 'pt11';
   let dashboardDate = '';
   let studioAgenda = null;
+  let fixedSchedule = null;
   const agendaViews = new Set(['dashboard', 'day', 'week', 'room']);
+  const fixedScheduleViews = new Set(['dashboard', 'day', 'week']);
 
   function fmt(d) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -114,10 +116,73 @@ const Calendar = (() => {
   }
 
   function refreshStudioAgenda() {
+    void refreshFixedSchedule();
     if (studioAgenda && agendaViews.has(currentView) && studioAgenda.operatorId === App.portalOperatorId?.()) {
       return loadStudioAgenda(studioAgenda);
     }
   }
+
+  function loadFixedSchedule(range) {
+    if (range.pending) return range.pending;
+    const { firstDay, lastDay } = range;
+    range.pending = window.CalendarAudit.call('fixed_schedule_variations', { firstDay, lastDay }).then(result => {
+      const rows = Array.isArray(result?.variations) ? result.variations : null;
+      const changed = !range.loaded || JSON.stringify(rows) !== JSON.stringify(range.rows);
+      range.rows = rows;
+      range.loaded = true;
+      range.pending = null;
+      if (changed && fixedSchedule === range && fixedScheduleViews.has(currentView)) render();
+    });
+    return range.pending;
+  }
+
+  function fixedRange(firstDay, lastDay = firstDay) {
+    const operatorId = window.CalendarAudit?.fixedScheduleOperatorId?.();
+    if (!operatorId) {
+      fixedSchedule = null;
+      return null;
+    }
+    if (fixedSchedule?.operatorId !== operatorId || fixedSchedule.firstDay !== firstDay || fixedSchedule.lastDay !== lastDay) {
+      fixedSchedule = { operatorId, firstDay, lastDay, rows: null, loaded: false, pending: null };
+      void loadFixedSchedule(fixedSchedule);
+    }
+    return fixedSchedule;
+  }
+
+  function refreshFixedSchedule() {
+    if (!fixedScheduleViews.has(currentView)) return;
+    const operatorId = window.CalendarAudit?.fixedScheduleOperatorId?.();
+    if (operatorId && fixedSchedule?.operatorId === operatorId) {
+      return loadFixedSchedule(fixedSchedule);
+    }
+    if (operatorId) render();
+  }
+
+  function fixedScheduleStatus(range) {
+    if (!range?.loaded || range.rows !== null) return '';
+    return '<p class="empty-state" role="status">Avvisi orari fissi non disponibili. Riprova aggiornando il Calendario.</p>';
+  }
+
+  function fixedScheduleRow(row, grid = false) {
+    const esc = App._escapeHtml;
+    const next = row.destination;
+    const trainer = Services.operatorFullName(row.operatorId);
+    const labels = { cancelled: 'Seduta annullata', deleted: 'Seduta rimossa', reassigned: 'Spostata e assegnata a un altro PT' };
+    const change = next
+      ? `Spostata a ${italianDate(parseDate(next.date))}, ${next.time}${next.status === 'fatto' ? ' · svolta' : ''}`
+      : labels[row.kind];
+    const label = `<strong>${esc(row.time)} · ${esc(row.names.join(', '))}</strong><span>${esc(change)}${trainer && trainer !== '-' ? ' · ' + esc(trainer) : ''}</span>`;
+    if (grid || !next) return `<div class="fixed-schedule-row">${label}</div>`;
+    return `<button type="button" class="fixed-schedule-row" data-fixed-schedule-appointment="${esc(next.id)}" data-fixed-schedule-date="${esc(next.date)}">${label}</button>`;
+  }
+
+  document.addEventListener('click', event => {
+    const button = event.target.closest?.('[data-fixed-schedule-appointment]');
+    if (!button) return;
+    const appointment = State.getAppointments().find(item => item.id === button.dataset.fixedScheduleAppointment);
+    if (appointment && App.canViewAppointment(appointment)) App.openDetail(appointment.id);
+    else switchView('day', button.dataset.fixedScheduleDate);
+  });
 
   function withStudioAppointments(appointments, date, agenda) {
     if (!agenda?.rows?.length) return appointments;
@@ -173,6 +238,10 @@ const Calendar = (() => {
     const panel = document.getElementById('view-dashboard');
     if (!panel) return;
     const today = preview?.date ?? todayStr();
+    const tomorrow = parseDate(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const warningRange = preview ? null : fixedRange(today, fmt(tomorrow));
+    const warnings = warningRange?.rows || [];
     dashboardDate = today;
     const clients = new Map((preview?.clients ?? State.getClients()).map(client => [client.id, client]));
     const operators = new Map((preview?.operators ?? State.getOperators()).map(operator => [operator.id, operator]));
@@ -231,6 +300,13 @@ const Calendar = (() => {
         </div>
       </div>
 
+      ${warnings.length ? `<section class="card fixed-schedule-summary" aria-label="Variazioni rispetto agli orari fissi">
+        <div class="card-header"><h2 class="card-title">Variazioni rispetto agli orari fissi</h2></div>
+        ${[today, fmt(tomorrow)].map(date => {
+          const rows = warnings.filter(row => row.date === date);
+          return rows.length ? `<h3>${date === today ? 'Oggi' : 'Domani'}</h3>${rows.map(row => fixedScheduleRow(row)).join('')}` : '';
+        }).join('')}
+      </section>` : fixedScheduleStatus(warningRange)}
       <div class="card dashboard-agenda">
         <div class="card-header">
           <span class="card-title">${agenda ? 'Agenda Studio di oggi' : '📋 Prossimi appuntamenti oggi'}</span>
@@ -287,6 +363,8 @@ const Calendar = (() => {
 
   function renderDay() {
     const dateStr = fmt(currentDate);
+    const warningRange = fixedRange(dateStr);
+    const warnings = warningRange?.rows || [];
     const agenda = agendaForRange(dateStr);
     const appts = withStudioAppointments(Services.getAppointmentsForDate(dateStr), dateStr, agenda).filter(a => a.status !== 'annullato');
     const sat = Services.getSaturationTimeline(dateStr, agenda?.rows ? appts : undefined);
@@ -313,7 +391,7 @@ const Calendar = (() => {
         : PTSessionModel.statusLabel(appointment, CONFIG.STATUS);
       const tag = appointment.readOnly ? 'div' : 'button';
       const action = appointment.readOnly ? '' : `type="button" data-day-appointment="${escape(appointment.id)}"`;
-      return `<${tag} class="calendar-day-entry ${agendaEntryClass(appointment, agenda)}" ${action}>
+      return { time: appointment.startTime, markup: `<${tag} class="calendar-day-entry ${agendaEntryClass(appointment, agenda)}" ${action}>
         <span class="calendar-entry-time"><strong>${escape(appointment.startTime.slice(0, 5))}</strong><small>${Number(appointment.durationMin)} min</small></span>
         <span class="calendar-entry-info"><strong>${escape(clients || service?.label || 'Appuntamento')}</strong>
           ${clients && service?.label ? `<span>${escape(service.label)}</span>` : ''}
@@ -321,8 +399,9 @@ const Calendar = (() => {
           ${agendaBadge(appointment, agenda)}
           <span class="status-pill status-${escape(appointment.status)}">${escape(status)}</span>
         </span>
-      </${tag}>`;
-    }).join('');
+      </${tag}>` };
+    }).concat(warnings.map(row => ({ time: row.time, markup: fixedScheduleRow(row) })))
+      .sort((a, b) => a.time.localeCompare(b.time)).map(entry => entry.markup).join('');
     const clusters = [];
     let currentCluster = [];
     let clusterEnd = -1;
@@ -382,6 +461,16 @@ const Calendar = (() => {
       const top = i * 60 * pxPerMin;
       return `<div class="hour-line" style="top:${top}px"><span>${String(h).padStart(2,'0')}:00</span></div>`;
     }).join('');
+    const warningsByTime = new Map();
+    for (const row of warnings) {
+      const position = Services.timeToMin(row.time) - startH * 60;
+      if (position < 0 || position >= totalMin) continue;
+      const entries = warningsByTime.get(position) ?? [];
+      entries.push(fixedScheduleRow(row, true));
+      warningsByTime.set(position, entries);
+    }
+    const warningLines = [...warningsByTime].map(([position, entries]) =>
+      `<div class="fixed-schedule-grid-row" style="top:${position * pxPerMin}px">${entries.join('')}</div>`).join('');
 
     const satHtml = sat.map(s => {
       const pt = s.rooms.pt || { load: 0, max: CONFIG.maxRoomCapacity, pct: 0 };
@@ -408,6 +497,7 @@ const Calendar = (() => {
         <button class="btn-primary" onclick="App.openNewAppointment('${dateStr}')">+ Nuovo</button>
       </div>
       ${agendaLegend(agenda)}
+      ${fixedScheduleStatus(warningRange)}
       ${typeof Birthdays !== 'undefined' ? Birthdays.render(dateStr) : ''}
       <div class="day-layout">
         <section class="calendar-day-agenda" aria-label="Appuntamenti del giorno">
@@ -418,9 +508,14 @@ const Calendar = (() => {
           <div class="day-timeline" style="height:${totalMin * pxPerMin}px">
             ${hoursHtml}
             ${eventsHtml}
+            ${warningLines}
           </div>
         </div>
         <div class="day-sidebar">
+          ${warnings.length ? `<section class="card fixed-schedule-summary" aria-label="Variazioni rispetto agli orari fissi">
+            <div class="card-header"><h3 class="card-title">Variazioni orari fissi</h3></div>
+            ${warnings.map(row => fixedScheduleRow(row)).join('')}
+          </section>` : ''}
           <div class="card">
             <div class="card-header"><h4 class="card-title">Saturazione sala</h4></div>
             <div class="sat-list">${satHtml}</div>
@@ -447,6 +542,7 @@ const Calendar = (() => {
     if (!panel) return;
     const todayS = todayStr();
     const agenda = agendaForRange(fmt(days[0]), fmt(days[6]));
+    const warningRange = fixedRange(fmt(days[0]), fmt(days[6]));
 
     const cols = days.map(d => {
       const dateStr = fmt(d);
@@ -464,10 +560,9 @@ const Calendar = (() => {
           </div>
           <div class="week-events">
             ${typeof Birthdays !== 'undefined' ? Birthdays.render(dateStr, true) : ''}
-            ${appts.length === 0 ? '<div class="week-empty">—</div>' :
-              appts.map(a => {
+            ${appts.map(a => {
                 const svc = Services.getService(a.serviceId);
-                return `
+                return { time: a.startTime, markup: `
                   <div class="week-event ${agendaEntryClass(a, agenda)}" style="background:${svc?.colorLight};border-left:3px solid ${svc?.color}"
                        ${a.readOnly ? '' : `onclick="App.openDetail('${a.id}')"`}>
                     <span class="week-event-time">${a.readOnly ? App._escapeHtml(a.startTime) : a.startTime}</span>
@@ -477,8 +572,10 @@ const Calendar = (() => {
                     ${agendaBadge(a, agenda)}
                     ${a.readOnly ? '' : renewalBadge(a) + (PTSessionModel.provisional(a) ? '<span class="status-pill">Da confermare</span>' : forcedOverlapBadge(a, true))}
                     ${svc?.isGroup ? `<span class="circuit-mini">${participantCount(a)}/${svc.maxClients}</span>` : ''}
-                  </div>`;
-              }).join('')}
+                  </div>` };
+              }).concat((warningRange?.rows || []).filter(row => row.date === dateStr)
+                .map(row => ({time: row.time, markup: fixedScheduleRow(row)})))
+                .sort((a, b) => a.time.localeCompare(b.time)).map(entry => entry.markup).join('') || '<div class="week-empty">—</div>'}
             <button class="week-add-btn" onclick="App.openNewAppointment('${dateStr}')">+</button>
           </div>
         </div>`;
@@ -495,6 +592,7 @@ const Calendar = (() => {
         <button class="btn-primary" onclick="App.openNewAppointment()">+ Nuovo</button>
       </div>
       ${agendaLegend(agenda)}
+      ${fixedScheduleStatus(warningRange)}
       <div class="week-grid">${cols}</div>
     `;
   }
@@ -640,5 +738,5 @@ const Calendar = (() => {
 
   function getCurrentDateStr() { return fmt(currentDate); }
 
-  return { renderDashboard, refreshDashboardGreeting, refreshStudioAgenda, switchView, render, refreshClock, prevDay, nextDay, prevWeek, nextWeek, goToday, getCurrentDateStr, fmt, setAvailabilityService };
+  return { renderDashboard, refreshDashboardGreeting, refreshStudioAgenda, refreshFixedSchedule, switchView, render, refreshClock, prevDay, nextDay, prevWeek, nextWeek, goToday, getCurrentDateStr, fmt, setAvailabilityService };
 })();

@@ -321,5 +321,19 @@
       "gestionale-studio-pt-netlify/tests/governance-notification-config.test.cjs"
     ],
     "status": "verified_local_only"
+  },
+  {
+    "id": "CAL-FIXED-SCHEDULE",
+    "name": "Variazioni degli orari fissi",
+    "rule": "Preservata dalla release osservata: avviso sullo slot originario, ruoli e intervallo limitati, dati storici minimizzati",
+    "sources": [
+      "gestionale-studio-pt-netlify/netlify/functions/lib/calendar-fixed-schedule.cjs",
+      "gestionale-studio-pt-netlify/supabase/migrations/20261209170622_calendar_fixed_schedule_history.sql"
+    ],
+    "tests": [
+      "gestionale-studio-pt-netlify/tests/calendar-fixed-schedule.test.cjs",
+      "gestionale-studio-pt-netlify/tests/calendar-fixed-schedule-postgres.test.cjs"
+    ],
+    "status": "verified_local_only"
   }
 ]

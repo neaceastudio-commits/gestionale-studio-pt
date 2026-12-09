@@ -34,5 +34,5 @@ Nessuna pubblicazione, migrazione produzione o modifica di permessi effettivi.
 - Laboratorio browser su PostgreSQL sintetico e recupero cifrato in cluster vuoto.
 - Corretti esiti UI ingannevoli su errore e letture incomplete della scheda.
 - Rimossi fallback configurazione notifiche; prerequisiti di rilascio espliciti.
-- Runner a 30 suite, mappa testuale consumer, documentazione e registro aggiornati.
+- Runner a 32 suite, mappa testuale consumer, documentazione e registro aggiornati.
 - Nessuna modifica alla produzione o ai permessi reali.

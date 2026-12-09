@@ -23,3 +23,8 @@ login provider/notifiche e adattatore PostgREST; mantenere gateway e RPC reali.
 Dimostrare separatamente il recupero del database sintetico intero, con chiave
 effimera: non equipararlo al disaster recovery Supabase. Tenere il requisito
 di configurazione GAS esplicito, anziché consentire fallback in codice.
+
+### Riconciliazione 004
+La produzione osservata è avanzata a f909932b1e0a41d2161edeff649df3eb34814ee5
+fuori da questo mandato. Preservare il candidato 004 e creare 004-reconciled
+con entrambi i genitori e test ripetuti. Nessuna promozione o migrazione live.

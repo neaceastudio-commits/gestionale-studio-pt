@@ -53,7 +53,9 @@ locale li sostituisce. Nessun deploy candidato effettuato in questo mandato.
 
 ### Deriva della baseline osservata nel mandato 004
 Durante il collaudo è stato rilevato un nuovo commit pubblicato da un altro
-flusso: f909932b1e0a41d2161edeff649df3eb34814ee5. Questo candidato conserva
-la base 003 e non incorpora automaticamente quella release. Prima del futuro
-rilascio: riconciliare tutti i commit, preservare le nuove funzioni/regole,
-ricontrollare migrazioni e ripetere i test sul risultato combinato.
+flusso: f909932b1e0a41d2161edeff649df3eb34814ee5. Il branch 004 conserva
+la base 003. Il branch 004-reconciled combina invece quella release con il
+candidato 004 mediante merge locale, senza conflitti. Le 32 suite includono
+i due test della nuova regola orari fissi. La migrazione aggiunta dalla release
+è preservata nel codice e testata su fixture; stato live non modificato né
+ricertificato. Prima di rilasciare ricontrollare eventuale ulteriore deriva.

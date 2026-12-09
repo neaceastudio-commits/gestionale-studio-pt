@@ -10,7 +10,8 @@ for(const enabled of [true,false]){
   if(u.pathname.endsWith('whatsapp-agenda')) return route.fulfill({status:403,json:{error:'direction_only'}});
       if(u.pathname.endsWith('calendar-runtime'))return route.fulfill({json:{CALENDAR_FLEX_MODE:enabled}});
   if(u.pathname.endsWith('apple-caldav-link'))return route.fulfill({json:{eligible:false,linked:false}});
-  if(u.pathname.endsWith('calendar-activity')){const b=r.postDataJSON();if(b.operation==='session')return route.fulfill({json:{actor:{id:'staff_1',role:'owner'}}});assert.equal(b.operation,'save');saves.push(b);return route.fulfill({json:{appointment:b.payload.appointment,clients:[client]}})}
+  if(u.pathname.endsWith('calendar-activity')){const b=r.postDataJSON();if (b.operation === 'fixed_schedule_variations') return route.fulfill({ json: { variations: [] } });
+        if(b.operation==='session')return route.fulfill({json:{actor:{id:'staff_1',role:'owner'}}});assert.equal(b.operation,'save');saves.push(b);return route.fulfill({json:{appointment:b.payload.appointment,clients:[client]}})}
   if(u.pathname.includes('/rest/v1/')){assert.equal(r.method(),'GET');const table=u.pathname.split('/').pop();return route.fulfill({json:table==='clients'?[client]:table==='operators'?[{id:'pt',nome:'PT',cognome:'TEST',roles:['PT'],active:true}]:table==='appointments'?[busy]:table==='operator_availability'?[{operator_id:'pt',day_key:'tue',slots:['09:00-10:00']}]:[]})}
   const file=path.join(__dirname,'../app/calendario-studio',u.pathname==='/'?'index.html':u.pathname.slice(1));return route.fulfill({contentType:file.endsWith('.js')?'application/javascript; charset=utf-8':file.endsWith('.css')?'text/css':'text/html; charset=utf-8',body:fs.readFileSync(file,'utf8')});
  });

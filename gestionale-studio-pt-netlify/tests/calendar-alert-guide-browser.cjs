@@ -40,7 +40,8 @@ const { chromium } = require(require.resolve('playwright', { paths: [path.resolv
         if (url.pathname.endsWith('apple-caldav-link')) return route.fulfill({ json: { eligible: false } });
         if (url.pathname.endsWith('calendar-client-finance')) return route.fulfill({ status: 503, json: { error: 'Riscontro sintetico non disponibile' } });
         if (url.pathname.endsWith('calendar-activity')) {
-          if (body.operation === 'session') return route.fulfill({ json: { actor: { id: 'owner', role: 'owner' } } });
+          if (body.operation === 'fixed_schedule_variations') return route.fulfill({ json: { variations: [] } });
+        if (body.operation === 'session') return route.fulfill({ json: { actor: { id: 'owner', role: 'owner' } } });
           if (body.operation === 'expected_renewals' && body.payload?.action === 'list') return route.fulfill({ json: { proposals: [] } });
           writes.push(body);
         }

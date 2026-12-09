@@ -6,7 +6,8 @@
     "Collaudo browser locale con PostgreSQL sintetico",
     "Recovery cifrato con pg_dump/pg_restore",
     "Correzione false conferme UI e configurazione notifiche",
-    "Registro permanente e mappa consumer"
+    "Registro permanente e mappa consumer",
+    "Riconciliazione isolata con la nuova release osservata"
   ],
   "excluded": [
     "Produzione e permessi reali",
@@ -34,10 +35,14 @@
     {
       "id": "M3-provider-and-device",
       "status": "blocked"
+    },
+    {
+      "id": "M2-production-reconciliation",
+      "status": "verified"
     }
   ],
   "acceptance": [
-    "30 suite senza fallimenti o blocchi",
+    "32 suite senza fallimenti o blocchi sul candidato riconciliato",
     "Build 25 funzioni",
     "7 sottocasi browser e 6 recovery superati su fixture",
     "Controlli integrità e documentazione superati",
@@ -48,7 +53,8 @@
     "Recupero Supabase completo non dimostrato",
     "Consumer live da completare prima di revoche",
     "Config GAS richiesta su ciascun consumer prima del rilascio",
-    "Revisione indipendente e CI ospitata non eseguite"
+    "Revisione indipendente e CI ospitata non eseguite",
+    "Nuove release concorrenti richiedono una nuova verifica della baseline"
   ],
   "rollback": {
     "source_commit": "987f20f9da9d125c77cfd89cba0da210788904db",

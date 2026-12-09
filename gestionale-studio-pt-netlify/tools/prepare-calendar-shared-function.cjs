@@ -17,8 +17,9 @@ export const config = { rateLimit: { action: 'rate_limit', aggregateBy: ['ip','d
 const lib=path.join(path.dirname(target),'lib');
 for(const name of ['whatsapp-agenda-text.js','whatsapp-client-models.js'])fs.copyFileSync(path.resolve(__dirname,'../app/calendario-studio/js/'+name),path.join(lib,name));
 fs.copyFileSync(path.resolve(__dirname,'../app/calendario-studio/js/package-schedule.js'),path.join(lib,'package-schedule.js'));
-const renewals=path.join(lib,'expected-renewals.js');
-const source=fs.readFileSync(renewals,'utf8');
 const imported="require('../../../app/calendario-studio/js/package-schedule')";
-if(!source.includes(imported))throw Error('Expected renewal schedule dependency is missing');
-fs.writeFileSync(renewals,source.replace(imported,"require('./package-schedule')"));
+for(const name of ['expected-renewals.js','calendar-fixed-schedule.cjs']){
+ const file=path.join(lib,name),source=fs.readFileSync(file,'utf8');
+ if(!source.includes(imported))throw Error('Weekly schedule dependency is missing: '+name);
+ fs.writeFileSync(file,source.replace(imported,"require('./package-schedule')"));
+}

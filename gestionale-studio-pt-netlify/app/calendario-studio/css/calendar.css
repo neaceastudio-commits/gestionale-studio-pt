@@ -35,6 +35,21 @@
 .event-op     { font-size: 10px; opacity: .65; }
 .event-circuit{ font-size: 10px; font-weight: 800; margin-top: 2px; }
 
+.fixed-schedule-row {
+  display: grid; gap: 2px; min-width: 0; width: 100%; padding: 6px 9px;
+  border: 1px solid #bd5b16; border-left-width: 4px; border-radius: 6px;
+  background: #fff3e4; color: #602604; text-align: left; font-size: 12px;
+  overflow-wrap: anywhere;
+}
+button.fixed-schedule-row { cursor: pointer; }
+.fixed-schedule-summary { display: grid; gap: 6px; }
+.fixed-schedule-summary h3 { margin: 0; }
+.fixed-schedule-grid-row {
+  position: absolute; inset-inline: 8px; z-index: 0; display: grid; gap: 2px;
+  pointer-events: none;
+}
+.fixed-schedule-grid-row .fixed-schedule-row { grid-template-columns: auto 1fr; gap: 8px; }
+
 /* Blocco agenda — stile attenuato */
 .cal-event-block {
   border-style: dashed !important; opacity: .7;

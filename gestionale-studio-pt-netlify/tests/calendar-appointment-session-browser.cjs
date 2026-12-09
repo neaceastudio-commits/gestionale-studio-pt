@@ -34,6 +34,7 @@ const M = require('../app/calendario-studio/js/pt-session-model');
       if (u.pathname.endsWith('apple-caldav-link')) return route.fulfill({ json: { eligible: false } });
       if (u.pathname.endsWith('calendar-activity')) {
         const input = req.postDataJSON();
+        if (input.operation === 'fixed_schedule_variations') return route.fulfill({ json: { variations: [] } });
         if (input.operation === 'session') return route.fulfill({ json: { actor: { id: 'owner', role: 'owner' } } });
         assert.equal(input.operation, 'save');
         writes.push(input.payload);
