@@ -12,7 +12,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),M=require(
   if(u.pathname.endsWith('calendar-runtime'))return route.fulfill({json:{CALENDAR_FLEX_MODE:true}});
   if(u.pathname.endsWith('apple-caldav-link'))return route.fulfill({json:{eligible:false}});
   if(u.pathname.endsWith('whatsapp-agenda'))return route.fulfill({status:403,json:{error:'disabled'}});
-  if(u.pathname.endsWith('calendar-activity')){const body=req.postDataJSON();if(body.operation==='session')return route.fulfill({json:{actor:{id:'staff_1',role:'owner'}}});writes.push(body);
+  if(u.pathname.endsWith('calendar-activity')){const body=req.postDataJSON();if (body.operation === 'fixed_schedule_variations') return route.fulfill({ json: { variations: [] } });
+        if(body.operation==='session')return route.fulfill({json:{actor:{id:'staff_1',role:'owner'}}});writes.push(body);
    if(body.operation==='save'){const a=body.payload.appointment;assert.equal(a.id,'future');appointments[appointments.findIndex(x=>x.id===a.id)]=a;return route.fulfill({json:{appointment:a,clients}});}
    if(body.operation==='client'){const c=body.payload.rows[0];assert.deepEqual(Object.keys(c).sort(),['active','id','stato_abbonamento']);const full=clients.find(x=>x.id===c.id);Object.assign(full,c);return route.fulfill({json:[full]});}
    return route.fulfill({json:[]});

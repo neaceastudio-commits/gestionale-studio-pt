@@ -62,7 +62,8 @@ test('lesson management separates current, next, and closed packages without hid
     }
     if (url.pathname.endsWith('/calendar-activity')) {
       const input = request.postDataJSON();
-      if (input.operation === 'session') return route.fulfill({ json: { actor } });
+      if (input.operation === 'fixed_schedule_variations') return route.fulfill({ json: { variations: [] } });
+        if (input.operation === 'session') return route.fulfill({ json: { actor } });
       if (input.operation === 'expected_renewals' && input.payload?.action === 'list') {
         return route.fulfill({ json: { proposals: [], unresolved: [] } });
       }
