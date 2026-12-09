@@ -37,8 +37,13 @@ test('the day timeline uses the wide column on desktop and can be toggled on mob
       assert.equal(input.method, 'GET');
       return route.fulfill({ json: tables[input.table] ?? [] });
     }
-    if (url.pathname.endsWith('/calendar-activity') && request.postDataJSON()?.operation === 'session') {
-      return route.fulfill({ json: { actor } });
+    if (url.pathname.endsWith('/calendar-activity')) {
+      const input = request.postDataJSON();
+      if (input?.operation === 'session') return route.fulfill({ json: { actor } });
+      if (input?.operation === 'fixed_schedule_variations') {
+        return route.fulfill({ json: { variations: [{ date: '2026-12-08', time: '09:00', operatorId: 'pt',
+          names: ['Atleta Esempio'], kind: 'moved', destination: { id: 'moved', date: '2026-12-07', time: '11:00', status: 'fatto' } }] } });
+      }
     }
     if (url.pathname.endsWith('/calendar-runtime')) return route.fulfill({ json: { CALENDAR_FLEX_MODE: true } });
     if (url.origin !== 'https://calendar.test' || url.pathname.startsWith('/.netlify/')) return route.abort();
@@ -68,9 +73,16 @@ test('the day timeline uses the wide column on desktop and can be toggled on mob
   assert.ok(gridBox.width > saturationBox.width, 'the timeline occupies the wider column');
   assert.ok(gridBox.x + gridBox.width <= saturationBox.x && Math.abs(gridBox.y - saturationBox.y) < 1,
     'saturation sits beside the timeline, on its right');
+  const warning = timeline.locator('.fixed-schedule-grid-row').filter({ hasText: 'Atleta Esempio' });
+  await warning.waitFor();
+  await warning.scrollIntoViewIfNeeded();
+  assert.match(await warning.textContent(), /09:00.*Spostata.*11:00.*svolta/s);
+  assert.equal(await timeline.locator('.cal-event').count(), 1, 'a warning is not a booking');
 
   await page.setViewportSize({ width: 390, height: 844 });
   assert.ok(await day.locator('.calendar-day-agenda').getByText('Cliente Demo', { exact: true }).isVisible());
+  assert.ok(await day.locator('.calendar-day-agenda').getByText(/Atleta Esempio/).isVisible());
+  assert.match(await day.locator('.calendar-day-agenda').innerText(), /09:00[^]*10:00/);
   assert.equal(await toggle.textContent(), 'Griglia oraria');
   assert.ok(await toggle.isVisible());
   assert.equal(await toggle.getAttribute('aria-expanded'), 'false');

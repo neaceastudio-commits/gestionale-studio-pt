@@ -45,6 +45,16 @@ exports.createHandler=(source,{ownerOnly=false,enforceCalendarRevision=true}={})
    try { return await studioAgenda(actor,input.payload); }
    catch { return reply(503,{error:'Agenda Studio non disponibile'}); }
   }
+  if(input.operation==='fixed_schedule_variations'){
+   if(source!=='calendar'||ownerOnly||!['owner','pt'].includes(actor.role))return reply(403,{error:'Avvisi riservati alla Direzione e al PT assegnato'});
+   const {firstDay,lastDay}=input.payload||{};
+   const first=agendaDay(firstDay),last=agendaDay(lastDay);
+   if(!Number.isFinite(first+last)||last<first||last-first>=7*86400000)return reply(400,{error:'Seleziona un intervallo valido, fino a sette giorni'});
+   try {
+    const variations=await require('./calendar-fixed-schedule.cjs').readVariations(db,actor,{firstDay,lastDay});
+    return reply(200,{variations});
+   } catch { return reply(503,{error:'Avvisi orari fissi non disponibili'}); }
+  }
   // Reject older open tabs before any write, including their lossy client fallback.
   // This is protocol compatibility, not authorization: identity is checked above.
   if(enforceCalendarRevision && source==='calendar' && calendarWrites.has(input.operation) && input.calendarRevision!==calendarRevision) {
