@@ -27,6 +27,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       if (u.pathname.endsWith('calendar-client-finance')) return route.fulfill({ status: 403, json: { error: 'disabled' } });
       if (u.pathname.endsWith('calendar-activity')) {
         const body = r.postDataJSON();
+        if (body.operation === 'fixed_schedule_variations') return route.fulfill({ json: { variations: [] } });
         if (body.operation === 'session') return route.fulfill({ json: { actor: { id: 'staff_1', role: 'owner' } } });
         if (body.operation === 'expected_renewals' && body.payload?.action === 'list') return route.fulfill({ json: { proposals: [], unresolved: [] } });
         writes.push(body);
