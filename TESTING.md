@@ -4,7 +4,7 @@ Ambiente locale senza credenziali produzione; Node >=22 <25. Installazione:
 `npm ci --ignore-scripts --no-audit --no-fund`, poi lo stesso comando con
 `--prefix gestionale-studio-pt-netlify/tools/coaching-editor`.
 
-`python3 governance/tools/run_checks.py /tmp/neacea-checks` esegue 20 suite
+`python3 governance/tools/run_checks.py /tmp/neacea-checks` esegue 23 suite
 selezionate. Ogni file ha timeout, exit code e hash log. L'ambiente del processo
 è ricostruito con una allowlist. Il preload blocca fetch e connessioni native;
 le fixture possono sostituirli. Non è un sandbox per codice malevolo, né copre
@@ -23,3 +23,11 @@ su fixture isolate: login, viste, clienti assegnati, coppie, rinnovi, incassi,
 concorrenza, iPad, timezone Europe/Rome e cambio ora. Collaudo provider richiede
 ambiente di test e destinatari autorizzati. Nessun test automatico deve inviare
 comunicazioni ai clienti o scrivere sugli appuntamenti reali.
+
+## Mandato 002: PostgreSQL nativo opzionale
+Il runner accetta `--embedded-postgres-module /percorso/embedded-postgres/dist/index.js`.
+Installare il runtime fissato e verificato dal laboratorio privato, senza credenziali
+produzione. Per le due suite PostgreSQL è consentito solo loopback; le altre
+conservano il blocco rete totale. Questo guard non è un sandbox per codice ostile.
+Senza modulo le due suite restano blocked, mai skipped/passed. Il workflow manuale
+non installa ancora questo runtime: resta non pronto per l'enforcement.

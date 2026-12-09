@@ -17,3 +17,9 @@ con impronta e corrispondenza fra sezioni precedenti e nuove.
 
 I risultati eseguiti e i rischi si trovano nel rapporto iniziale riservato.
 Non considerare questa voce un'approvazione al rilascio.
+
+## NEACEA-GSR-20261209-002 — candidato non pubblicato
+Aggiornamento fast-xml-parser a 5.12.1 in root e CalDAV con lockfile; runner esteso
+a 23 suite con PostgreSQL nativo esplicito, ambiente ripulito e rete limitata a
+loopback nelle sole due suite dedicate. Il laboratorio SQL sensibile resta nel
+repository privato neacea-platform. Nessuna migrazione o autorizzazione di rilascio.

@@ -1,0 +1,44 @@
+{
+  "id": "NEACEA-GSR-20261209-002",
+  "version": "0.1",
+  "date": "2026-12-09",
+  "scope": [
+    "Dependency remediation candidate",
+    "Native PostgreSQL synthetic tests",
+    "Private permission and recovery laboratory"
+  ],
+  "excluded": [
+    "Production deploy",
+    "Production data writes",
+    "Critical permission changes",
+    "Client messages"
+  ],
+  "milestones": [
+    {
+      "id": "M2-lab",
+      "status": "implemented_unverified"
+    },
+    {
+      "id": "M2-release",
+      "status": "blocked"
+    }
+  ],
+  "acceptance": [
+    "23 selected suites pass on candidate",
+    "Both dependency locks audited",
+    "No production or default-branch change",
+    "Remote candidate tree matches tested files"
+  ],
+  "risks": [
+    "Regression across other untested consumers",
+    "Incomplete full recovery and independent review"
+  ],
+  "rollback": {
+    "source_commit": "fa8cdf46e170f95f588689aca416d3d038a506cc",
+    "production_change": false
+  },
+  "review": {
+    "independent": "not_available",
+    "production": "not_authorized"
+  }
+}

@@ -2,7 +2,7 @@
 
 | Unità | Manifest / lockfile | Ruolo |
 |---|---|---|
-| Root | package.json, package-lock.json | @netlify/blobs 11.0.3; fast-xml-parser 5.11.1 |
+| Root | package.json, package-lock.json | @netlify/blobs 11.0.3; fast-xml-parser 5.12.1 (candidate branch only) |
 | Agent | tools/calendar-agent-runtime/package*.json | Runtime agente |
 | Apple | tools/apple-caldav-production/package*.json | CalDAV |
 | Email | tools/email-agenda-production/package*.json | Agenda email |
