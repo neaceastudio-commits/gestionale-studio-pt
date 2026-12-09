@@ -28,3 +28,10 @@ Il ripristino in produzione richiede un mandato incidente e autorizzazione.
 Rollback codice e rollback DB sono diversi: una migrazione può rendere
 incompatibile il vecchio frontend. Preferire forward fix quando il rollback
 perderebbe scritture. Non riprodurre le code WhatsApp/email alla cieca.
+
+## Evidenza locale 004
+Eseguito pg_dump/pg_dumpall → bundle cifrato → pg_restore in cluster vuoto.
+Confrontati dati, ACL/RLS, funzioni e sequenze; diniego anonimo confermato dopo
+restore; storage/config sintetici identici. Vedere governance/recovery/README.md.
+Il test locale non dimostra backup produttivi disponibili o recuperabili.
+RTO/RPO produttivi restano non misurati; gli obiettivi sopra non sono garanzie.

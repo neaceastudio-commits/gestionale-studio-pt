@@ -39,3 +39,21 @@ di prova e con recapito autorizzato; provider, timeout e contratto di risposta d
 Distribuire in futuro backend e frontend coordinati, inclusi scheda e sito consensi
 separati; poi validare tutti i consumer prima di revocare accessi diretti.
 I vecchi URL consensi con ID/cliente in query richiedono invito firmato rigenerato.
+
+## Prerequisiti aggiunti dal candidato 004
+form-notify richiede GAS_WEBAPP_URL e GAS_SECRET_TOKEN nel contesto server di
+ogni sito consumatore. URL HTTPS script.google.com, nessun fallback nel sorgente;
+configurazione mancante o non valida causa 503 senza contatto col provider.
+Prima di qualsiasi futuro rilascio verificare disponibilità per sito/contesto
+e collaudare un provider isolato autorizzato. La rotazione di credenziali già
+presenti nella cronologia deve essere coordinata separatamente e autorizzata.
+Non distribuire governance/lab, fixture, chiavi o dossier riservati. Gli endpoint
+predefiniti dei frontend restano produttivi: solo il laboratorio esplicitamente
+locale li sostituisce. Nessun deploy candidato effettuato in questo mandato.
+
+### Deriva della baseline osservata nel mandato 004
+Durante il collaudo è stato rilevato un nuovo commit pubblicato da un altro
+flusso: f909932b1e0a41d2161edeff649df3eb34814ee5. Questo candidato conserva
+la base 003 e non incorpora automaticamente quella release. Prima del futuro
+rilascio: riconciliare tutti i commit, preservare le nuove funzioni/regole,
+ricontrollare migrazioni e ripetere i test sul risultato combinato.

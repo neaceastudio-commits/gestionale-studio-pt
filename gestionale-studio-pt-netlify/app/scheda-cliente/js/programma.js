@@ -565,7 +565,8 @@ async function creaScheda() {
 
 async function eliminaScheda(id) {
   if (!confirm('Eliminare questa scheda?')) return;
-  await apiPost({ action: 'deleteScheda', id });
+  const result = await apiPost({ action: 'deleteScheda', id });
+  if (result?.error) { toast(result.error, 'err'); return; }
   schedeAtt = schedeAtt.filter(s => s.id !== id);
   renderProgramma();
   toast('Scheda eliminata');

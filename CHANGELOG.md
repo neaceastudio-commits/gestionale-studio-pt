@@ -29,3 +29,10 @@ Accesso protetto per scheda legacy, salvataggi atomici con conflitti espliciti, 
 consensi limitato e idempotente, stampa autenticata, laboratorio PostgreSQL e test
 frontend sintetici. Workflow manuale predisposto con runtime nativo fissato.
 Nessuna pubblicazione, migrazione produzione o modifica di permessi effettivi.
+
+## 0.4 — 2026-12-09 — candidato non pubblicato
+- Laboratorio browser su PostgreSQL sintetico e recupero cifrato in cluster vuoto.
+- Corretti esiti UI ingannevoli su errore e letture incomplete della scheda.
+- Rimossi fallback configurazione notifiche; prerequisiti di rilascio espliciti.
+- Runner a 30 suite, mappa testuale consumer, documentazione e registro aggiornati.
+- Nessuna modifica alla produzione o ai permessi reali.

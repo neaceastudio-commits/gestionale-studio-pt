@@ -47,3 +47,13 @@ python3 governance/tools/run_checks.py /tmp/neacea-checks --embedded-postgres-mo
 La build compila 25 funzioni. I test VM esercitano il codice frontend con trasporto
 simulato: non sostituiscono Safari/iPad o il collaudo con Netlify/Supabase reali.
 Il nuovo test nativo include 11 sottocasi più il contenitore: non chiamarli 12 audit.
+
+## Mandato 004: browser reale e recupero nativo
+Il runner corrente seleziona 30 suite (incluse configurazione notifiche e bundle).
+Le indicazioni numeriche precedenti restano cronologia dei mandati. Eseguiti:
+30 suite senza fallimenti, build 25 funzioni, Chromium con 7 sottocasi su fixture
+PostgreSQL, recovery pg_dump/pg_restore con 6 sottocasi. Comandi riproducibili in
+governance/lab/README.md e governance/recovery/README.md. Il workflow manuale
+prepara anche il browser; non è stato eseguito sul runner GitHub. Non contiene
+il test recovery, che richiede client PostgreSQL verificati separatamente.
+Restano Safari/iPad reali, provider, staging completo e revisione indipendente.

@@ -1,6 +1,4 @@
 const DESK_EMAIL = 'neacea.desk@gmail.com';
-const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw0rUGnUDD_Jb6shCE2LUfAXDYn8Vh85LLSXrtuxZvbyzkxXaAay9_lwn-s2NUlxC-Y/exec';
-const DEFAULT_TOKEN = 'neacea2026studio';
 
 const headers = {
   'Access-Control-Allow-Origin': '*',
@@ -69,8 +67,10 @@ exports.handler = async (event) => {
     const input = JSON.parse(event.body || '{}');
     const payload = input.payload || {};
     const type = input.type || 'anamnesi_cliente';
-    const scriptUrl = process.env.GAS_WEBAPP_URL || DEFAULT_SCRIPT_URL;
-    const token = process.env.GAS_SECRET_TOKEN || DEFAULT_TOKEN;
+    const scriptUrl = process.env.GAS_WEBAPP_URL;
+    const token = process.env.GAS_SECRET_TOKEN;
+    let endpoint;try{endpoint=new URL(scriptUrl);}catch{}
+    if(!token||!endpoint||endpoint.protocol!=='https:'||endpoint.hostname!=='script.google.com'||endpoint.username||endpoint.password)return {statusCode:503,headers,body:JSON.stringify({success:false,error:'Servizio notifiche non configurato'})};
     const message = buildMessage(type, payload);
     const action = type === 'consenso_cliente' ? 'notifyConsensoCliente' : 'notifyAnamnesiCliente';
 

@@ -114,7 +114,9 @@
   <div id="toast" class="toast"></div>
 
   <script>
-    const CONSENT_ENDPOINT='https://new-calendar-neacea.netlify.app/.netlify/functions/consent-gateway';
+    const local=window.NEACEA_LOCAL_TEST===true,loopback=['127.0.0.1','localhost','[::1]'].includes(location.hostname);
+    if(local&&!loopback||loopback&&!local)throw Error('Ambiente locale non isolato');
+    const CONSENT_ENDPOINT=(local?location.origin:'https://new-calendar-neacea.netlify.app')+'/.netlify/functions/consent-gateway';
     let submissionToken=new URLSearchParams(location.hash.slice(1)).get('cap')||'';
     const $ = (id) => document.getElementById(id);
     $('dataConsenso').value = new Date().toISOString().slice(0,10);

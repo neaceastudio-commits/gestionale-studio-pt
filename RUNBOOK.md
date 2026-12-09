@@ -38,3 +38,12 @@ Ogni routine richiede identità in sola lettura e nessun messaggio ai clienti.
 - Ripristino laboratorio: eliminare solo database locali sintetici o rollback DDL.
   Il rollback applicativo dopo una futura revoca ACL richiederà backend compatibile;
   non ripristinare permessi pubblici come scorciatoia.
+
+## Ripresa dal mandato 004
+Leggere il mandato 004, le due README laboratorio/recovery e il registro privato
+aggiornato. Le correzioni UI rifiutano salvataggi/delete non riusciti e letture
+incomplete; non promettere persistenza dopo un errore. Prima della revoca ACL
+completare la mappa dei consumer anche sugli asset realmente pubblicati:
+consumer-map.py è una ricerca testuale, non prova di utilizzo o completezza.
+Rimangono collaudi provider, backup reali, Safari/iPad e CI ospitata. Non usare
+produzione per aggirare un blocco di accesso o una dipendenza locale mancante.

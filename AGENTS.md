@@ -51,3 +51,9 @@ Prima di modificare questi percorsi leggere `governance/candidates/README.md`.
 Non eseguire i frontend con endpoint produzione per collaudarli: usare fixture e
 trasporti simulati finché URL e credenziali staging non sono separati.
 Non registrare come verificati test provider, browser o CI mai eseguiti.
+
+## Mandato 004: prove browser e recovery
+Usare governance/lab/README.md e governance/recovery/README.md. Il flag locale
+è iniettato solo dal server di laboratorio; non distribuire fixture o harness.
+Le prove effettive sono registrate nel dossier privato, distinto dal codice.
+Nessun deploy, invio, rotazione credenziali o modifica dei permessi autorizzato.

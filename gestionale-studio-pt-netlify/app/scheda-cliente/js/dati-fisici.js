@@ -108,7 +108,8 @@ async function salvaVisita() {
 
 async function eliminaVisita(id) {
   if (!confirm('Eliminare questa visita?')) return;
-  await apiPost({ action: 'deleteVisitaAlle', id });
+  const result = await apiPost({ action: 'deleteVisitaAlle', id });
+  if (result?.error) { toast(result.error, 'err'); return; }
   visiteAtt = visiteAtt.filter(v => v.id !== id);
   salvaStorage(clienteAtt.id, 'visite', visiteAtt);
   renderRiepilogo();

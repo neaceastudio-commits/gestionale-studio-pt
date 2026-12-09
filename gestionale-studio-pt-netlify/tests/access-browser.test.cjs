@@ -31,7 +31,7 @@ function formHarness(hash='',search=''){
  const elements=new Map(),calls=[];let fail=false;
  const defaults={nome:'Esempio',cognome:'Locale',email:'synthetic@example.test',firma:'Esempio Locale'};
  const get=id=>{if(!elements.has(id))elements.set(id,{value:defaults[id]||'',checked:['c1','c2','c3','c4'].includes(id),classList:{add(){},remove(){}},style:{},addEventListener(type,fn){this[type]=fn;}});return elements.get(id);};
- const c=vm.createContext({document:{getElementById:get},location:{hash,search},navigator:{userAgent:'test'},URLSearchParams,setTimeout(){},Date,fetch:async(url,options)=>{const input=JSON.parse(options.body);calls.push(input);if(input.action==='start')return {ok:true,json:async()=>({token:'synthetic-capability'})};if(fail)throw Error('Network interrupted');return {ok:true,json:async()=>({success:true})};}});
+ const c=vm.createContext({window:{},document:{getElementById:get},location:{hash,search,hostname:'form.test'},navigator:{userAgent:'test'},URLSearchParams,setTimeout(){},Date,fetch:async(url,options)=>{const input=JSON.parse(options.body);calls.push(input);if(input.action==='start')return {ok:true,json:async()=>({token:'synthetic-capability'})};if(fail)throw Error('Network interrupted');return {ok:true,json:async()=>({success:true})};}});
  vm.runInContext(read('consenso-cliente/index.html').match(/<script>([\s\S]*?)<\/script>/)[1],c);
  return {calls,get,set fail(v){fail=v},submit:()=>get('consensoForm').submit({preventDefault(){}})};
 }

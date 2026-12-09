@@ -17,15 +17,16 @@ async function db(table, {method='GET',body,query=''}={}) {
   const text=await r.text();let data;try{data=text?JSON.parse(text):null}catch{data=null}
   if(!r.ok){const error=Error(data?.message || 'Operazione calendario rifiutata');error.status=r.status;throw error}return data;
 }
-async function authenticate(token) {
-  const signed=verify(token);if(!signed)return null;
+async function authenticate(token, options={}) {
+  const readDb=options.db||db;
+  const signed=verify(token,options.secret);if(!signed)return null;
   // Recheck current database identity and roles; never accept actor fields from callers.
-  const rows=await db('operator_effective_roles',{query:'?select=*&operator_id=eq.'+encodeURIComponent(signed.operatorId)+'&active=eq.true'});
+  const rows=await readDb('operator_effective_roles',{query:'?select=*&operator_id=eq.'+encodeURIComponent(signed.operatorId)+'&active=eq.true'});
   const op=rows.find(o=>String(o.email||'').toLowerCase()===String(signed.email).toLowerCase());if(!op)return null;
   const roles=[...(op.system_roles||[]),...(op.legacy_roles||[])].map(r=>String(r).toLowerCase());
   const role=roles.some(r=>OWNERS.has(r))&&signed.accessLevel==='owner'?'owner':roles.some(r=>['pt','personal_trainer','personal trainer'].includes(r))?'pt':roles.some(r=>['secretary','segreteria'].includes(r))?'secretary':null;
   if (role === 'pt') {
-    const access = await db('operators', {query:'?select=id,portal_access_enabled,portal_access_version&id=eq.'+encodeURIComponent(op.operator_id)});
+    const access = await readDb('operators', {query:'?select=id,portal_access_enabled,portal_access_version&id=eq.'+encodeURIComponent(op.operator_id)});
     const settings = access.find(row => String(row.id) === String(op.operator_id));
     if (!settings || settings.portal_access_enabled === false || Number(settings.portal_access_version || 0) !== Number(signed.accessVersion || 0)) return null;
   }

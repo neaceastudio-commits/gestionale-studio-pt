@@ -15,3 +15,11 @@
 | ADR-010 | Capability consensi con durata e scopo limitati | Nessuna associazione fidata dalla query browser; niente sovrascrittura |
 | ADR-011 | Claim notifica persistente, ambiguità da revisionare | Evitare duplicazione automatica dopo timeout, senza promettere consegna esattamente una volta |
 | ADR-012 | PostgreSQL test fissato nel repository | Riproducibilità senza dipendere dalla sessione o da un percorso privato locale |
+
+## 004 — collaudi senza infrastrutture aggiuntive
+Usare un laboratorio loopback con dati sintetici per chiudere la lacuna browser
+senza aprire branch Supabase o preview collegati alla produzione. Simulare solo
+login provider/notifiche e adattatore PostgREST; mantenere gateway e RPC reali.
+Dimostrare separatamente il recupero del database sintetico intero, con chiave
+effimera: non equipararlo al disaster recovery Supabase. Tenere il requisito
+di configurazione GAS esplicito, anziché consentire fallback in codice.

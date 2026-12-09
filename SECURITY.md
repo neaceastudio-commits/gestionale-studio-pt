@@ -39,3 +39,11 @@ Le capability consensi sono bearer, durano un'ora e non sono una prova d'identit
 Non loggare token, firme, risposte sanitarie o contenuti del consenso. Conservare
 ricevute e audit nel perimetro riservato. Rate limit Netlify preparato, non verificato
 sul provider; contrasto spam e revoca selettiva inviti restano da valutare.
+
+## Candidato 004
+Credenziali di integrazione richieste da configurazione server, senza fallback
+incorporato; presenza storica richiede gestione e rotazione separata. Il test di
+configurazione verifica mancato invio quando assente e acknowledgement simulato.
+Le difese del laboratorio limitano egress e accesso locale; non sono hardening
+produttivo completo. La cifratura del bundle è una prova sperimentale, soggetta
+a revisione indipendente prima di uso operativo. Le lacune reali restano aperte.

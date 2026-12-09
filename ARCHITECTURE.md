@@ -38,3 +38,9 @@ conflitto e atomicità. Non esiste fallback pubblico per le letture o scritture 
 Il consenso usa `consent-gateway`, capability con scopo separato, ricevuta persistente
 e RPC transazionale. La stampa usa il trasporto privato. Inviti Direzione limitati
 a cliente e ID, durata un'ora; link in fragment. Vedi `governance/candidates/README.md`.
+
+## Estensione di collaudo 004
+Il laboratorio serve frontend reali → gateway reali → adattatore DB limitato →
+PostgreSQL locale. Login e notifica restano simulati, dati e chiavi effimeri.
+Non è aggiunta alcuna componente all'architettura produttiva. Il recovery usa
+un secondo cluster locale e file storage/config sintetici.

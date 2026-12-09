@@ -283,5 +283,43 @@
       "gestionale-studio-pt-netlify/tests/consent-anamnesis-regression.cjs"
     ],
     "status": "verified_local_only"
+  },
+  {
+    "id": "LAB-BROWSER",
+    "name": "Collaudo frontend isolato",
+    "rule": "Flag solo loopback; errori gateway non diventano successo UI; nessun invio reale",
+    "sources": [
+      "governance/lab/server.cjs",
+      "gestionale-studio-pt-netlify/app/scheda-cliente/js/impostazioni.js"
+    ],
+    "tests": [
+      "governance/lab/browser.test.cjs"
+    ],
+    "status": "verified_local_only"
+  },
+  {
+    "id": "RECOVERY-NATIVE",
+    "name": "Ripristino sintetico cifrato",
+    "rule": "Nuovo cluster, integrità e cifratura, ruoli e ACL conservati, nessuna sovrascrittura",
+    "sources": [
+      "governance/recovery/encrypted-bundle.cjs"
+    ],
+    "tests": [
+      "governance/recovery/recovery.test.cjs",
+      "gestionale-studio-pt-netlify/tests/governance-bundle.test.cjs"
+    ],
+    "status": "verified_local_only"
+  },
+  {
+    "id": "NOTIFY-CONFIG",
+    "name": "Configurazione notifica obbligatoria",
+    "rule": "Assenza configurazione restituisce 503 senza invio; nessun fallback incorporato",
+    "sources": [
+      "gestionale-studio-pt-netlify/netlify/functions/form-notify.js"
+    ],
+    "tests": [
+      "gestionale-studio-pt-netlify/tests/governance-notification-config.test.cjs"
+    ],
+    "status": "verified_local_only"
   }
 ]

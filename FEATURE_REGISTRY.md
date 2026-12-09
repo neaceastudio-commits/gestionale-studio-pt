@@ -40,3 +40,11 @@ Per i riferimenti storici con problemi aperti, verificare la configurazione attu
   I vecchi link non firmati vanno rigenerati; non vengono associati silenziosamente.
   La presa in carico non equivale a consegna email né a verifica dell'identità.
 - CAL-BUILD: il candidato 003 porta gli entrypoint da 24 a 25.
+
+## Regole consolidate nel mandato 004
+Scheda cliente: non mostrare esito positivo né togliere righe dopo errore gateway;
+interrompere apertura su letture incomplete. Modifiche generali demandate al
+percorso già previsto dal Calendario, con errore visibile nella scheda legacy.
+Consensi: prova browser di invito, minore, stampa e diniego PT su archivio.
+Notifiche: configurazione obbligatoria lato server, nessun token fallback.
+Il registro JSON collega queste regole alle prove; non è censimento esaustivo.

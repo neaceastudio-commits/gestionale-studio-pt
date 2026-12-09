@@ -46,8 +46,12 @@ jobs:
         run: python3 governance/tools/run_checks.py /tmp/neacea-checks --embedded-postgres-module "$GITHUB_WORKSPACE/governance/native-postgres/node_modules/embedded-postgres/dist/index.js"
       - name: Package the calendar functions without deployment
         run: node --test gestionale-studio-pt-netlify/tests/calendar-function-build.test.cjs
+      - name: Browser acceptance against a local synthetic database
+        run: |
+          node gestionale-studio-pt-netlify/tools/coaching-editor/node_modules/playwright/cli.js install chromium
+          env -i PATH="$PATH" HOME="$HOME" LANG=C.UTF-8 TZ=Europe/Rome node --require ./governance/tools/loopback-only.cjs --test governance/lab/browser.test.cjs
       - name: Record limits
         if: always()
         run: |
           echo 'Candidate checks only; no live writes, no release authorization, no independent security certification.' >> "$GITHUB_STEP_SUMMARY"
-          echo 'Full history scanning, migration restore, browser acceptance and infrastructure policy remain separate gates.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Full history scanning, full-service restore, provider/device acceptance and infrastructure policy remain separate gates.' >> "$GITHUB_STEP_SUMMARY"

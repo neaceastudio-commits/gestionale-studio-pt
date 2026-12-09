@@ -39,8 +39,12 @@ async function salvaImpostazioni() {
   const dataInizio= document.getElementById('imp-data-inizio').value;
 
   const target = spostaId || ptId;
-  await apiPost({ action: 'assegnaPT', clienteId: clienteAtt.id, ptId: target });
-  if (tipoAbb) await apiPost({ action: 'rinnovaAbbonamento', id: clienteAtt.id, tipoAbbonamento: tipoAbb, dataInizio });
+  const assigned = await apiPost({ action: 'assegnaPT', clienteId: clienteAtt.id, ptId: target });
+  if (assigned?.error) { toast(assigned.error, 'err'); return; }
+  if (tipoAbb) {
+    const renewed = await apiPost({ action: 'rinnovaAbbonamento', id: clienteAtt.id, tipoAbbonamento: tipoAbb, dataInizio });
+    if (renewed?.error) { toast(renewed.error, 'err'); return; }
+  }
 
   const c = clientiAll.find(x => x.id === clienteAtt.id);
   if (c) { c.ptAssegnato = target; c.tipoAbbonamento = tipoAbb; }
@@ -61,7 +65,8 @@ async function salvaModifica() {
     telefono: gv('mod-tel'), email: gv('mod-email'),
     obiettivo: gv('mod-obiettivo'), servizi: gv('mod-servizi'),
   };
-  await apiPost({ action: 'modificaCliente', ...dati });
+  const result = await apiPost({ action: 'modificaCliente', ...dati });
+  if (result?.error) { toast(result.error, 'err'); return; }
   Object.assign(clienteAtt, dati);
   const c = clientiAll.find(x => x.id === clienteAtt.id);
   if (c) Object.assign(c, dati);

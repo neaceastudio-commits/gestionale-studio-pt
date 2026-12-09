@@ -28,6 +28,8 @@ async function apriScheda(id) {
       apiGet('getFoto', { clienteId: id }),
       apiGet('getCarichi', { clienteId: id }),
     ]);
+    const failure=[rDf,rV,rS,rF,rC].find(r=>r?.error);
+    if(failure){toast(failure.error,'err');clienteAtt=null;return;}
     if (rDf.datiFisici) { datiFisiciAtt = rDf.datiFisici; salvaStorage(id, 'datiFisici', datiFisiciAtt); }
     if (rV.visite)      { visiteAtt = rV.visite;           salvaStorage(id, 'visite', visiteAtt); }
     if (rS.schede)      { schedeAtt = rS.schede;           salvaStorage(id, 'schede', schedeAtt); schedaAtt = schedeAtt[0] || null; }

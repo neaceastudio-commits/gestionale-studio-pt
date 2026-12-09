@@ -28,3 +28,11 @@ Actions vanno aggiornate con mandato dedicato e prova su branch isolato.
 17.6, riusando la dipendenza già verificata nel laboratorio privato. Solo test;
 non viene inclusa nelle funzioni di produzione. Lockfile e manifest symlink
 verificato rendono riproducibile la preparazione Linux x64; nessun nuovo servizio.
+
+## Strumenti di laboratorio 004
+Playwright 1.56.1 dal lockfile coaching-editor esistente; Chromium Headless Shell
+dal download ufficiale Playwright. Nessuna nuova dipendenza runtime del prodotto.
+PostgreSQL client 17.12 da pacchetti Debian ufficiali estratti localmente, non
+inclusi nel repository. Server 17.6 dal lockfile governance/native-postgres.
+Il modulo bundle usa esclusivamente crypto/fs/path di Node. Prove e download
+non autorizzano nuovi servizi, abbonamenti o promozioni automatiche.

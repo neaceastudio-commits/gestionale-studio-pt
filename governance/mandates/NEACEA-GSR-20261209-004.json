@@ -1,0 +1,63 @@
+{
+  "id": "NEACEA-GSR-20261209-004",
+  "version": "0.4",
+  "date": "2026-12-09",
+  "scope": [
+    "Collaudo browser locale con PostgreSQL sintetico",
+    "Recovery cifrato con pg_dump/pg_restore",
+    "Correzione false conferme UI e configurazione notifiche",
+    "Registro permanente e mappa consumer"
+  ],
+  "excluded": [
+    "Produzione e permessi reali",
+    "Dati personali reali",
+    "Invii clienti",
+    "Nuovi costi"
+  ],
+  "milestones": [
+    {
+      "id": "M2-browser-local",
+      "status": "verified"
+    },
+    {
+      "id": "M3-ui-config",
+      "status": "verified"
+    },
+    {
+      "id": "M4-native-local-restore",
+      "status": "verified"
+    },
+    {
+      "id": "M4-real-backups",
+      "status": "blocked"
+    },
+    {
+      "id": "M3-provider-and-device",
+      "status": "blocked"
+    }
+  ],
+  "acceptance": [
+    "30 suite senza fallimenti o blocchi",
+    "Build 25 funzioni",
+    "7 sottocasi browser e 6 recovery superati su fixture",
+    "Controlli integrità e documentazione superati",
+    "Albero remoto uguale al candidato locale",
+    "Nessun deploy, dato reale modificato o messaggio inviato"
+  ],
+  "risks": [
+    "Recupero Supabase completo non dimostrato",
+    "Consumer live da completare prima di revoche",
+    "Config GAS richiesta su ciascun consumer prima del rilascio",
+    "Revisione indipendente e CI ospitata non eseguite"
+  ],
+  "rollback": {
+    "source_commit": "987f20f9da9d125c77cfd89cba0da210788904db",
+    "production_change": false,
+    "candidate_action": "Scartare branch; ricreare laboratorio effimero"
+  },
+  "review": {
+    "internal": "Source review and positive/negative local tests",
+    "independent": "not_available",
+    "production": "not_authorized"
+  }
+}

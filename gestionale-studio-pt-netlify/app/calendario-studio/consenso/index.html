@@ -714,7 +714,7 @@
       const button=document.getElementById('invite-button');button.disabled=true;
       try {
         const result=await window.NeaceaPrivateData.issueConsent(inviteClientId);
-        const url='https://consenso-cliente.neacea.com/#cap='+encodeURIComponent(result.token);
+        const url=window.NeaceaPrivateData.consentFormBase+'#cap='+encodeURIComponent(result.token);
         const field=document.createElement('input');field.type='text';field.readOnly=true;field.value=url;
         field.setAttribute('aria-label','Link compilazione consenso, valido un’ora');
         const old=document.getElementById('consent-invite');if(old)old.remove();
