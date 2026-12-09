@@ -1,0 +1,8 @@
+{
+  "dependencies": {
+    "embedded-postgres": "17.6.0-beta.15"
+  },
+  "name": "neacea-governance-native-tests",
+  "version": "0.1.0",
+  "private": true
+}

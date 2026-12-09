@@ -43,7 +43,7 @@ function createElement(id, anamnesis = false) {
   };
 }
 
-async function runConsentPage(search) {
+async function runConsentPage(search, denyLogin=false) {
   const source = read('app/calendario-studio/consenso/index.html');
   const script = inlineScript(source);
   const anamnesisIds = new Set([
@@ -136,6 +136,7 @@ async function runConsentPage(search) {
   const context = {
     console,
     fetch: fetchMock,
+    window:{NeaceaPrivateData:{requireLogin:async()=>{if(denyLogin)throw Error("Session required");},read:async(table,query)=>(await fetchMock('/'+table+query)).json()}},
     URLSearchParams,
     location: { search },
     document: {
@@ -166,6 +167,8 @@ async function runConsentPage(search) {
   new vm.Script(inlineScript(anamnesisSource));
   assert('Script HTML validi', true);
 
+  const denied=await runConsentPage('?consenso=cons_1',true);
+  assert('Stampa senza sessione: nessuna lettura',denied.calls.length===0);
   const clientPage = await runConsentPage('?cliente=c_test');
   const value = id => clientPage.elements.get(id)?.textContent || '';
   assert('Il consenso interroga le acquisizioni', clientPage.calls.some(url => url.includes('/acquisizioni?')));

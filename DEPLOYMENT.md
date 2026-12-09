@@ -27,3 +27,15 @@ Per distribuire soltanto questa preparazione su un branch, il commit contiene
 `[skip ci] [skip netlify]`. Non aprire preview automatica che erediti credenziali.
 Workflow manuale: finché non è nel default branch la disponibilità di dispatch
 non è garantita; collaudo locale non equivale a esecuzione GitHub Actions.
+
+## Blocchi specifici del candidato 003
+Non distribuire il branch: lo SQL è solo laboratorio, non una migrazione reale.
+Per staging servono database e chiave `PT_ACCESS_SECRET` dedicati (minimo 32 caratteri
+casuali), frontend configurati sul backend staging e nessuna credenziale produzione.
+Le URL frontend attuali seguono i servizi esistenti: una preview non isolata potrebbe
+raggiungerli. Non aprirla né eseguire invii fuori dai test con trasporto simulato.
+`CONSENT_NOTIFICATIONS_ENABLED` è false per default. Attivazione solo in ambiente
+di prova e con recapito autorizzato; provider, timeout e contratto di risposta da collaudare.
+Distribuire in futuro backend e frontend coordinati, inclusi scheda e sito consensi
+separati; poi validare tutti i consumer prima di revocare accessi diretti.
+I vecchi URL consensi con ID/cliente in query richiedono invito firmato rigenerato.

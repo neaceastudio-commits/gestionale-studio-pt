@@ -114,13 +114,10 @@
   <div id="toast" class="toast"></div>
 
   <script>
-    const SUPABASE_URL = 'https://cdywqyqqmjhgkzwrrixc.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_x55VTWLsaSYprArqVIluDQ_oUg3RO24';
-    const DESK_EMAIL = 'neacea.desk@gmail.com';
-    const PRINT_CONSENSO_URL = 'https://new-calendar-neacea.netlify.app/consenso/';
+    const CONSENT_ENDPOINT='https://new-calendar-neacea.netlify.app/.netlify/functions/consent-gateway';
+    let submissionToken=new URLSearchParams(location.hash.slice(1)).get('cap')||'';
     const $ = (id) => document.getElementById(id);
     $('dataConsenso').value = new Date().toISOString().slice(0,10);
-    function genId(prefix){return prefix+'_'+Date.now()+'_'+Math.random().toString(36).slice(2,7)}
     function toast(message,isError=false){const el=$('toast');el.textContent=message;el.className='toast show'+(isError?' error':'');setTimeout(()=>el.classList.remove('show'),3200)}
     function syncMinorFields(){
       const isMinor = $('clienteMinorenne').checked;
@@ -128,34 +125,12 @@
       $('cMinore').required = isMinor;
     }
     $('clienteMinorenne').addEventListener('change', syncMinorFields);
-    async function sb(table,{method='GET',query='',body=null,headers={}}={}){
-      const res = await fetch(SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/'+table+query,{method,headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json',...headers},body:body?JSON.stringify(body):undefined});
-      if(!res.ok) throw new Error(await res.text());
-      if(res.status===204) return null;
-      const text=await res.text();
-      return text?JSON.parse(text):null;
-    }
-    async function notifyDesk(type, payload){
-      try{
-        const res = await fetch('/.netlify/functions/form-notify',{
-          method:'POST',
-          headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({type,to:DESK_EMAIL,payload})
-        });
-        const data = await res.json().catch(()=>({success:res.ok}));
-        if(!res.ok || data.success === false) throw new Error(data.error || 'Notifica email non inviata');
-        return data;
-      }catch(error){
-        console.warn('Notifica desk non inviata', error);
-        throw error;
-      }
+    async function consentRequest(input){
+      const res=await fetch(CONSENT_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});
+      const result=await res.json();if(!res.ok)throw Error(result.error||'Invio non disponibile');return result;
     }
     function payload(){
-      const params = new URLSearchParams(location.search);
-      const id = params.get('id') || genId('cons');
-      const clienteId = params.get('cliente') || params.get('clienteId') || '';
       const data = {
-        client_id: clienteId,
         nome:$('nome').value.trim(),
         cognome:$('cognome').value.trim(),
         email:$('email').value.trim(),
@@ -189,20 +164,18 @@
         user_agent:navigator.userAgent,
         submitted_at:new Date().toISOString(),
       };
-      return { id, cliente_id: clienteId || null, email:data.email, data, updated_at:new Date().toISOString() };
+      return data;
     }
     $('consensoForm').addEventListener('submit', async (event) => {
       event.preventDefault();
       const btn=$('submitBtn');
       btn.disabled=true;btn.textContent='Invio in corso...';
       try{
+        const params=new URLSearchParams(location.search);
+        if(!submissionToken&&['cliente','clienteId','id'].some(k=>params.has(k)))throw Error('Questo link va aggiornato dallo Studio prima dell’invio.');
         const data = payload();
-        await sb('consensi_cliente',{method:'POST',query:'?on_conflict=id',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:data});
-        await notifyDesk('consenso_cliente', {
-          ...data.data,
-          consenso_id: data.id,
-          print_url: PRINT_CONSENSO_URL + '?consenso=' + encodeURIComponent(data.id)
-        });
+        if(!submissionToken)submissionToken=(await consentRequest({action:'start'})).token;
+        await consentRequest({action:'submit',token:submissionToken,payload:data});
         $('consensoForm').style.display='none';
         $('doneBox').classList.add('show');
         toast('Consenso inviato');

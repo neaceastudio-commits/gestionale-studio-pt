@@ -31,3 +31,12 @@ L’indice macchina `governance/features.json` collega sorgenti e test.
 Le regole storiche sono conservate in `gestionale-studio-pt-netlify/docs/`.
 Per aggiunte: indicare eccezioni, consumer, rischio e nuovi criteri di accettazione.
 Per i riferimenti storici con problemi aperti, verificare la configurazione attuale prima di riaprire o chiudere una segnalazione.
+
+## Mandato 003
+- LEGACY-ACCESS: protegge quattro archivi mantenendo la modifica al referente corrente.
+  La lista clienti segue il perimetro calendario; le modifiche anagrafiche/rinnovi
+  della vecchia UI rimandano al Calendario, senza allargare privilegi.
+- CONSENT-ACCESS: conserva testo, campi facoltativi, consensi, tutore/minore e stampa.
+  I vecchi link non firmati vanno rigenerati; non vengono associati silenziosamente.
+  La presa in carico non equivale a consegna email né a verifica dell'identità.
+- CAL-BUILD: il candidato 003 porta gli entrypoint da 24 a 25.

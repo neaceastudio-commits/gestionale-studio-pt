@@ -95,12 +95,16 @@ async function caricaClienti() {
   }
 }
 
-function avviaSchedaCliente() {
+async function avviaSchedaCliente() {
   if (schedaClienteAvviata) return;
   schedaClienteAvviata = true;
-  caricaClienti().catch(err => {
-    console.error('[Scheda Cliente] Avvio non riuscito:', err);
-  });
+  try {
+    await window.NeaceaPrivateData.requireLogin();
+    await caricaClienti();
+  } catch(err) {
+    schedaClienteAvviata=false;
+    console.error('[Scheda Cliente] Avvio non riuscito:', err.message);
+  }
 }
 
 if (document.readyState === 'loading') {

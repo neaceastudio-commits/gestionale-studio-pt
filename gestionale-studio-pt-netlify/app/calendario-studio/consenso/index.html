@@ -243,6 +243,7 @@
     <div class="toolbar-actions">
       <button onclick="addConsentRow()">+ Riga consenso</button>
       <button onclick="addTextSection()">+ Paragrafo</button>
+      <button id="invite-button" onclick="createConsentInvite()" disabled>Crea link compilazione</button>
       <button id="print-button" class="primary" onclick="printConsent()" disabled>Stampa</button>
     </div>
   </div>
@@ -409,20 +410,10 @@
     </section>
   </main>
 
+  <script src="../studio-private-data.js?v=003"></script>
   <script>
-    const SUPABASE_URL = 'https://cdywqyqqmjhgkzwrrixc.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_x55VTWLsaSYprArqVIluDQ_oUg3RO24';
-
-    function endpoint(table, query = '') {
-      return SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/' + table + query;
-    }
-
     async function sb(table, query = '') {
-      const r = await fetch(endpoint(table, query), {
-        headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY },
-      });
-      if (!r.ok) throw new Error(await r.text());
-      return r.json();
+      return window.NeaceaPrivateData.read(table, query);
     }
 
     function fmtDate(value) {
@@ -718,6 +709,20 @@
       wrap.appendChild(block);
     }
 
+    let inviteClientId='';
+    async function createConsentInvite(){
+      const button=document.getElementById('invite-button');button.disabled=true;
+      try {
+        const result=await window.NeaceaPrivateData.issueConsent(inviteClientId);
+        const url='https://consenso-cliente.neacea.com/#cap='+encodeURIComponent(result.token);
+        const field=document.createElement('input');field.type='text';field.readOnly=true;field.value=url;
+        field.setAttribute('aria-label','Link compilazione consenso, valido un’ora');
+        const old=document.getElementById('consent-invite');if(old)old.remove();
+        field.id='consent-invite';button.parentNode.append(field);field.select();
+      } catch(e) { alert(e.message||'Link non disponibile'); }
+      finally {button.disabled=false;}
+    }
+
     async function load() {
       const status = document.getElementById('status');
       const params = new URLSearchParams(location.search);
@@ -730,6 +735,7 @@
       }
 
       try {
+        await window.NeaceaPrivateData.requireLogin();
         let consent = null;
         let client = null;
         let profile = null;
@@ -760,6 +766,8 @@
         fillDocument(profile, acquisition, operator, consent);
         fillAnamnesis(profile, acquisition);
         showDataReview(acquisition ? '' : 'Nessuna anamnesi collegata con corrispondenza certa.');
+        inviteClientId=client?.id||'';
+        document.getElementById('invite-button').disabled=!inviteClientId;
         document.getElementById('print-button').disabled = false;
         status.style.display = 'none';
         document.getElementById('doc').style.display = 'block';

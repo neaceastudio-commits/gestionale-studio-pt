@@ -25,3 +25,16 @@ Settimanale: advisory dipendenze, mandati aperti e variazioni costi.
 Mensile: copertura inventario, accessi e manifest; eliminazione duplicati solo
 dopo accertamento del loro uso. Trimestrale: restore drill isolato e riesame RTO.
 Ogni routine richiede identità in sola lettura e nessun messaggio ai clienti.
+
+## Conflitti e invii del candidato 003
+- Conflitto 409 nella scheda: preservare quanto digitato, ricaricare il dato corrente
+  e confrontarlo; non forzare versioni o trasformare l'errore in successo.
+- Consenso con timeout prima della risposta: ritentare dalla stessa pagina e token.
+  Payload diverso sul token già acquisito richiede revisione dello Studio.
+- Ricevuta notifica `uncertain` o `sending` sospesa: controllare il provider senza
+  inviare un duplicato; nessun retry automatico. `sent` significa risposta positiva
+  del provider, non recapito verificato.
+- Link vecchio o scaduto: rigenerare dalla Direzione, non aggiungere ID alla query.
+- Ripristino laboratorio: eliminare solo database locali sintetici o rollback DDL.
+  Il rollback applicativo dopo una futura revoca ACL richiederà backend compatibile;
+  non ripristinare permessi pubblici come scorciatoia.

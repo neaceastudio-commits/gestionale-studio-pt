@@ -250,5 +250,38 @@
       "gestionale-studio-pt-netlify/tests/calendar-function-build.test.cjs"
     ],
     "status": "mapped_not_exhaustive"
+  },
+  {
+    "id": "LEGACY-ACCESS",
+    "name": "Scheda legacy protetta",
+    "rule": "Sessione corrente, modifica solo referente, sostituzione seduta atomica con versioni attese; elenco perimetro calendario",
+    "sources": [
+      "gestionale-studio-pt-netlify/netlify/functions/lib/legacy-client-access.cjs",
+      "gestionale-studio-pt-netlify/app/scheda-cliente/js/api.js",
+      "governance/candidates/access-003.sql"
+    ],
+    "tests": [
+      "gestionale-studio-pt-netlify/tests/access-gateway.test.cjs",
+      "gestionale-studio-pt-netlify/tests/access-postgres.test.cjs",
+      "gestionale-studio-pt-netlify/tests/access-browser.test.cjs"
+    ],
+    "status": "verified_local_only"
+  },
+  {
+    "id": "CONSENT-ACCESS",
+    "name": "Acquisizione e stampa consenso protette",
+    "rule": "Invito firmato per associazione; invio pubblico non associato; retry idempotente, minori validati, stampa con sessione, notifiche ambigue senza retry automatico",
+    "sources": [
+      "gestionale-studio-pt-netlify/netlify/functions/lib/consent-gateway.cjs",
+      "gestionale-studio-pt-netlify/app/consenso-cliente/index.html",
+      "gestionale-studio-pt-netlify/app/calendario-studio/consenso/index.html"
+    ],
+    "tests": [
+      "gestionale-studio-pt-netlify/tests/access-gateway.test.cjs",
+      "gestionale-studio-pt-netlify/tests/access-postgres.test.cjs",
+      "gestionale-studio-pt-netlify/tests/consent-data-integrity.test.cjs",
+      "gestionale-studio-pt-netlify/tests/consent-anamnesis-regression.cjs"
+    ],
+    "status": "verified_local_only"
   }
 ]

@@ -23,3 +23,9 @@ Aggiornamento fast-xml-parser a 5.12.1 in root e CalDAV con lockfile; runner est
 a 23 suite con PostgreSQL nativo esplicito, ambiente ripulito e rete limitata a
 loopback nelle sole due suite dedicate. Il laboratorio SQL sensibile resta nel
 repository privato neacea-platform. Nessuna migrazione o autorizzazione di rilascio.
+
+## 2026-12-09 — NEACEA-GSR-20261209-003, candidato isolato
+Accesso protetto per scheda legacy, salvataggi atomici con conflitti espliciti, invio
+consensi limitato e idempotente, stampa autenticata, laboratorio PostgreSQL e test
+frontend sintetici. Workflow manuale predisposto con runtime nativo fissato.
+Nessuna pubblicazione, migrazione produzione o modifica di permessi effettivi.

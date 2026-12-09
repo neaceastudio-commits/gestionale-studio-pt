@@ -31,3 +31,19 @@ produzione. Per le due suite PostgreSQL è consentito solo loopback; le altre
 conservano il blocco rete totale. Questo guard non è un sandbox per codice ostile.
 Senza modulo le due suite restano blocked, mai skipped/passed. Il workflow manuale
 non installa ancora questo runtime: resta non pronto per l'enforcement.
+
+## Mandato 003: laboratorio riproducibile
+Il runner corrente seleziona 28 suite; tre richiedono PostgreSQL locale.
+Il vecchio limite di 23 e l'assenza del runtime nel workflow descrivono il mandato 002.
+Ora il workflow manuale include installazione bloccata dal lockfile e preparazione
+Linux x64 senza lifecycle script; esecuzione GitHub Actions ancora non collaudata.
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund --prefix governance/native-postgres
+node governance/tools/prepare-postgres.cjs
+python3 governance/tools/run_checks.py /tmp/neacea-checks --embedded-postgres-module "$PWD/governance/native-postgres/node_modules/embedded-postgres/dist/index.js"
+```
+
+La build compila 25 funzioni. I test VM esercitano il codice frontend con trasporto
+simulato: non sostituiscono Safari/iPad o il collaudo con Netlify/Supabase reali.
+Il nuovo test nativo include 11 sottocasi più il contenitore: non chiamarli 12 audit.

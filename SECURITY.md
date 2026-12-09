@@ -30,3 +30,12 @@ proprietario, mitigazione, verifica negativa e rischio residuo. P0 per possibile
 accesso/modifica anonima di dati sensibili; confermare il perimetro senza estrarli.
 Ogni modifica critica a permessi richiede autorizzazione e test isolati.
 SHA-256 verifica integrità, non sicurezza, identità dell'autore o assenza di bug.
+
+## Confini del candidato 003
+RPC server `SECURITY INVOKER`, search_path vuoto, nomi tabella su allowlist e parametri
+SQL vincolati. Identità e referenza vengono rilette; il ruolo dichiarato dal client
+non viene usato. I test di autorizzazione non sono una certificazione di sicurezza.
+Le capability consensi sono bearer, durano un'ora e non sono una prova d'identità.
+Non loggare token, firme, risposte sanitarie o contenuti del consenso. Conservare
+ricevute e audit nel perimetro riservato. Rate limit Netlify preparato, non verificato
+sul provider; contrasto spam e revoca selettiva inviti restano da valutare.

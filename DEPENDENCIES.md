@@ -22,3 +22,9 @@ La build copia package-schedule.js, whatsapp-agenda-text.js e
 whatsapp-client-models.js nel backend. Verificare identità e risoluzione import.
 Pinnare le Actions a SHA e limitare permissions. Le versioni proposte delle
 Actions vanno aggiornate con mandato dedicato e prova su branch isolato.
+
+## Runtime test 003
+`governance/native-postgres` blocca `embedded-postgres` a 17.6.0-beta.15, PostgreSQL
+17.6, riusando la dipendenza già verificata nel laboratorio privato. Solo test;
+non viene inclusa nelle funzioni di produzione. Lockfile e manifest symlink
+verificato rendono riproducibile la preparazione Linux x64; nessun nuovo servizio.

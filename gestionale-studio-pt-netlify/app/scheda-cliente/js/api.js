@@ -2,34 +2,40 @@
 //  API Supabase - Schede PT
 // ═══════════════════════════════════════════════════════
 
-function sbUrl(table, query = '') {
-  return SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/' + table + query;
-}
-
-async function sb(table, { method = 'GET', query = '', body = null, headers = {} } = {}) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 9000);
+// Cache only versions that correspond to records actually read by this screen.
+const legacySnapshots = new Map();
+const legacyTables = new Set(['carichi_allenamento','dati_fisici','schede_allenamento','visite_allenamento']);
+async function sb(table, options = {}) {
   try {
-    const r = await fetch(sbUrl(table, query), {
-      method,
-      headers: {
-        apikey: SUPABASE_KEY,
-        Authorization: 'Bearer ' + SUPABASE_KEY,
-        'Content-Type': 'application/json',
-        ...headers,
-      },
-      body: body ? JSON.stringify(body) : undefined,
-      signal: controller.signal,
-    });
-    if (!r.ok) return { error: await r.text() };
-    if (r.status === 204) return null;
-    const text = await r.text();
-    return text ? JSON.parse(text) : null;
-  } catch (err) {
-    return { error: err.name === 'AbortError' ? 'Timeout Supabase' : (err.message || String(err)) };
-  } finally {
-    clearTimeout(timer);
-  }
+    const {method='GET',query='',body=null,selector,operation}=options;
+    if (!window.NeaceaPrivateData) throw Error('Accesso protetto non disponibile. Ricarica la pagina.');
+    if (!legacyTables.has(table)) {
+      if (method !== 'GET') throw Error('Gestisci anagrafica, assegnazioni e rinnovi dal Calendario NEACEA.');
+      return await window.NeaceaPrivateData.request(table, options);
+    }
+    const q=new URLSearchParams(query), eq=k=>(q.get(k)||'').replace(/^eq\./,'');
+    const records=legacySnapshots.get(table)||new Map();
+    const recordId=eq('id');
+    const clientId=options.clientId||eq('cliente_id')||body?.cliente_id||body?.[0]?.cliente_id||records.get(recordId)?.cliente_id;
+    if (!clientId) throw Error('Ricarica il cliente prima di modificare la scheda.');
+    const criteria=selector||Object.fromEntries(['esercizio','data','seduta'].filter(k=>q.has('data->>'+k)).map(k=>[k,eq('data->>'+k)]));
+    const matches=r=>r.cliente_id===clientId&&(!recordId||r.id===recordId)&&Object.entries(criteria).every(([k,v])=>String(r.data?.[k])===v);
+    const bodyRows=Array.isArray(body)?body:body?[body]:[];
+    const selected=method==='POST'&&operation!=='replace_session'?bodyRows.map(r=>records.get(r.id)).filter(Boolean):[...records.values()].filter(matches);
+    const expected=Object.fromEntries(selected.map(r=>[r.id,r.updated_at]));
+    const rows=await window.NeaceaPrivateData.request(table,{...options,clientId,expected});
+    if (method==='GET') {
+      for(const [id,r] of records)if(matches(r))records.delete(id);
+      for(const row of rows)records.set(row.id,row);
+    } else {
+      // Do not advance versions for other records still displayed with old data.
+      if(method==='DELETE'||operation==='replace_session')for(const [id,r] of records)if(matches(r))records.delete(id);
+      const changed=new Set(bodyRows.map(r=>r.id));
+      for(const row of rows)if(changed.has(row.id))records.set(row.id,row);
+    }
+    legacySnapshots.set(table,records);
+    return rows;
+  } catch(err) { return {error:err.message||'Accesso non disponibile'}; }
 }
 
 function genId(prefix) {
@@ -110,7 +116,7 @@ async function apiGet(action, params = {}) {
     const [table, key] = map[action];
     const rows = await sb(table, { query: '?select=*&cliente_id=eq.' + encodeURIComponent(params.clienteId || '') + '&order=created_at.desc' });
     if (rows.error) return rows;
-    return { [key]: (rows || []).map(r => ({ id: r.id, clienteId: r.cliente_id, ...(r.data || {}) })) };
+    return { [key]: (rows || []).map(r => ({ ...(r.data || {}), id: r.id, clienteId: r.cliente_id })) };
   }
   return { error: 'Azione non supportata: ' + action };
 }
@@ -335,7 +341,6 @@ async function saveCarichiBulk(p) {
     return { error: 'Dati carichi incompleti' };
   }
 
-  await deleteCarichiSeduta(p);
 
   const clean = value => String(value || '')
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -382,6 +387,9 @@ async function saveCarichiBulk(p) {
     query: '?on_conflict=id',
     headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
     body: rows,
+    clientId: clienteId,
+    operation: 'replace_session',
+    selector: {esercizio:String(p.esercizio),data:String(p.data),seduta:String(p.seduta)},
   });
   return res && res.error ? res : { success: true, count: rows.length };
 }

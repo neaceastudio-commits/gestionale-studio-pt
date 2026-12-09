@@ -30,3 +30,11 @@ operative. Nessuna equivalenza fra nome staging e isolamento effettivo.
 Non mettere la dashboard di governance nella cartella pubblicata del Calendario.
 La proposta centrale riutilizza account esistenti, con repository privato per
 rapporti e metadati, backend con autorizzazione Direzione e nessun dato cliente.
+
+## Candidato 003: archivi legacy e consensi
+La vecchia scheda usa `calendar-private-data` e la RPC server `studio_legacy_access`.
+Il browser conserva le versioni realmente mostrate; il database decide autorizzazione,
+conflitto e atomicità. Non esiste fallback pubblico per le letture o scritture migrate.
+Il consenso usa `consent-gateway`, capability con scopo separato, ricevuta persistente
+e RPC transazionale. La stampa usa il trasporto privato. Inviti Direzione limitati
+a cliente e ID, durata un'ora; link in fragment. Vedi `governance/candidates/README.md`.

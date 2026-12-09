@@ -1,11 +1,11 @@
 /* Explicit transport for the protected Studio table API. No public-key fallback. */
 window.NeaceaPrivateData=(()=>{
- const tables=new Set(['clients','operators','appointments','acquisizioni','client_pt_alerts','trainer_client_assignments','operator_system_roles','operator_effective_roles','operator_availability','consensi_cliente']);
+ const tables=new Set(['clients','operators','appointments','acquisizioni','client_pt_alerts','trainer_client_assignments','operator_system_roles','operator_effective_roles','operator_availability','consensi_cliente','carichi_allenamento','dati_fisici','schede_allenamento','visite_allenamento']);
  const endpoint='https://new-calendar-neacea.netlify.app/.netlify/functions/calendar-private-data';
  function token(){const direct=new URLSearchParams(location.search).get('access');if(direct)return direct;for(const key of ['neacea-private-read-session','neacea-calendar-audit-session','neacea-studio-audit-session','neacea-acquisition-session-v1']){const v=sessionStorage.getItem(key);if(!v)continue;if(v.startsWith('{')){try{const x=JSON.parse(v);if(x.token)return x.token;}catch{}}else return v;}return '';}
- async function request(table,{method='GET',query='',body=null,headers={}}={}){
+ async function request(table,{method='GET',query='',body=null,headers={},clientId,expected,selector,operation}={}){
   const accessToken=token();if(!accessToken)throw Error('Accedi dal Portale PT per aprire i dati dello Studio.');
-  const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accessToken,table,method,query,body,prefer:new Headers(headers).get('Prefer')||''})});
+  const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accessToken,table,method,query,body,clientId,expected,selector,operation,prefer:new Headers(headers).get('Prefer')||''})});
   const data=await r.json();if(!r.ok)throw Error(data.error||'Accesso non disponibile. Rientra dal Portale PT.');return data;
  }
  async function requireLogin(){
@@ -18,5 +18,9 @@ window.NeaceaPrivateData=(()=>{
   document.body.append(panel);
   await new Promise(resolve=>{const form=panel.querySelector('form'),status=panel.querySelector('[role=alert]'),button=form.querySelector('button');form.onsubmit=async event=>{event.preventDefault();button.disabled=true;status.textContent='Verifica in corso…';try{const r=await fetch('https://neacea-portale-personal-trainer.netlify.app/.netlify/functions/pt-access-email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'verify',email:form.elements.email.value.trim(),code:form.elements.code.value.trim()})}),data=await r.json();if(!r.ok||!data.token)throw Error(data.error||'Codice non valido');sessionStorage.setItem('neacea-private-read-session',data.token);const url=new URL(location.href);url.searchParams.delete('access');history.replaceState(null,'',url);if(!await valid())throw Error('Accesso non autorizzato');form.elements.code.value='';panel.remove();resolve();}catch(e){status.textContent=e.message;}finally{button.disabled=false;}};});
  }
- return {requireLogin,supports:t=>tables.has(t),read:(table,query='')=>request(table,{query}),request};
+ async function issueConsent(clientId){
+  const r=await fetch('https://new-calendar-neacea.netlify.app/.netlify/functions/consent-gateway',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'issue',accessToken:token(),clientId})});
+  const data=await r.json();if(!r.ok)throw Error(data.error||'Invito non disponibile');return data;
+ }
+ return {requireLogin,issueConsent,supports:t=>tables.has(t),read:(table,query='')=>request(table,{query}),request};
 })();

@@ -10,3 +10,8 @@
 | ADR-006 | Workflow manuale prima di enforcement | Misurare regressioni e falsi positivi prima di bloccare rilasci |
 | ADR-007 | RTO/RPO sono obiettivi da misurare | Backup e restore completo non dimostrati |
 | ADR-008 | Dashboard statica privata iniziale, backend Direzione proposto | Nessun nuovo hosting o database nel censimento |
+
+| ADR-009 | Accessi legacy via backend e versioni attese | Preservare dati e rilevare conflitti; regola referente confermata dai sorgenti |
+| ADR-010 | Capability consensi con durata e scopo limitati | Nessuna associazione fidata dalla query browser; niente sovrascrittura |
+| ADR-011 | Claim notifica persistente, ambiguità da revisionare | Evitare duplicazione automatica dopo timeout, senza promettere consegna esattamente una volta |
+| ADR-012 | PostgreSQL test fissato nel repository | Riproducibilità senza dipendere dalla sessione o da un percorso privato locale |

@@ -1,0 +1,58 @@
+{
+  "id": "NEACEA-GSR-20261209-003",
+  "version": "0.3",
+  "date": "2026-12-09",
+  "scope": [
+    "Adattamento accesso scheda legacy",
+    "Invio e stampa consensi protetti",
+    "Laboratorio nativo PostgreSQL riproducibile e test",
+    "Registro permanente privato aggiornato"
+  ],
+  "excluded": [
+    "Produzione e permessi reali",
+    "Dati reali",
+    "Comunicazioni clienti",
+    "Nuovi costi"
+  ],
+  "milestones": [
+    {
+      "id": "M3-implementation",
+      "status": "verified"
+    },
+    {
+      "id": "M3-local-tests",
+      "status": "verified"
+    },
+    {
+      "id": "M3-provider-and-browser",
+      "status": "blocked"
+    },
+    {
+      "id": "M3-production",
+      "status": "blocked"
+    }
+  ],
+  "acceptance": [
+    "28 suite selezionate senza errori o blocchi nel laboratorio",
+    "Build dei 25 entrypoint",
+    "Collisioni, dati obsoleti, concorrenza e replay rifiutati con dati sintetici",
+    "Albero remoto uguale ai file collaudati",
+    "Nessun deploy o cambio permessi produzione"
+  ],
+  "risks": [
+    "Interfacce e provider non collaudati end-to-end",
+    "Altri consumer da adeguare",
+    "Prerequisiti configurazione e restore completo",
+    "Revisione indipendente non disponibile"
+  ],
+  "rollback": {
+    "source_commit": "b24d0d148b2123cf53213fe79a1ad7e2dc6a4bb0",
+    "production_change": false,
+    "candidate_action": "Scartare il branch; nel laboratorio ricreare la fixture o rollback della transazione DDL"
+  },
+  "review": {
+    "internal": "Source and negative-test review",
+    "independent": "not_available",
+    "production": "not_authorized"
+  }
+}

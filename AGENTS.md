@@ -45,3 +45,9 @@ Il registro riservato non deve finire nel repository pubblico o nel publish dir.
 Nessuna dichiarazione di completamento senza evidenza. Nessuna review indipendente
 attribuita all'agente autore. Le nuove regole di rilascio vanno autorizzate prima
 di renderle obbligatorie. Leggere RUNBOOK.md per la ripresa del lavoro.
+
+## Candidato accessi 003
+Prima di modificare questi percorsi leggere `governance/candidates/README.md`.
+Non eseguire i frontend con endpoint produzione per collaudarli: usare fixture e
+trasporti simulati finché URL e credenziali staging non sono separati.
+Non registrare come verificati test provider, browser o CI mai eseguiti.

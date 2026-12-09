@@ -13,7 +13,9 @@ SUITES=[
  'whatsapp-delivery-production.test.mjs','whatsapp-client-matrices.test.mjs',
  'whatsapp-agenda.test.cjs','email-agenda.test.cjs','calendar-shared-finance.test.cjs',
  'calendar-cycle-sequence.test.cjs','apple-caldav-production.test.cjs',
- 'pt-client-visibility.test.cjs','pt-program-persistence.test.cjs']
+ 'pt-client-visibility.test.cjs','pt-program-persistence.test.cjs',
+ 'access-gateway.test.cjs','access-postgres.test.cjs','access-browser.test.cjs',
+ 'consent-data-integrity.test.cjs','consent-anamnesis-regression.cjs']
 def main():
  ap=argparse.ArgumentParser();ap.add_argument('output',type=pathlib.Path);ap.add_argument('--embedded-postgres-module',type=pathlib.Path);args=ap.parse_args()
  if args.embedded_postgres_module and not args.embedded_postgres_module.resolve().is_file():raise ValueError('PostgreSQL module must be a reviewed local file')
@@ -23,7 +25,7 @@ def main():
  results=[]
  for name in SUITES:
   path=ROOT/'gestionale-studio-pt-netlify/tests'/name
-  native=name in ('calendar-save-concurrency.test.cjs','apple-caldav-production.test.cjs')
+  native=name in ('calendar-save-concurrency.test.cjs','apple-caldav-production.test.cjs','access-postgres.test.cjs')
   child_env=dict(env);guard=ROOT/'governance/tools/no-network.cjs'
   if native and args.embedded_postgres_module:
    child_env['EMBEDDED_POSTGRES_MODULE']=str(args.embedded_postgres_module.resolve());guard=ROOT/'governance/tools/loopback-only.cjs'
@@ -39,7 +41,7 @@ def main():
    status='blocked'
   row={'suite':name,'status':status,'exit_code':code,'seconds':round(time.monotonic()-start,2),'log_sha256':hashlib.sha256(target.read_bytes()).hexdigest()}
   results.append(row);print(name,row['status'],flush=True)
- report={'schema_version':1,'git_commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),'working_tree_dirty':bool(subprocess.check_output(['git','status','--porcelain'],cwd=ROOT,text=True).strip()),'scope':'23 explicitly selected synthetic suites; optional local PostgreSQL on loopback; no production tests','results':results,'passed':sum(x['status']=='passed' for x in results),'failed':sum(x['status']=='failed' for x in results),'blocked':sum(x['status']=='blocked' for x in results)}
+ report={'schema_version':1,'git_commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),'working_tree_dirty':bool(subprocess.check_output(['git','status','--porcelain'],cwd=ROOT,text=True).strip()),'scope':'28 explicitly selected synthetic suites; optional local PostgreSQL on loopback; no production tests','results':results,'passed':sum(x['status']=='passed' for x in results),'failed':sum(x['status']=='failed' for x in results),'blocked':sum(x['status']=='blocked' for x in results)}
  (out/'results.json').write_text(json.dumps(report,indent=2)+'\n')
  return bool(report['failed'] or report['blocked'])
 if __name__=='__main__':sys.exit(main())

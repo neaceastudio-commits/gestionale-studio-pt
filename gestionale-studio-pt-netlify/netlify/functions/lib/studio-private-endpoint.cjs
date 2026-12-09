@@ -13,6 +13,8 @@ exports.createHandler=({authenticate,db,readCalendarPackage})=>async event=>{
    if(input.method && input.method!=='GET')return reply(403,{error:'Compleanni in sola lettura'});
    return reply(200,await require('./calendar-birthdays.cjs').loadBirthdays(db,actor));
   }
+  const legacy=await require('./legacy-client-access.cjs').handle(actor,input,db);
+  if(legacy!==null)return reply(200,legacy);
   if(readCalendarPackage){
    const result=await readCalendarPackage(actor,input,db);
    if(result!==null)return reply(200,result);
