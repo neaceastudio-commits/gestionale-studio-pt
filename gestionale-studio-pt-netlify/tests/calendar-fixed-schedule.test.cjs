@@ -34,7 +34,7 @@ function simulate(t, { appointments = [completed], audit = [move], people = clie
       operator_effective_roles: [{operator_id: actor, email: `${actor}@example.test`, active: true,
         legacy_roles: [actor === 'owner' ? 'owner' : actor === 'secretary' ? 'secretary' : 'PT']}],
       operators: [{ id: query.get('id')?.slice(3), portal_access_enabled: true, portal_access_version: 0 }],
-      calendar_audit_log: audit.filter(row => !query.has('before_data->>operator_id') || row.before_data.operator_id === query.get('before_data->>operator_id').slice(3)),
+      calendar_fixed_schedule_history: audit.filter(row => query.get('p_actor_role') === 'owner' || row.before_data.operator_id === query.get('p_actor_id')),
       appointments: appointments.filter(row => !query.has('date') || row.date === day),
       clients: people,
     };

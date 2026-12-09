@@ -41,14 +41,8 @@ function changeOf(entry, current, actor) {
 }
 
 async function readVariations(db, actor, { firstDay, lastDay }) {
-  const query = new URLSearchParams([
-    ['select', 'entity_id,action,before_data'], ['entity_type', 'eq.appointments'],
-    ['action', 'in.(appointment_moved,appointment_cancelled,appointment_deleted)'],
-    ['before_data->>date', `gte.${firstDay}`], ['before_data->>date', `lte.${lastDay}`],
-    ['before_data->>service_id', 'in.(pt11,pt12)'], ['order', 'id.desc'],
-  ]);
-  if (actor.role === 'pt') query.set('before_data->>operator_id', `eq.${actor.id}`);
-  const history = (await all(db, 'calendar_audit_log', query)).filter(entry => {
+  const query = { p_actor_id: actor.id, p_actor_role: actor.role, p_first_day: firstDay, p_last_day: lastDay, order: 'change_id.desc' };
+  const history = (await all(db, 'rpc/calendar_fixed_schedule_history', query)).filter(entry => {
     const before = entry.before_data;
     return before && before.date >= firstDay && before.date <= lastDay && isPT(before) && before.status !== 'annullato'
       && /^([01]\d|2[0-3]):[0-5]\d$/.test(time(before.start_time))

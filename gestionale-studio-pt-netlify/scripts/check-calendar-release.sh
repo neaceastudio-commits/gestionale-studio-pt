@@ -6,7 +6,7 @@ cd "$project_root"
 bash scripts/check-calendar-automatic-recovery.sh
 node tests/calendar-audit-postgres.test.cjs
 node --test tests/calendar-dashboard-greeting.test.cjs
-node --test tests/calendar-fixed-schedule.test.cjs tests/calendar-day-layout-browser.cjs
+node --test tests/calendar-fixed-schedule.test.cjs tests/calendar-fixed-schedule-postgres.test.cjs tests/calendar-day-layout-browser.cjs
 
 node --check app/calendario-studio/js/pt-hours-report.js
 node --check app/calendario-studio/js/pt-availability-overview.js
