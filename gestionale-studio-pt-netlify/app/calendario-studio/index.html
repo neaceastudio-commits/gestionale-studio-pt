@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>NEACEA — Calendario Gestionale</title>
   <link rel="stylesheet" href="css/base.css?v=29">
-  <link rel="stylesheet" href="css/layout.css?v=20261207-agenda&responsive=20261207-day-layout">
+  <link rel="stylesheet" href="css/layout.css?v=20261207-agenda&responsive=20261207-day-layout&help=20261210">
   <link rel="stylesheet" href="css/calendar.css?v=20261030-shared&studio-agenda=20261207&fixed-schedule=20261209">
   <link rel="stylesheet" href="css/clients-fix.css?v=30">
   <link rel="stylesheet" href="css/ui-fixes.css?groups=20261206&v=20261105-alert-guide&recovery=20261106&lessons=20261120">
@@ -18,6 +18,9 @@
 <link rel="stylesheet" href="css/client-journey.css?v=4">
 <link rel="stylesheet" href="css/package-schedule.css?v=20261112&patch=join">
 <link rel="stylesheet" href="css/birthdays.css?v=20261127">
+<link rel="stylesheet" href="css/context-help.css?v=1">
+<script defer src="js/context-help.js?v=1"></script>
+<script defer src="js/calendar-help.js?v=1"></script>
 </head>
 <body>
 
@@ -26,6 +29,7 @@
   <div class="calendar-wordmark">
     <span class="topbar-brand">NEACEA</span>
     <span class="topbar-sub">Calendario</span>
+    <button class="neacea-help-trigger" type="button" data-neacea-help aria-haspopup="dialog"><span aria-hidden="true">?</span> Aiuto</button>
   </div>
 
   <nav class="topbar-tabs" aria-label="Sezioni Calendario Studio" inert>
@@ -154,7 +158,7 @@
 <script src="js/client-journey.js?v=4"></script>
 <script src="js/package-schedule.js?v=20261112&pt-format=20261206"></script>
 <script src="js/client-reactivation.js?v=20261112&pt-format=20261206"></script>
-<script src="js/app.js?pt-transfer=20261128&birthdays=20261127&v=20261116-cycle-sequence&patch=20261117-messages&startup=20261119&packages=20261119&lessons=20261120&studio=20261124&pt-format=20261206&handoff=20261207&responsive=20261207&studio-agenda=20261207"></script>
+<script src="js/app.js?pt-transfer=20261128&birthdays=20261127&v=20261116-cycle-sequence&patch=20261117-messages&startup=20261119&packages=20261119&lessons=20261120&studio=20261124&pt-format=20261206&handoff=20261207&responsive=20261207&studio-agenda=20261207&help=20261210"></script>
 <script src="js/expected-renewals.js?v=20261116-cycle-sequence"></script>
 <script src="js/whatsapp-agenda.js?v=1"></script>
 <script src="js/apple-calendar.js?v=20261012a"></script>

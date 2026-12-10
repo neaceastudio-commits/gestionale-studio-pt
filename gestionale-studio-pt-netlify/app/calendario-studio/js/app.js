@@ -278,7 +278,7 @@ const App = {
           <h3>${isEdit?'Modifica Appuntamento':'Nuovo Appuntamento'}</h3>
           ${isEdit?`<p class="modal-subtitle">${appt.date} · ${appt.startTime}</p>`:''}
         </div>
-        <button class="modal-close" onclick="UI.closeModal()">✕</button>
+        <div class="calendar-help-actions"><button class="neacea-help-trigger" type="button" data-neacea-help="appointment" aria-haspopup="dialog"><span aria-hidden="true">?</span> Aiuto</button><button class="modal-close" onclick="UI.closeModal()">✕</button></div>
       </div>
       <div class="modal-body">
         <input type="hidden" id="appt-id" value="${apptId || ''}">
@@ -1021,7 +1021,7 @@ const App = {
           <h3>${svc?.label} ${roomTag}</h3>
           <p class="modal-subtitle">${appt.date} · ${appt.startTime} · ${appt.durationMin}min</p>
         </div>
-        <button class="modal-close" onclick="UI.closeModal()">✕</button>
+        <div class="calendar-help-actions"><button class="neacea-help-trigger" type="button" data-neacea-help="appointment" aria-haspopup="dialog"><span aria-hidden="true">?</span> Aiuto</button><button class="modal-close" onclick="UI.closeModal()">✕</button></div>
       </div>
       <div class="modal-body appt-detail-body">
         ${forcedOverlap ? `
@@ -2276,7 +2276,7 @@ const App = {
           <h3>Quadro pacchetto</h3>
           <p class="modal-subtitle">${client.nome} ${client.cognome}${isArchived ? ` · Storico: ${archivedStatus}` : ''}</p>
         </div>
-        <button class="modal-close" onclick="UI.closeModal()">✕</button>
+        <div class="calendar-help-actions"><button class="neacea-help-trigger" type="button" data-neacea-help="package" aria-haspopup="dialog"><span aria-hidden="true">?</span> Aiuto</button><button class="modal-close" onclick="UI.closeModal()">✕</button></div>
       </div>
       <div class="modal-body package-overview">
         <div class="package-overview-head">

@@ -334,7 +334,7 @@
 .eserc-body { padding: 14px; }
 
 /* Navigation and agenda share the same visual hierarchy on every screen. */
-.calendar-wordmark { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.calendar-wordmark { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .calendar-wordmark .topbar-brand { font-size: 17px; letter-spacing: .04em; }
 .calendar-wordmark .topbar-sub { color: #d7e5f1; font-size: 13px; }
 .topbar:has(.calendar-wordmark) { background: #102840; }
@@ -523,3 +523,8 @@
     font-size: 16px;
   }
 }
+
+@media (max-width: 395px) {
+  .calendar-wordmark .topbar-sub { display: none; }
+}
+.calendar-help-actions { display: flex; align-items: center; gap: 8px; }
