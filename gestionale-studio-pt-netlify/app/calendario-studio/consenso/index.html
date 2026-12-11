@@ -409,21 +409,10 @@
     </section>
   </main>
 
+  <script src="../studio-session.js?v=20261124" data-studio-app="calendario"></script>
+  <script src="../studio-private-data.js?v=20261117"></script>
   <script>
-    const SUPABASE_URL = 'https://cdywqyqqmjhgkzwrrixc.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_x55VTWLsaSYprArqVIluDQ_oUg3RO24';
-
-    function endpoint(table, query = '') {
-      return SUPABASE_URL.replace(/\/$/, '') + '/rest/v1/' + table + query;
-    }
-
-    async function sb(table, query = '') {
-      const r = await fetch(endpoint(table, query), {
-        headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY },
-      });
-      if (!r.ok) throw new Error(await r.text());
-      return r.json();
-    }
+    const sb = (table, query = '') => window.NeaceaPrivateData.read(table, query);
 
     function fmtDate(value) {
       if (!value) return '';
@@ -639,9 +628,19 @@
         if (rows[0]) return rows[0];
       }
       const attempts = [];
-      if (hasValue(profile.email)) attempts.push('email=eq.' + encodeURIComponent(String(profile.email).trim()));
-      if (hasValue(profile.telefono)) attempts.push('telefono=eq.' + encodeURIComponent(String(profile.telefono).trim()));
-      if (hasValue(profile.nome) && hasValue(profile.cognome)) attempts.push('nome=ilike.' + encodeURIComponent(String(profile.nome).trim()) + '&cognome=ilike.' + encodeURIComponent(String(profile.cognome).trim()));
+      const filter = (column, value, ignoreCase = false) => {
+        const text = String(value ?? '').trim();
+        if (!text || /[(),]/.test(text)) return null;
+        const operator = ignoreCase && /^[a-zA-Z0-9 -]+$/.test(text) ? 'ilike' : 'eq';
+        return column + '=' + operator + '.' + encodeURIComponent(text);
+      };
+      for (const column of ['email', 'telefono']) {
+        const query = filter(column, profile[column]);
+        if (query) attempts.push(query);
+      }
+      const name = filter('nome', profile.nome, true);
+      const surname = filter('cognome', profile.cognome, true);
+      if (name && surname) attempts.push(name + '&' + surname);
       for (const filters of attempts) {
         const rows = await sb('acquisizioni', '?select=*&' + filters + '&order=data_acquisizione.desc&limit=20');
         const exact = rows.find(row => samePerson(profile, acquisitionProfile(row)));
@@ -729,7 +728,18 @@
         return;
       }
 
+      if (location.origin === 'https://new-calendar-neacea.netlify.app') {
+        const target = new URL('/consenso/', 'https://calendario.neacea.com');
+        target.searchParams.set(consentId ? 'consenso' : 'cliente', consentId || id);
+        target.hash = 'accesso-studio';
+        location.replace(target);
+        return;
+      }
+
       try {
+        await window.NeaceaStudioSession?.ready;
+        await window.NeaceaPrivateData.requireLogin();
+
         let consent = null;
         let client = null;
         let profile = null;
@@ -765,7 +775,9 @@
         document.getElementById('doc').style.display = 'block';
       } catch (err) {
         status.className = 'error';
-        status.textContent = 'Errore caricamento consenso: ' + (err.message || err);
+        status.textContent = err.message === 'direction_only'
+          ? 'Il consenso archiviato è riservato alla Direzione.'
+          : 'Errore caricamento consenso: ' + (err.message || err);
       }
     }
 

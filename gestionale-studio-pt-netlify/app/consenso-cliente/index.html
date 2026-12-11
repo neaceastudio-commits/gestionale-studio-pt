@@ -117,7 +117,9 @@
     const SUPABASE_URL = 'https://cdywqyqqmjhgkzwrrixc.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_x55VTWLsaSYprArqVIluDQ_oUg3RO24';
     const DESK_EMAIL = 'neacea.desk@gmail.com';
-    const PRINT_CONSENSO_URL = 'https://new-calendar-neacea.netlify.app/consenso/';
+    const PRINT_CONSENSO_URL = 'https://calendario.neacea.com/consenso/';
+    const params = new URLSearchParams(location.search);
+    const consentId = params.get('id') || genId('cons');
     const $ = (id) => document.getElementById(id);
     $('dataConsenso').value = new Date().toISOString().slice(0,10);
     function genId(prefix){return prefix+'_'+Date.now()+'_'+Math.random().toString(36).slice(2,7)}
@@ -136,23 +138,15 @@
       return text?JSON.parse(text):null;
     }
     async function notifyDesk(type, payload){
-      try{
-        const res = await fetch('/.netlify/functions/form-notify',{
-          method:'POST',
-          headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({type,to:DESK_EMAIL,payload})
-        });
-        const data = await res.json().catch(()=>({success:res.ok}));
-        if(!res.ok || data.success === false) throw new Error(data.error || 'Notifica email non inviata');
-        return data;
-      }catch(error){
-        console.warn('Notifica desk non inviata', error);
-        throw error;
-      }
+      const res = await fetch('/.netlify/functions/form-notify',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({type,to:DESK_EMAIL,payload})
+      });
+      const data = await res.json();
+      if(!res.ok || data.success === false) throw new Error('Notifica email non inviata');
     }
     function payload(){
-      const params = new URLSearchParams(location.search);
-      const id = params.get('id') || genId('cons');
       const clienteId = params.get('cliente') || params.get('clienteId') || '';
       const data = {
         client_id: clienteId,
@@ -189,23 +183,24 @@
         user_agent:navigator.userAgent,
         submitted_at:new Date().toISOString(),
       };
-      return { id, cliente_id: clienteId || null, email:data.email, data, updated_at:new Date().toISOString() };
+      return { id:consentId, cliente_id: clienteId || null, email:data.email, data, updated_at:new Date().toISOString() };
     }
     $('consensoForm').addEventListener('submit', async (event) => {
       event.preventDefault();
       const btn=$('submitBtn');
+      if(btn.disabled) return;
       btn.disabled=true;btn.textContent='Invio in corso...';
       try{
         const data = payload();
         await sb('consensi_cliente',{method:'POST',query:'?on_conflict=id',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:data});
-        await notifyDesk('consenso_cliente', {
-          ...data.data,
-          consenso_id: data.id,
-          print_url: PRINT_CONSENSO_URL + '?consenso=' + encodeURIComponent(data.id)
-        });
         $('consensoForm').style.display='none';
         $('doneBox').classList.add('show');
-        toast('Consenso inviato');
+        toast('Consenso registrato');
+        notifyDesk('consenso_cliente', {
+          ...data.data,
+          consenso_id: data.id,
+          print_url: PRINT_CONSENSO_URL + '?consenso=' + encodeURIComponent(data.id) + '#accesso-studio'
+        }).catch(() => console.warn('Consenso registrato. Notifica allo Studio non inviata.'));
       }catch(error){
         toast('Invio non riuscito: '+String(error.message||error).slice(0,180),true);
       }finally{
