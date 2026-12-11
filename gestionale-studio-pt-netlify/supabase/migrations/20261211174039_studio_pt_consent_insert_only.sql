@@ -6,12 +6,11 @@ revoke all (id, cliente_id, email, data, created_at, updated_at)
 grant insert (id, cliente_id, email, data) on public.consensi_cliente to anon;
 grant select on public.consensi_cliente to service_role;
 
-drop policy if exists "Consensi cliente inseribili da form pubblico" on public.consensi_cliente;
-drop policy if exists "Consensi cliente aggiornabili da form pubblico" on public.consensi_cliente;
-drop policy if exists "Consensi cliente leggibili da gestionale" on public.consensi_cliente;
+alter policy "Consensi cliente aggiornabili da form pubblico" on public.consensi_cliente to service_role;
+alter policy "Consensi cliente leggibili da gestionale" on public.consensi_cliente to service_role;
 
-create policy "Invio anonimo nuovo consenso PT"
-  on public.consensi_cliente for insert to anon
+alter policy "Consensi cliente inseribili da form pubblico"
+  on public.consensi_cliente to anon
   with check (
     id ~ '^cons_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
     and (cliente_id is null or length(cliente_id) between 1 and 150)
