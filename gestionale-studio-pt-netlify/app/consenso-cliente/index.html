@@ -119,10 +119,9 @@
     const DESK_EMAIL = 'neacea.desk@gmail.com';
     const PRINT_CONSENSO_URL = 'https://calendario.neacea.com/consenso/';
     const params = new URLSearchParams(location.search);
-    const consentId = params.get('id') || genId('cons');
+    const consentId = 'cons_' + crypto.randomUUID();
     const $ = (id) => document.getElementById(id);
     $('dataConsenso').value = new Date().toISOString().slice(0,10);
-    function genId(prefix){return prefix+'_'+Date.now()+'_'+Math.random().toString(36).slice(2,7)}
     function toast(message,isError=false){const el=$('toast');el.textContent=message;el.className='toast show'+(isError?' error':'');setTimeout(()=>el.classList.remove('show'),3200)}
     function syncMinorFields(){
       const isMinor = $('clienteMinorenne').checked;
@@ -130,12 +129,16 @@
       $('cMinore').required = isMinor;
     }
     $('clienteMinorenne').addEventListener('change', syncMinorFields);
-    async function sb(table,{method='GET',query='',body=null,headers={}}={}){
-      const res = await fetch(SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/'+table+query,{method,headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json',...headers},body:body?JSON.stringify(body):undefined});
-      if(!res.ok) throw new Error(await res.text());
-      if(res.status===204) return null;
-      const text=await res.text();
-      return text?JSON.parse(text):null;
+    async function saveConsent(data){
+      const response = await fetch(SUPABASE_URL + '/rest/v1/consensi_cliente', {
+        method:'POST',
+        headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json',Prefer:'return=minimal'},
+        body:JSON.stringify(data),
+      });
+      if(response.ok) return;
+      const error = await response.json().catch(() => null);
+      if(response.status === 409 && error?.code === '23505' && error.message?.includes('"consensi_cliente_pkey"')) return;
+      throw new Error('Verifica i dati e riprova.');
     }
     async function notifyDesk(type, payload){
       const res = await fetch('/.netlify/functions/form-notify',{
@@ -183,7 +186,7 @@
         user_agent:navigator.userAgent,
         submitted_at:new Date().toISOString(),
       };
-      return { id:consentId, cliente_id: clienteId || null, email:data.email, data, updated_at:new Date().toISOString() };
+      return { id:consentId, cliente_id: clienteId || null, email:data.email, data };
     }
     $('consensoForm').addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -192,7 +195,7 @@
       btn.disabled=true;btn.textContent='Invio in corso...';
       try{
         const data = payload();
-        await sb('consensi_cliente',{method:'POST',query:'?on_conflict=id',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:data});
+        await saveConsent(data);
         $('consensoForm').style.display='none';
         $('doneBox').classList.add('show');
         toast('Consenso registrato');

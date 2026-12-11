@@ -5,6 +5,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { test } = require('node:test');
 const { createHandler } = require('../netlify/functions/lib/studio-private-endpoint.cjs');
+const { createHandler: createRegistryHandler } = require('../netlify/functions/calendar-consents.js');
 const dependency = name => require(require.resolve(name, { paths: [path.join(__dirname, '../tools/coaching-editor')] }));
 const { chromium } = dependency('playwright');
 const { PGlite } = dependency('@electric-sql/pglite');
@@ -14,7 +15,18 @@ test('a consent survives retry and email failure, and reopens with the Calendar 
   t.after(() => db.close());
   await db.exec('create role anon; create role authenticated');
   await db.exec(await fs.readFile(path.join(__dirname, '../docs/supabase-consensi-cliente.sql'), 'utf8'));
-  await db.exec('grant select, insert, update on public.consensi_cliente to anon');
+  await db.exec(`
+    create role service_role bypassrls;
+    create table public.clients (id text primary key, nome text, cognome text, email text, active boolean, tipo_servizio text, package_types jsonb);
+    grant select, update on public.clients to service_role;
+    grant select on public.consensi_cliente to service_role;
+    insert into public.clients values
+      ('pt-cliente-demo', 'Cliente', 'Dimostrativo', 'cliente@example.test', true, 'PT 1:1', '[]'),
+      ('pt-carta-demo', 'Firma', 'Cartacea', 'carta@example.test', true, 'PT 1:1', '[]');
+  `);
+  for (const migration of ['20261211174038_studio_pt_consent_registry.sql', '20261211174039_studio_pt_consent_insert_only.sql']) {
+    await db.exec(await fs.readFile(path.join(__dirname, '../supabase/migrations', migration), 'utf8'));
+  }
   const html = await fs.readFile(path.join(__dirname, '../app/consenso-cliente/index.html'), 'utf8');
   const calendar = path.join(__dirname, '../app/calendario-studio');
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
@@ -23,11 +35,12 @@ test('a consent survives retry and email failure, and reopens with the Calendar 
   const writes = [];
   const notifications = [];
   const protectedReads = [];
-  const gateway = createHandler({
-    authenticate: async token => ({
+  const authenticate = async token => ({
       'synthetic-owner-session': { id: 'manager-demo', role: 'owner' },
       'synthetic-pt-session': { id: 'pt-demo', role: 'pt' },
-    })[token],
+  })[token];
+  const gateway = createHandler({
+    authenticate,
     db: async (table, { query }) => {
       protectedReads.push(table);
       const id = new URLSearchParams(query).get('id')?.slice(3);
@@ -41,6 +54,19 @@ test('a consent survives retry and email failure, and reopens with the Calendar 
       return [];
     },
   });
+  let registryReads = 0;
+  const registry = createRegistryHandler({
+    authenticate,
+    db: async (target, { body }) => {
+      if (target === 'rpc/studio_pt_consent_registry') {
+        registryReads++;
+        return (await db.query('select public.studio_pt_consent_registry($1) as value', [body.p_view])).rows[0].value;
+      }
+      assert.equal(target, 'rpc/studio_record_pt_paper_consent');
+      return (await db.query('select public.studio_record_pt_paper_consent($1,$2,$3,$4,$5) as value',
+        [body.p_client, body.p_operator, body.p_request, body.p_expected, body.p_signed_on])).rows[0].value;
+    },
+  });
 
   await page.route('**/*', async route => {
     const request = route.request();
@@ -50,18 +76,20 @@ test('a consent survives retry and email failure, and reopens with the Calendar 
     }
     if (url.pathname === '/rest/v1/consensi_cliente') {
       assert.equal(request.method(), 'POST');
-      assert.equal(url.searchParams.get('on_conflict'), 'id');
-      assert.match(request.headers().prefer, /resolution=merge-duplicates/);
-      const { id, cliente_id, email, data, updated_at } = request.postDataJSON();
+      assert.equal(url.search, '');
+      assert.equal(request.headers().prefer, 'return=minimal');
+      const { id, cliente_id, email, data } = request.postDataJSON();
       writes.push(id);
       await db.exec('set role anon');
       try {
         await db.query(
-          `insert into public.consensi_cliente (id, cliente_id, email, data, updated_at)
-           values ($1, $2, $3, $4, $5)
-           on conflict (id) do update set data = excluded.data, updated_at = excluded.updated_at`,
-          [id, cliente_id, email, JSON.stringify(data), updated_at],
+          'insert into public.consensi_cliente (id, cliente_id, email, data) values ($1, $2, $3, $4)',
+          [id, cliente_id, email, JSON.stringify(data)],
         );
+      } catch (error) {
+        assert.equal(error.code, '23505');
+        return route.fulfill({ status: 409, headers: { 'Access-Control-Allow-Origin': '*' },
+          json: { code: error.code, message: error.message } });
       } finally {
         await db.exec('reset role');
       }
@@ -83,6 +111,16 @@ test('a consent survives retry and email failure, and reopens with the Calendar 
       if (url.pathname === '/.netlify/functions/calendar-private-data') {
         const result = await gateway({ httpMethod: request.method(), body: request.postData() });
         return route.fulfill({ status: result.statusCode, headers: result.headers, body: result.body });
+      }
+      if (url.pathname === '/.netlify/functions/calendar-consents') {
+        const result = await registry({ httpMethod: request.method(), body: request.postData() });
+        return route.fulfill({ status: result.statusCode, headers: result.headers, body: result.body });
+      }
+      if (['/consenso/registro.html', '/consenso/registro.js'].includes(url.pathname)) {
+        return route.fulfill({
+          contentType: url.pathname.endsWith('.html') ? 'text/html' : 'application/javascript',
+          body: await fs.readFile(path.join(calendar, url.pathname.slice(1)), 'utf8'),
+        });
       }
     }
     if (url.hostname === 'studio.neacea.com' && url.pathname === '/.netlify/functions/studio-session') {
@@ -143,4 +181,27 @@ test('a consent survives retry and email failure, and reopens with the Calendar 
   assert.equal(await page.locator('.signature .line').first().textContent(), 'Cliente Dimostrativo');
   assert.ok(protectedReads.includes('consensi_cliente'));
   assert.ok(protectedReads.includes('clients'));
+
+  const registryUrl = 'https://calendario.neacea.com/consenso/registro.html';
+  await page.goto(registryUrl);
+  await page.getByText('Scegli quali consensi consultare.').waitFor();
+  assert.equal(registryReads, 0);
+  await page.selectOption('#view', 'online');
+  await page.getByText('Cliente Dimostrativo', { exact: true }).waitFor();
+  await page.selectOption('#view', 'pending');
+  await page.getByText('Firma Cartacea', { exact: true }).waitFor();
+  assert.equal(await page.getByText('Cliente Dimostrativo', { exact: true }).count(), 0);
+  await page.getByRole('button', { name: 'Registra firma su carta' }).click();
+  await page.getByLabel('Data della firma su carta').fill('2026-06-11');
+  await page.getByRole('button', { name: 'Conferma firma' }).click();
+  await page.getByText(/Firma su carta registrata/).waitFor();
+  assert.equal(await page.getByText('Firma Cartacea', { exact: true }).count(), 0);
+  await page.reload();
+  await page.getByText('Scegli quali consensi consultare.').waitFor();
+  await page.selectOption('#view', 'paper');
+  await page.getByText('Firma Cartacea', { exact: true }).waitFor();
+  await page.evaluate(() => sessionStorage.setItem('neacea-calendar-audit-session', 'synthetic-pt-session'));
+  await page.reload();
+  await page.getByText('Registro consensi riservato alla Direzione.').waitFor();
+  assert.equal(await page.locator('#filters').isVisible(), false);
 });

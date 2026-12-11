@@ -470,6 +470,7 @@ const Clients = (() => {
           <div class="page-title">${showingHistory ? 'Storico <em>clienti</em>' : (ptMode ? 'I miei <em>clienti</em>' : 'Clienti <em>attivi</em>')}</div>
         </div>
         <div class="client-header-actions">
+          ${ptMode ? '' : '<a class="btn" href="consenso/registro.html">Registro consensi PT</a>'}
           ${ptMode ? '' : '<button class="btn" onclick="Clients.exportPackagePayments()">Esporta rinnovi e pagamenti</button>'}
           <div class="client-view-tabs" role="group" aria-label="Vista clienti">
             <button class="client-view-tab ${showingHistory ? '' : 'active'}" onclick="Clients.setView('active')">Attivi <span>${activeClients.length}</span></button>
