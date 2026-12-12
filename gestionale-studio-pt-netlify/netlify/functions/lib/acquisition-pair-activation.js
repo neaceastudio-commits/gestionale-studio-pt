@@ -114,7 +114,7 @@ async function activatePair(input, session, supabaseRequest) {
   const leadRows = ids.map(id => leads.find(lead => lead.id === id));
   if (leadRows.some(lead => !lead || ['Convertito', 'Archiviato'].includes(lead.stato) ||
     !String(lead.servizi || '').split(',').some(service => service.trim() === 'PT') ||
-    /^\[ACQUISIZIONE_SEZIONE\] Nutrizione\s*$/m.test(lead.impressioni || '')
+    /^\[ACQUISIZIONE_SEZIONE\][ \t]+(?:Nutrizione|Coaching)[ \t]*\r?$/m.test(lead.impressioni || '')
   )) {
     const receipt = !dryRun && await commit(null);
     if (receipt) return { status: 200, body: receipt };

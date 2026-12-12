@@ -9,7 +9,8 @@ const html = fs.readFileSync(
   'utf8',
 );
 const helpers = [
-  'isNutritionSection', 'isPtRestricted', 'acquisitionOwnerId', 'stripPtTracking',
+  'manualAcquisitionSection', 'isCoachingService', 'defaultAcquisitionSection', 'leadAcquisitionSection',
+  'isOpenLead', 'isActivePtLead', 'isPtRestricted', 'acquisitionOwnerId', 'stripPtTracking',
   'apriScheda', 'sr', 'normSrv', 'anamnesiReceipts', 'coachingAnamnesi', 'coachingLabel',
   'renderCoachingAnamnesi', 'stripAnamnesiData', 'ptVisitReport', 'leadNoteParts',
   'visibleLeadNote', 'renderPtVisit', 'legacyLeadTail', 'fmtData', 'fmtDataOra', 'escapeHtml',
@@ -28,7 +29,7 @@ const code = [
 function sheet(impressioni, extra = {}) {
   const elements = new Map();
   const getElementById = id => {
-    if (!elements.has(id)) elements.set(id, { style: {} });
+    if (!elements.has(id)) elements.set(id, { style: {}, dataset: {} });
     return elements.get(id);
   };
   const context = vm.createContext({

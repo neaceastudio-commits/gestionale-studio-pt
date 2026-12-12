@@ -104,12 +104,19 @@ test('Acquisizione salva il primo contatto, riprende la trascrizione e riapre il
       if (pathname.endsWith('/pt-access-email')) return route.fulfill({ json: { success: true, operatorId: 'owner',
         email: 'owner@example.test', accessLevel: 'owner' } });
       if (pathname.endsWith('/calendar-private-data')) {
-        const { table, method, body } = request.postDataJSON();
+        const { table, method, body, query } = request.postDataJSON();
+        const params = new URLSearchParams(query);
+        const id = params.get('id')?.slice(3);
         if (table === 'operators') return route.fulfill({ json: [] });
         assert.equal(table, 'acquisizioni');
         if (method === 'POST') await sql(`insert into acquisizioni(id,stato,data,created_by_operator_id) values($1,$2,$3,'owner')
           on conflict (id) do update set data=excluded.data, stato=excluded.stato`, [body.id, body.stato, JSON.stringify(body)]);
-        return route.fulfill({ json: await readLeadRows(body?.id) });
+        if (method === 'PATCH') {
+          const updated = await sql(`update acquisizioni set data=data || $1::jsonb, updated_at=clock_timestamp()
+            where id=$2 and updated_at=$3 returning id`, [JSON.stringify(body), id, params.get('updated_at')?.slice(3)]);
+          if (!updated.length) return route.fulfill({ json: [] });
+        }
+        return route.fulfill({ json: await readLeadRows(id ?? body?.id) });
       }
       if (searchParams.get('module') === 'lead-interview') {
         const result = await handler({ httpMethod: request.method(), body: request.postData() });
@@ -194,6 +201,35 @@ test('Acquisizione salva il primo contatto, riprende la trascrizione e riapre il
     assert.equal(manualData.recordingId, null);
     assert.equal(manualData.summary.obiettivi, 'Allenarsi con regolarità');
     assert.equal(providerCalls, 2);
+
+    for (const [id, nome, servizi] of [['coach-only', 'Solo', 'Coaching online'], ['coach-mixed', 'Misto', 'PT,Coaching online']]) {
+      await sql(`insert into acquisizioni(id,stato,data,created_by_operator_id) values($1,'Pronto a iniziare',$2,'owner')`,
+        [id, JSON.stringify({ nome, cognome: 'Fixture', servizi, impressioni: 'Nota da conservare' })]);
+    }
+    await page.reload();
+    await page.locator('#filter-coaching').click();
+    await page.locator('.prospect-card').filter({ hasText: 'Solo Fixture' }).click();
+    assert.equal(await page.locator('#btn-conferma-scheda').isVisible(), false);
+    assert.equal(await page.locator('#btn-anamnesi-scheda').isVisible(), true);
+    assert.equal(await page.getByRole('link', {name:'Apri Gestionale Coaching'}).getAttribute('href'),
+      'https://coaching.neacea.com/gestionale/#dashboard');
+    await page.getByRole('button', {name:'← Lista'}).click();
+    await page.locator('#filter-pt').click();
+    await page.locator('.prospect-card').filter({ hasText: 'Misto Fixture' }).locator('.card-name').click();
+    await page.getByRole('button', {name:'Sposta in Coaching'}).click();
+    await page.locator('#filter-coaching.active').waitFor();
+    assert.equal((await readLeadRows('coach-mixed'))[0].impressioni, 'Nota da conservare\n[ACQUISIZIONE_SEZIONE] Coaching');
+
+    await page.reload();
+    await page.locator('#filter-coaching').click();
+    await page.locator('.prospect-card').filter({ hasText: 'Misto Fixture' }).locator('.card-name').click();
+    assert.equal(await page.locator('#btn-conferma-scheda').isVisible(), false);
+    await page.getByRole('button', {name:'Riporta nella lista PT'}).click();
+    await page.locator('#filter-pt.active').waitFor();
+    const mixed = (await readLeadRows('coach-mixed'))[0];
+    assert.equal(mixed.impressioni, 'Nota da conservare');
+    assert.equal(mixed.servizi, 'PT,Coaching online');
+    assert.equal(mixed.stato, 'Pronto a iniziare');
     assert.deepEqual(errors, []);
   } finally {
     await browser?.close();

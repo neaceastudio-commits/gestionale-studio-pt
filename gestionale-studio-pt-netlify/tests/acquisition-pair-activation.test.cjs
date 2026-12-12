@@ -39,11 +39,13 @@ test('Acquisizione previews both leads and saves the Monday and Friday trainers 
   };
   let saved;
   let commits = 0;
+  let firstLeadSection = '';
   let leadVersion = '2026-12-01T10:00:00+00:00';
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     const endpoint = new URL(url).pathname.split('/').at(-1);
     if (endpoint === 'operator_effective_roles') return Response.json([{ operator_id: 'owner', system_roles: ['owner'] }]);
-    if (endpoint === 'acquisizioni') return Response.json(['one', 'two'].map(id => ({ id, nome: id, cognome: 'Fixture', servizi: 'PT', updated_at: leadVersion })));
+    if (endpoint === 'acquisizioni') return Response.json(['one', 'two'].map(id => ({ id, nome: id, cognome: 'Fixture', servizi: 'PT,Coaching online', updated_at: leadVersion,
+      impressioni: id === 'one' ? firstLeadSection : '' })));
     if (endpoint === 'calendar_planning_snapshot') return Response.json(snapshot);
     if (endpoint === 'acquisition_pair_activation') {
       const { p_command: command } = JSON.parse(options.body);
@@ -62,6 +64,11 @@ test('Acquisizione previews both leads and saves the Monday and Friday trainers 
   assert.equal(preview.status, 200);
   assert.deepEqual(preview.data.confirmation.slots.map(slot => [slot.operatorId, slot.startTime]), [['monday-pt', '10:00'], ['friday-pt', '18:00']]);
   assert.equal(commits, 0);
+  firstLeadSection = '[ACQUISIZIONE_SEZIONE] Coaching';
+  assert.equal((await submit({ dryRun: true })).status, 409);
+  assert.equal((await submit({ confirmation: preview.data.confirmation })).status, 409);
+  assert.equal(commits, 0);
+  firstLeadSection = '';
   leadVersion = '2026-12-03T10:00:00+00:00';
   assert.equal((await submit({ confirmation: preview.data.confirmation })).data.code, 'preview_changed');
   assert.equal(commits, 0);
