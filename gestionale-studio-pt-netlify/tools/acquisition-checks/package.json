@@ -1,0 +1,10 @@
+{
+  "name": "neacea-acquisition-checks",
+  "private": true,
+  "engines": { "node": "24.x" },
+  "scripts": { "test": "node --test ../../tests/acquisition-interview-browser.cjs" },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.3.10",
+    "playwright": "1.56.1"
+  }
+}

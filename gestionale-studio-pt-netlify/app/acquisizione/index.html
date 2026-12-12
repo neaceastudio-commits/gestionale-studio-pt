@@ -301,6 +301,19 @@ body{background:var(--bg);color:var(--text);font-family:'Nunito',sans-serif;min-
 
 @media(max-width:980px){.dash-grid{grid-template-columns:1fr}}
 @media(max-width:768px){.kpi-strip{grid-template-columns:repeat(2,1fr)};.sch-grid{grid-template-columns:1fr};.main{padding:16px};.grid-2,.data-two,.g3,.srv-grid{grid-template-columns:1fr}.misure-grid{grid-template-columns:repeat(2,1fr)}}
+.interview-dialog{width:min(720px,calc(100% - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:0;border:1px solid var(--border);border-radius:16px;background:#fff;color:var(--text);overflow:auto}
+.interview-dialog::backdrop{background:#10233b99}
+.interview-dialog header,.interview-dialog section,.interview-dialog footer{padding:18px 22px}
+.interview-dialog header,.interview-dialog section{border-bottom:1px solid var(--border)}
+.interview-dialog h2,.interview-dialog h3{margin:0 0 8px}
+.interview-dialog p{margin:6px 0;font-size:13px}
+.interview-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.interview-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px}
+.interview-fields label{display:grid;gap:5px;font-size:13px;font-weight:600}
+.interview-fields textarea{width:100%;min-height:60px;padding:8px;border:1px solid var(--border);border-radius:8px;font:inherit;font-weight:400}
+.interview-dialog pre{max-height:235px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:13px}
+.interview-dialog [hidden]{display:none}
+#interview-message[data-error="true"]{color:var(--red)}
 </style>
 </head>
 <body>
@@ -454,6 +467,7 @@ body{background:var(--bg);color:var(--text);font-family:'Nunito',sans-serif;min-
     <button class="filter-btn" onclick="setFiltro('valutazione',this)">In valutazione</button>
     <button class="filter-btn" onclick="setFiltro('nutrizione',this)">Nutrizione <span id="nutrition-count"></span></button>
     <button class="filter-btn" onclick="setFiltro('convertiti',this)">Archivio convertiti</button>
+    <button class="filter-btn" onclick="setFiltro('archiviati',this)">Non iniziati</button>
   </div>
 
   <div class="cards-grid" id="grid"></div>
@@ -464,7 +478,7 @@ body{background:var(--bg);color:var(--text);font-family:'Nunito',sans-serif;min-
   <div class="form-wrap">
     <div class="eyebrow" id="form-eyebrow">Nuovo lead</div>
     <div class="page-title" id="form-title" style="margin-bottom:4px">Primo contatto</div>
-    <div class="page-sub">Registra soltanto le informazioni utili per ricontattare e qualificare il prospect.</div>
+    <div class="page-sub">Per iniziare bastano nome e cognome e un recapito. Puoi raccogliere il resto durante il colloquio.</div>
 
     <!-- 1 · CONTATTO -->
     <div class="section">
@@ -505,7 +519,7 @@ body{background:var(--bg);color:var(--text);font-family:'Nunito',sans-serif;min-
           </div>
         </div>
         </div>
-        <div class="field"><label>Obiettivo principale <span class="req">*</span></label>
+        <div class="field"><label>Obiettivo principale</label>
           <div class="chips" id="chips-ob">
             <div class="chip" onclick="selChip(this,'ob')">Dimagrimento</div>
             <div class="chip" onclick="selChip(this,'ob')">Massa muscolare</div>
@@ -569,7 +583,8 @@ body{background:var(--bg);color:var(--text);font-family:'Nunito',sans-serif;min-
 
     <div class="form-actions">
       <button class="btn-ghost" onclick="showView('lista')">Annulla</button>
-      <button class="btn-primary" id="btn-salva" onclick="salva()">Salva lead</button>
+      <button class="btn-ghost" id="btn-salva" onclick="salva()">Salva lead</button>
+      <button class="btn-primary" id="btn-salva-colloquio" onclick="salva(true)">Salva e apri colloquio</button>
     </div>
   </div>
 </div>
@@ -585,6 +600,8 @@ body{background:var(--bg);color:var(--text);font-family:'Nunito',sans-serif;min-
       <div class="sch-actions">
         <button class="btn-ghost" onclick="showView('lista')" style="font-size:11px;background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);color:#fff">← Lista</button>
         <button class="btn-ghost" id="btn-modifica-scheda" onclick="apriModifica()" style="font-size:11px;background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);color:#fff">✏ Modifica</button>
+        <button class="btn-primary" id="btn-colloquio-scheda" onclick="apriColloquioLead()">Colloquio</button>
+        <button class="btn-ghost" id="btn-archivia-scheda" onclick="impostaEsitoLead()">Archivia senza avvio</button>
         <button class="btn-primary" id="btn-anamnesi-scheda" onclick="inviaAnamnesi()" style="font-size:11px;background:#fff;color:var(--blue)">↗ Invia anamnesi</button>
         <button class="btn-primary" id="btn-sposta-nutrizione" onclick="spostaSezioneAcquisizione()">Sposta in Nutrizione</button>
         <button class="btn-confirm" id="btn-conferma-scheda" onclick="apriConferma()">Attiva cliente →</button>
@@ -595,6 +612,45 @@ body{background:var(--bg);color:var(--text);font-family:'Nunito',sans-serif;min-
     <div class="sch-footer" id="sch-footer"></div>
   </div>
 </div>
+
+<dialog class="interview-dialog" id="lead-interview" aria-labelledby="interview-title">
+  <header>
+    <h2 id="interview-title">Colloquio</h2>
+    <p id="interview-lead"></p>
+    <p id="interview-message" role="status" aria-live="polite"></p>
+  </header>
+  <section id="interview-recording">
+    <h3>Registrazione</h3>
+    <label id="interview-consent-label"><input id="interview-consent" type="checkbox"> La persona ha dato il suo assenso alla registrazione e alla trascrizione automatica.</label>
+    <div class="interview-actions">
+      <button class="btn-primary" id="interview-start" type="button">Avvia registrazione</button>
+      <button class="btn-danger" id="interview-stop" type="button" hidden>Termina registrazione</button>
+      <button class="btn-primary" id="interview-sync" type="button" hidden>Riprendi trascrizione</button>
+      <button class="btn-ghost" id="interview-discard" type="button" hidden>Scarta registrazione in sospeso</button>
+      <button class="btn-ghost" id="interview-suggest" type="button" hidden>Proponi riepilogo</button>
+    </div>
+    <details id="interview-transcript-wrap" hidden>
+      <summary>Trascrizione</summary>
+      <pre id="interview-transcript"></pre>
+    </details>
+  </section>
+  <section>
+    <h3>Riepilogo del colloquio</h3>
+    <div class="interview-fields">
+      <label>Servizio o pacchetto <textarea id="interview-servizio" maxlength="1600" rows="2"></textarea></label>
+      <label>Obiettivi <textarea id="interview-obiettivi" maxlength="1600" rows="2"></textarea></label>
+      <label>Disponibilità <textarea id="interview-disponibilita" maxlength="1600" rows="2" placeholder="Giorni, orari e frequenza"></textarea></label>
+      <label>Prezzo concordato <textarea id="interview-prezzo" maxlength="1600" rows="2" placeholder="Importo e cadenza"></textarea></label>
+      <label>Prossimo passo <textarea id="interview-prossimoPasso" maxlength="1600" rows="2"></textarea></label>
+    </div>
+  </section>
+  <footer class="interview-actions">
+    <button class="btn-primary" id="interview-save" type="button">Salva riepilogo</button>
+    <button class="btn-ghost" id="interview-ready" type="button">Decide di iniziare</button>
+    <button class="btn-ghost" id="interview-archive" type="button">Archivia senza avvio</button>
+    <button class="btn-ghost" id="interview-close" type="button">Chiudi</button>
+  </footer>
+</dialog>
 
 <script src="/studio-private-data.js?v=20261117"></script>
 <script>
@@ -610,7 +666,8 @@ let accessState={authorized:false,mode:'pt',operatorId:'',email:'',accessLevel:'
 
 const NUTRITION_SECTION_MARKER='[ACQUISIZIONE_SEZIONE] Nutrizione';
 function isNutritionSection(acq){return /^\[ACQUISIZIONE_SEZIONE\] Nutrizione\s*$/m.test(String(acq?.impressioni||''))}
-function isActivePtLead(acq){return acq.stato!=='Convertito'&&!isNutritionSection(acq)}
+function isActivePtLead(acq){return !['Archiviato','Convertito'].includes(acq.stato)&&!isNutritionSection(acq)}
+let newLeadId=null;
 function withAcquisitionSection(notes,nutrition){
   const clean=String(notes||'').replace(/^\[ACQUISIZIONE_SEZIONE\].*(?:\n|$)/gm,'').trim();
   return[clean,nutrition?NUTRITION_SECTION_MARKER:''].filter(Boolean).join('\n');
@@ -981,19 +1038,26 @@ async function apiFetch(p){
       if(p.id&&(!existing||!isOwnPtAcquisition(existing)))return{error:'Puoi aggiornare soltanto i lead creati dal tuo profilo'};
       p.impressioni=withPtAudit(p.impressioni,p.id?'AGGIORNATO':'CREATO',existing?.impressioni||'');
     }
-    const body=acqToDb(p);
+    const body=acqToDb({...p,id:p.id||p.creationId});
     const existingSection=acquisizioni.find(c=>c.id===p.id);
     body.impressioni=withAcquisitionSection(body.impressioni,isNutritionSection(existingSection));
-    let res=await sb('acquisizioni',{method:'POST',query:'?on_conflict=id',headers:{Prefer:'resolution=merge-duplicates,return=representation'},body});
+    const update=p.id&&p.expectedUpdatedAt;
+    const method=update?'PATCH':'POST';
+    const query=update?'?id=eq.'+encodeURIComponent(p.id)+'&updated_at=eq.'+encodeURIComponent(p.expectedUpdatedAt):'?on_conflict=id';
+    const headers={Prefer:update?'return=representation':'resolution=merge-duplicates,return=representation'};
+    let res=await sb('acquisizioni',{method,query,headers,body});
     if(res?.error&&String(res.error).toLowerCase().includes('column')){
-      res=await sb('acquisizioni',{method:'POST',query:'?on_conflict=id',headers:{Prefer:'resolution=merge-duplicates,return=representation'},body:stripMissingConsentColumns(body)});
+      res=await sb('acquisizioni',{method,query,headers,body:stripMissingConsentColumns(body)});
     }
-    return res?.error?res:{success:true,id:body.id}
+    if(res?.error)return res;
+    if(res?.[0]?.id!==body.id)return{error:'Salvataggio non confermato. Aggiorna la scheda e riprova.'};
+    return{success:true,id:body.id,lead:acqFromDb(res[0])};
   }
   if(p.action==='deleteAcquisizione'){if(isPtRestricted())return{error:'Eliminazione riservata alla Direzione'};const res=await sb('acquisizioni',{method:'DELETE',query:'?id=eq.'+encodeURIComponent(p.id),headers:{Prefer:'return=minimal'}});return res?.error?res:{success:true}}
   if(p.action==='confermaCliente'){
     if(isPtRestricted())return{error:'Attivazione cliente riservata alla Direzione'};
     const acq=acquisizioni.find(x=>x.id===p.id);if(!acq)return{error:'Prospect non trovato'};
+    if(acq.stato==='Archiviato')return{error:'Riapri il lead prima di attivarlo'};
     if(isNutritionSection(acq))return{error:'Riporta prima la persona nella lista PT per attivarla nel Calendario'};
     const sessionsTotal=parseInt(p.sessioni_totali)||0;
     const sessioniPref=p.tipoAbbonamento==='Pacchetto 2'?'1×':(acq.sessioni_pref||'');
@@ -1030,7 +1094,7 @@ async function carica(){
     acquisizioni=d.acquisizioni||[];staffAll=ops.staff||[];initialized=true;
     renderStats();renderLista();
     const attive=acquisizioni.filter(isActivePtLead).length;
-    const archiviate=acquisizioni.filter(c=>c.stato==='Convertito').length;
+    const archiviate=acquisizioni.filter(c=>['Convertito','Archiviato'].includes(c.stato)).length;
     document.getElementById('lista-sub').textContent=acquisizioni.length===0?'Nessun lead registrato — aggiungi il primo contatto':attive+' attiv'+(attive===1?'o':'i')+' · '+archiviate+' archiviat'+(archiviate===1?'o':'i');
     showToast('Aggiornato ✓','success');
   }catch(e){document.getElementById('grid').innerHTML='<div class="empty-state"><div class="empty-icon">⚠</div><div class="empty-text">Errore connessione Supabase</div><div class="empty-sub">'+String(e.message||e).slice(0,180)+'</div></div>';showToast('Errore Supabase','error')}
@@ -1060,7 +1124,7 @@ function fillDash(id,items,empty,metaFn){
   const el=document.getElementById(id);if(!el)return;
   if(!items.length){el.innerHTML='<div class="dash-empty">'+empty+'</div>';return}
   el.innerHTML=items.map(c=>`<div class="dash-row" onclick="apriScheda('${c.id}')" style="cursor:pointer">
-    <div><div class="dash-name">${c.nome||''} ${c.cognome||''}</div><div class="dash-meta">${metaFn(c)||'—'} · ${c.stato||'—'}</div></div>
+    <div><div class="dash-name">${escapeHtml(c.nome)} ${escapeHtml(c.cognome)}</div><div class="dash-meta">${escapeHtml(metaFn(c)||'—')} · ${escapeHtml(c.stato||'—')}</div></div>
     <span class="dash-action">Apri</span>
   </div>`).join('');
 }
@@ -1069,6 +1133,8 @@ function renderLista(){
   const q=document.getElementById('search').value.toLowerCase();
   const f=acquisizioni.filter(c=>{
     const m=((c.nome||'')+(c.cognome||'')+(c.email||'')+(c.telefono||'')).toLowerCase().includes(q);if(!m)return false;
+    if(filtro==='archiviati')return c.stato==='Archiviato';
+    if(c.stato==='Archiviato')return false;
     if(filtro==='nutrizione')return isNutritionSection(c);
     if(isNutritionSection(c))return false;
     if(filtro==='convertiti')return c.stato==='Convertito';
@@ -1077,12 +1143,12 @@ function renderLista(){
   });
   const grid=document.getElementById('grid');
   if(!f.length){
-    const isArchive=filtro==='convertiti';
+    const isArchive=['convertiti','archiviati'].includes(filtro);
     const emptyTitle=q?'Nessun risultato':filtro==='nutrizione'?'Nessun contatto spostato in Nutrizione':isArchive?'Archivio vuoto':'Nessun prospect attivo';
-    const emptySub=q?'Prova a cambiare la ricerca':filtro==='nutrizione'?'Apri una scheda e usa “Sposta in Nutrizione”':isArchive?'I clienti convertiti appariranno qui':'Usa “Nuovo lead” per registrare il primo contatto';
+    const emptySub=q?'Prova a cambiare la ricerca':filtro==='nutrizione'?'Apri una scheda e usa “Sposta in Nutrizione”':filtro==='archiviati'?'Qui trovi i colloqui archiviati senza avvio':isArchive?'I clienti convertiti appariranno qui':'Usa “Nuovo lead” per registrare il primo contatto';
     grid.innerHTML=`<div class="empty-state"><div class="empty-icon">${isArchive?'✓':'📋'}</div><div class="empty-text">${emptyTitle}</div><div class="empty-sub">${emptySub}</div></div>`;return
   }
-  const sm={'Pronto a iniziare':'badge-pronto','Interessato':'badge-int','In valutazione':'badge-val','Non convinto':'badge-non','Convertito':'badge-pronto'};
+  const sm={'Pronto a iniziare':'badge-pronto','Interessato':'badge-int','In valutazione':'badge-val','Non convinto':'badge-non','Convertito':'badge-pronto','Archiviato':'badge-val'};
   grid.innerHTML=f.map(c=>{
     const ini=((c.nome||'')[0]||'').toUpperCase()+((c.cognome||'')[0]||'').toUpperCase();
     const contatto=c.telefono||c.email||'';const srv=normSrv(c.servizi);const receipts=anamnesiReceipts(c.impressioni);
@@ -1112,7 +1178,7 @@ function showView(n){
   if(n==='lista')carica();
 }
 
-function apriForm(){isEdit=false;idCorrente=null;resetForm();document.getElementById('form-eyebrow').textContent='Nuovo lead';document.getElementById('form-title').textContent='Primo contatto';showView('form')}
+function apriForm(){isEdit=false;idCorrente=null;newLeadId=genId('acq');resetForm();document.getElementById('form-eyebrow').textContent='Nuovo lead';document.getElementById('form-title').textContent='Primo contatto';showView('form')}
 
 function resetForm(){
   ['f-nome','f-cognome','f-telefono','f-email','f-come','f-ob-libero','f-impressioni','f-followup'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=''});
@@ -1125,44 +1191,52 @@ function togSrv(s){servizi[s]=!servizi[s];document.getElementById('srv-'+s).clas
 function selChip(el,g){document.querySelectorAll('#chips-'+g+' .chip').forEach(c=>c.classList.remove('sel'));el.classList.add('sel');chips[g]=el.textContent.trim()}
 function togChipM(el,g){el.classList.toggle('sel');if(!chips[g])chips[g]=[];const v=el.textContent.trim();if(el.classList.contains('sel')){if(!chips[g].includes(v))chips[g].push(v)}else{chips[g]=chips[g].filter(x=>x!==v)}}
 
-async function salva(){
+async function salva(openInterview=false){
   const nome=document.getElementById('f-nome').value.trim(),cognome=document.getElementById('f-cognome').value.trim();
   if(!nome||!cognome){showToast('Inserisci nome e cognome','error');return}
   const telefono=document.getElementById('f-telefono').value.trim(),email=document.getElementById('f-email').value.trim();
   if(!telefono&&!email){showToast('Inserisci almeno telefono oppure email','error');return}
-  if(!servizi.pt&&!servizi.nut&&!servizi.coach){showToast('Seleziona almeno un servizio','error');return}
-  if(!chips['ob']){showToast('Seleziona almeno un obiettivo','error');return}
-  const btn=document.getElementById('btn-salva');btn.innerHTML='<span class="spin"></span>';btn.disabled=true;
+  const btn=document.getElementById('btn-salva'),interviewBtn=document.getElementById('btn-salva-colloquio');
+  if(btn.disabled)return;
+  btn.disabled=interviewBtn.disabled=true;
   const srv=[];if(servizi.pt)srv.push('PT');if(servizi.nut)srv.push('Nutrizione');if(servizi.coach)srv.push('Coaching online');const orari=chips['orari']||[];
   const existing=isEdit?acquisizioni.find(x=>x.id===idCorrente):null;
-  const payload={action:'saveAcquisizione',id:isEdit?idCorrente:undefined,nome,cognome,
+  const payload={action:'saveAcquisizione',id:isEdit?idCorrente:undefined,creationId:isEdit?undefined:(newLeadId||=genId('acq')),nome,cognome,
     nascita:existing?.nascita||'',sesso:existing?.sesso||'',telefono,email,
     codiceFiscale:existing?.codiceFiscale||'',documento:existing?.documento||'',
     indirizzo:existing?.indirizzo||'',cap:existing?.cap||'',comune:existing?.comune||'',provincia:existing?.provincia||'',contattoEmergenza:existing?.contattoEmergenza||'',
     professione:existing?.professione||'',come:document.getElementById('f-come').value,
-    servizi:srv.join(','),obiettivo:chips['ob']||'',obiettivoLibero:document.getElementById('f-ob-libero').value,
+    servizi:srv.join(','),obiettivo:chips['ob']||existing?.obiettivo||'',obiettivoLibero:document.getElementById('f-ob-libero').value,
     tempistica:existing?.tempistica||'',motivazione:existing?.motivazione||null,
     esperienza:existing?.esperienza||'',inattivo:existing?.inattivo||'',sport:existing?.sport||'',
     nonFunzionato:existing?.nonFunzionato||'',sessioni_pref:chips['sess']||'',
-    orari:Array.isArray(orari)?orari.join(', '):orari,impressioni:[document.getElementById('f-impressioni').value.trim(),legacyLeadTail(existing?.impressioni)].filter(Boolean).join('\n\n'),
+    orari:Array.isArray(orari)?orari.join(', '):orari,expectedUpdatedAt:existing?.updatedAt,impressioni:[document.getElementById('f-impressioni').value.trim(),legacyLeadTail(existing?.impressioni)].filter(Boolean).join('\n\n'),
     proposta:existing?.proposta||'',followup:document.getElementById('f-followup').value,
-    stato:chips['stato']||'Interessato'};
+    stato:chips['stato']||existing?.stato||'Interessato'};
   try{
     const res=await apiFetch(payload);
-    if(res.success){showToast(isEdit?'Lead aggiornato!':'Lead salvato!','success');
-      if(isEdit){const idx=acquisizioni.findIndex(x=>x.id===idCorrente);if(idx>=0)acquisizioni[idx]={...acquisizioni[idx],...payload,id:idCorrente}}
-      else acquisizioni.unshift({...payload,id:res.id,dataAcquisizione:new Date().toISOString()});
-      idCorrente=res.id||idCorrente;apriScheda(idCorrente);
-    }else showToast('Errore salvataggio: '+(res.error||''),'error');
-  }catch(e){showToast('Errore salvataggio Supabase: '+String(e.message||e).slice(0,120),'error')}
-  btn.innerHTML='Salva lead';btn.disabled=false;
+    if(res.success){showToast(payload.id?'Lead aggiornato!':'Lead salvato!','success');
+      const saved=res.lead;
+      const idx=acquisizioni.findIndex(x=>x.id===saved.id);
+      if(idx>=0)acquisizioni[idx]=saved;
+      else acquisizioni.unshift(saved);
+      renderStats();renderLista();
+      const sameForm=document.getElementById('view-form').classList.contains('active')&&
+        (payload.id?idCorrente===payload.id:newLeadId===payload.creationId);
+      if(sameForm){
+        apriScheda(saved.id);
+        if(openInterview)apriColloquioLead();
+      }
+    }else showToast('Errore salvataggio: '+escapeHtml(res.error),'error');
+  }catch(e){showToast('Errore salvataggio Supabase: '+escapeHtml(String(e.message||e).slice(0,120)),'error')}
+  btn.disabled=interviewBtn.disabled=false;
 }
 
 function apriScheda(id){
   const c=acquisizioni.find(x=>x.id===id);if(!c){carica();return}
   idCorrente=id;document.getElementById('sch-nome').textContent=`${c.nome||''} ${c.cognome||''}`;
   const meta=[];if(c.telefono)meta.push(c.telefono);if(c.email)meta.push(c.email);
-  document.getElementById('sch-meta').innerHTML=meta.join(' · ');
+  document.getElementById('sch-meta').textContent=meta.join(' · ');
   const srv=normSrv(c.servizi);
   let badges=srv.map(s=>s==='PT'?'<span class="sch-badge" style="background:var(--blue-pale);color:var(--blue)">🏋️ PT</span>':s.toLowerCase().includes('coach')?'<span class="sch-badge" style="background:#f3e8ff;color:#7e22ce">💻 Coaching online</span>':'<span class="sch-badge" style="background:var(--green-pale);color:var(--green)">🥗 Nutrizione</span>').join('');
   const receipts=anamnesiReceipts(c.impressioni);receipts.forEach(receipt=>{badges+=`<span class="sch-badge" style="background:var(--green-pale);color:var(--green)">✓ Anamnesi ${escapeHtml(receipt.service)}</span>`});
@@ -1183,10 +1257,12 @@ function apriScheda(id){
   if(visibleLeadNote(c.impressioni))h+=`<div class="sch-block full"><div class="sb-title">Nota interna</div><div class="sch-nota">${escapeHtml(visibleLeadNote(c.impressioni)).replaceAll('\n','<br>')}</div></div>`;
   const leadOwner=acquisitionOwnerId(c);
   document.getElementById('sch-content').innerHTML=h;document.getElementById('sch-footer').textContent='Acquisito il '+fmtData(c.dataAcquisizione)+(leadOwner?' · Inserito da '+(leadOwner.email||leadOwner.operatorId):'');
-  const confirmBtn=document.getElementById('btn-conferma-scheda');if(confirmBtn)confirmBtn.style.display=c.stato==='Convertito'||isNutritionSection(c)?'none':'inline-block';
+  const confirmBtn=document.getElementById('btn-conferma-scheda');if(confirmBtn)confirmBtn.style.display=['Convertito','Archiviato'].includes(c.stato)||isNutritionSection(c)?'none':'inline-block';
   const moveBtn=document.getElementById('btn-sposta-nutrizione');
-  if(moveBtn){moveBtn.style.display=isPtRestricted()||c.stato==='Convertito'?'none':'inline-block';moveBtn.textContent=isNutritionSection(c)?'Riporta nella lista PT':'Sposta in Nutrizione';}
-  const anamnesiBtn=document.getElementById('btn-anamnesi-scheda');if(anamnesiBtn)anamnesiBtn.style.display=c.stato==='Convertito'?'none':'inline-block';
+  if(moveBtn){moveBtn.style.display=isPtRestricted()||['Convertito','Archiviato'].includes(c.stato)?'none':'inline-block';moveBtn.textContent=isNutritionSection(c)?'Riporta nella lista PT':'Sposta in Nutrizione';}
+  const anamnesiBtn=document.getElementById('btn-anamnesi-scheda');if(anamnesiBtn)anamnesiBtn.style.display=c.stato==='Pronto a iniziare'?'inline-block':'none';
+  const archiveBtn=document.getElementById('btn-archivia-scheda');
+  if(archiveBtn){archiveBtn.style.display=c.stato==='Convertito'?'none':'inline-block';archiveBtn.textContent=c.stato==='Archiviato'?'Riapri lead':'Archivia senza avvio';}
   if(confirmBtn&&isPtRestricted())confirmBtn.style.display='none';
   const deleteBtn=document.getElementById('btn-elimina-scheda');if(deleteBtn)deleteBtn.style.display=isPtRestricted()?'none':'inline-block';
   showView('scheda');
@@ -1213,7 +1289,7 @@ function linksAnamnesi(c){
   return links;
 }
 async function inviaAnamnesi(){
-  const c=acquisizioni.find(x=>x.id===idCorrente);if(!c)return;
+  const c=acquisizioni.find(x=>x.id===idCorrente);if(!c||c.stato!=='Pronto a iniziare')return;
   const links=linksAnamnesi(c);const nome=String(c.nome||'').trim();
   const elenco=links.map(item=>`${item.label}: ${item.url}`).join('\n');
   const messaggio=`Ciao${nome?' '+nome:''}, compila ${links.length>1?'le anamnesi iniziali':'l’anamnesi iniziale'} NEACEA per il tuo percorso:\n${elenco}`;
@@ -1227,7 +1303,7 @@ function apriModifica(){
   const c=acquisizioni.find(x=>x.id===idCorrente);if(!c)return;isEdit=true;
   if(isPtRestricted()&&!isOwnPtAcquisition(c)){showToast('Puoi modificare soltanto i lead creati dal tuo profilo','error');return}
   const fields={'f-nome':c.nome,'f-cognome':c.cognome,'f-telefono':c.telefono,'f-email':c.email,'f-come':c.come,'f-ob-libero':c.obiettivoLibero,'f-impressioni':visibleLeadNote(c.impressioni),'f-followup':c.followup};
-  Object.entries(fields).forEach(([id,val])=>{const el=document.getElementById(id);if(el&&val)el.value=val});
+  Object.entries(fields).forEach(([id,val])=>{const el=document.getElementById(id);if(el)el.value=val||''});
   const srv=normSrv(c.servizi);servizi={pt:srv.includes('PT'),nut:srv.includes('Nutrizione'),coach:srv.some(s=>s.toLowerCase().includes('coach'))};
   document.getElementById('srv-pt').className='srv-card'+(servizi.pt?' sel-pt':'');document.getElementById('srv-nut').className='srv-card'+(servizi.nut?' sel-nut':'');document.getElementById('srv-coach').className='srv-card'+(servizi.coach?' sel-coach':'');
   chips={};document.querySelectorAll('.chip').forEach(ch=>ch.classList.remove('sel'));
@@ -1240,7 +1316,7 @@ function apriModifica(){
 function apriConferma(){apriConfermaById(idCorrente)}
 function apriConfermaById(id){
   if(denyPtOperation('Il PT prepara il lead; l’attivazione cliente resta alla Direzione'))return;
-  const c=acquisizioni.find(x=>x.id===id);if(!c)return;idConferma=id;
+  const c=acquisizioni.find(x=>x.id===id);if(!c||!isActivePtLead(c))return;idConferma=id;
   const confNome=document.getElementById('conf-nome');if(confNome)confNome.textContent=`${c.nome||''} ${c.cognome||''}`;
   const srv=normSrv(c.servizi);document.getElementById('conf-package').value=srv.some(s=>s.toLowerCase().includes('coach'))&&!srv.includes('PT')?'Coaching online':srv.includes('Nutrizione')&&!srv.includes('PT')?'Nutrizione':'PT 1:1';
   document.getElementById('conf-pt').innerHTML='<option value="">— seleziona dopo —</option>'+staffAll.map(s=>`<option value="${s.id}">${s.nome||''} ${s.cognome||''}</option>`).join('');
@@ -1374,6 +1450,8 @@ function showToast(msg,type){const t=document.getElementById('toast');t.innerHTM
 
 verifyAcquisitionAccess().catch(showAccessError);
 </script>
+<script src="./lead-interview-offline.js?v=1"></script>
+<script src="./lead-interview.js?v=1"></script>
 <script src="./activation-calendar-integration.js?v=3" data-neacea-calendar-integration="1"></script>
 </body>
 </html>

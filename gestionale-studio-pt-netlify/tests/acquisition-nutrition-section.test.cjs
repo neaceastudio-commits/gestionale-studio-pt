@@ -18,6 +18,12 @@ function setup({failure=false,conflict=false,pt=false,converted=false}={}){
   }else if(opts.method==='POST'){row={...row,...JSON.parse(opts.body)};data=[row];}
   return{ok:true,status:200,text:async()=>JSON.stringify(data)};
  }});
+ ctx.window={NeaceaPrivateData:{supports:table=>table==='acquisizioni',async request(table,{query,method,body}){
+  const res=await ctx.fetch('https://simulation.test/rest/v1/'+table+query,{method,body:body?JSON.stringify(body):undefined});
+  const data=await res.text();
+  if(!res.ok)throw Error(data);
+  return data?JSON.parse(data):null;
+ }}};
  vm.runInContext(script,ctx);ctx.row=row;vm.runInContext(`acquisizioni=[acqFromDb(row)];accessState={authorized:true,mode:'${pt?'pt':'owner'}'};`,ctx);
  return{ctx,calls,row:()=>row,local:()=>vm.runInContext('acquisizioni[0]',ctx)};
 }

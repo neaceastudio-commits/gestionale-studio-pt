@@ -17,6 +17,17 @@ const context = vm.createContext({
   console,
   setTimeout,
   clearTimeout,
+  window: { NeaceaPrivateData: {
+    supports: table => ['clients', 'acquisizioni'].includes(table),
+    async request(table, { query, method, body }) {
+      const result = await fetchHandler('https://simulation.test/rest/v1/' + table + query, {
+        method, body: body ? JSON.stringify(body) : undefined,
+      });
+      const text = await result.text();
+      if (!result.ok) throw new Error(text);
+      return text ? JSON.parse(text) : null;
+    },
+  } },
   fetch: async (url, options = {}) => {
     if (String(url).includes('/.netlify/functions/acquisition-calendar-activity')) {
       const input=JSON.parse(options.body);

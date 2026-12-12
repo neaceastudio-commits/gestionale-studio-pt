@@ -112,7 +112,7 @@ async function activatePair(input, session, supabaseRequest) {
   ]);
   if (!snapshot?.revision || typeof snapshot.flexMode !== 'boolean') return failure(503, 'Disponibilità del Calendario non verificata.');
   const leadRows = ids.map(id => leads.find(lead => lead.id === id));
-  if (leadRows.some(lead => !lead || lead.stato === 'Convertito' ||
+  if (leadRows.some(lead => !lead || ['Convertito', 'Archiviato'].includes(lead.stato) ||
     !String(lead.servizi || '').split(',').some(service => service.trim() === 'PT') ||
     /^\[ACQUISIZIONE_SEZIONE\] Nutrizione\s*$/m.test(lead.impressioni || '')
   )) {
