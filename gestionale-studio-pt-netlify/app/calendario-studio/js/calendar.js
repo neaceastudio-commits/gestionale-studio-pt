@@ -309,9 +309,11 @@ const Calendar = (() => {
       </section>` : fixedScheduleStatus(warningRange)}
       <div class="card dashboard-agenda">
         <div class="card-header">
-          <span class="card-title">${agenda ? 'Agenda Studio di oggi' : '📋 Prossimi appuntamenti oggi'}</span>
+          <span class="card-title">${agenda ? 'Agenda Studio di oggi' : 'Agenda di oggi'}</span>
+          <button type="button" class="agenda-shortcut" onclick="Calendar.switchView('day','${today}')">Apri giorno →</button>
         </div>
         ${agendaLegend(agenda)}
+        <div class="agenda-columns" aria-hidden="true"><span></span><span>Ora</span><span>Cliente e servizio</span><span>Operatore</span><span>Stato</span></div>
         <div class="appt-list">
           ${appts.length === 0 ? '<p class="empty-state">Nessun appuntamento oggi</p>' :
             appts.map(a => {

@@ -21,32 +21,34 @@
 <link rel="stylesheet" href="css/context-help.css?v=1">
 <script defer src="js/context-help.js?v=1"></script>
 <script defer src="js/calendar-help.js?v=1"></script>
+<link rel="stylesheet" href="css/studio.css?v=1">
 </head>
-<body>
+<body class="studio">
 
 <!-- ── TOPBAR ──────────────────────────────────── -->
 <div class="topbar">
   <div class="calendar-wordmark">
-    <span class="topbar-brand">NEACEA</span>
+    <img class="studio-logo" src="marchio.svg" alt="NEACEA"><span class="topbar-brand">NEACEA</span>
     <span class="topbar-sub">Calendario</span>
     <button class="neacea-help-trigger" type="button" data-neacea-help aria-haspopup="dialog"><span aria-hidden="true">?</span> Aiuto</button>
   </div>
 
   <nav class="topbar-tabs" aria-label="Sezioni Calendario Studio" inert>
-    <button class="topbar-tab active" type="button" data-view="dashboard" aria-current="page">Riepilogo</button>
-    <button class="topbar-tab" type="button" data-view="day">Giorno</button>
-    <button class="topbar-tab" type="button" data-view="week">Settimana</button>
-    <button class="topbar-tab" type="button" data-view="clients">Clienti</button>
+    <span class="studio-group">Agenda</span>
+    <button class="topbar-tab active" type="button" data-view="dashboard" aria-current="page"><svg aria-hidden="true" class="studio-icon" viewBox="0 0 24 24"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg>Riepilogo<small aria-hidden="true">La giornata di oggi</small></button>
+    <button class="topbar-tab" type="button" data-view="day"><svg aria-hidden="true" class="studio-icon" viewBox="0 0 24 24"><path d="M4 5h16v16H4z M8 3v4m8-4v4M4 10h16 M9 15h6"/></svg>Giorno<small aria-hidden="true">Orari e sedute</small></button>
+    <button class="topbar-tab" type="button" data-view="week"><svg aria-hidden="true" class="studio-icon" viewBox="0 0 24 24"><path d="M3 5h18v15H3z M3 10h18 M9 10v10 M15 10v10 M8 3v4 M16 3v4"/></svg>Settimana<small aria-hidden="true">Agenda settimanale</small></button>
+    <button class="topbar-tab" type="button" data-view="clients"><svg aria-hidden="true" class="studio-icon" viewBox="0 0 24 24"><path d="M3 21v-2a6 6 0 0 1 12 0v2 M9 3a4 4 0 1 0 .01 0 M16 4a4 4 0 0 1 0 7 M17 14q4 1 4 6"/></svg>Clienti<small aria-hidden="true">Profili e pacchetti</small></button>
     <button class="topbar-tab calendar-more-toggle" id="calendarMore" type="button" aria-expanded="false" aria-controls="calendarMorePanel">Altro</button>
     <div class="calendar-more-panel" id="calendarMorePanel">
-      <div class="calendar-other-views">
-        <button class="topbar-tab" type="button" data-view="room">Sale</button>
-        <button class="topbar-tab" type="button" data-view="availability">Disponibilità</button>
-        <button class="topbar-tab" type="button" data-view="situation">Situazione clienti</button>
-        <button class="topbar-tab" type="button" data-view="operators">Staff</button>
-        <button class="topbar-tab" type="button" data-view="messaggi" id="messages-tab" hidden>Messaggi</button>
+      <div class="calendar-other-views"><span class="studio-group">Studio</span>
+        <button class="topbar-tab" type="button" data-view="room"><svg aria-hidden="true" class="studio-icon" viewBox="0 0 24 24"><path d="M3 20h18 M5 16v-6h3v6z M11 16V4h3v12z M17 16V7h3v9z"/></svg>Sale<small aria-hidden="true">Capienza delle sale</small></button>
+        <button class="topbar-tab" type="button" data-view="availability"><svg aria-hidden="true" class="studio-icon" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 .01 0 M12 6v6l4 2"/></svg>Disponibilità<small aria-hidden="true">Orari dei trainer</small></button>
+        <button class="topbar-tab" type="button" data-view="situation"><svg aria-hidden="true" class="studio-icon" viewBox="0 0 24 24"><path d="M5 4h14v17H5z M9 2h6v4H9z M8 12l3 3 5-6"/></svg>Situazione clienti<small aria-hidden="true">Percorsi e continuità</small></button>
+        <button class="topbar-tab" type="button" data-view="operators"><svg aria-hidden="true" class="studio-icon" viewBox="0 0 24 24"><path d="M4 21v-3a8 6 0 0 1 16 0v3 M12 3a4 4 0 1 0 .01 0 M12 16v4"/></svg>Staff<small aria-hidden="true">Team dello studio</small></button>
+        <button class="topbar-tab" type="button" data-view="messaggi" id="messages-tab" hidden><svg aria-hidden="true" class="studio-icon" viewBox="0 0 24 24"><path d="M3 4h18v13H9l-6 4z M7 9h10 M7 13h6"/></svg>Messaggi<small aria-hidden="true">Comunicazioni</small></button>
       </div>
-      <div class="topbar-right" inert>
+      <div class="topbar-right" inert><span class="studio-group">Strumenti</span>
         <button id="calendar-agent-button" type="button" class="topbar-btn" hidden>Agente AI</button>
         <button id="expected-renewals-button" hidden class="topbar-btn" onclick="ExpectedRenewals.open()">Rinnovi previsti</button>
         <span id="topbar-clock"></span>
@@ -142,7 +144,7 @@
 <script src="js/pt-hours-report.js?v=20261013r"></script>
 <script src="js/services.js?v=20261013fix&recovery=20261106&startup=20261119&studio-agenda=20261207"></script>
 <script src="js/birthdays.js?v=20261127"></script>
-<script src="js/calendar.js?birthdays=20261127&v=20261116-renewal-edit&startup=20261119&packages=20261119&agenda=20261207&responsive=20261207&studio-agenda=20261207&fixed-schedule=20261209&pt-view=1312b"></script>
+<script src="js/calendar.js?studio-ui=1&birthdays=20261127&v=20261116-renewal-edit&startup=20261119&packages=20261119&agenda=20261207&responsive=20261207&studio-agenda=20261207&fixed-schedule=20261209&pt-view=1312b"></script>
 <script src="js/calendar-client-directory.js?v=20261130"></script>
 <script src="js/clients.js?groups=20261206&sequence=20261116&v=20261112-pair-reactivation&startup=20261119&packages=20261119&history=20261130&agenda=20261207&consent-registry=20261211"></script>
 <script src="js/operators.js?birthdays=20261127&v=31&responsive=20261207"></script>

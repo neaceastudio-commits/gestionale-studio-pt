@@ -1,0 +1,204 @@
+/* Calendario Studio · solo presentazione */
+.studio{--rail:222px;--text3:#586f82;--line:#d5e0e9;--shadow:0 3px 12px #1c314409;--radius:16px;--radius-sm:9px;background:linear-gradient(112deg,#e5eef5,#f4f6f7 65%,#f7f5ef) fixed}
+.studio,.studio :is(input,textarea,button,select){font-family:Nunito,system-ui,sans-serif}
+.studio :focus-visible{outline:3px solid #477fa6;outline-offset:2px}
+.studio .topbar :focus-visible{outline-color:#f1d88e}
+.studio .topbar{background:#152e44}
+.studio .topbar [hidden]{display:none!important}
+.studio-logo,.studio-icon,.studio-group,.topbar-tab small{display:none}
+.studio .view-header{background:#ffffffed;border:1px solid var(--line);box-shadow:var(--shadow);border-radius:18px;padding:18px 21px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
+.studio .eyebrow,.studio .sec-title{font-size:11px;letter-spacing:.13em;color:#506981;font-weight:800}
+.studio .page-title{font-size:27px;line-height:1.16;letter-spacing:-.04em;margin:4px 0}
+.studio .page-sub{color:var(--text2);font-size:14px}
+.studio .page-sub:first-letter{text-transform:uppercase}
+.studio .main-content :is(.btn-primary,.btn-ghost,.act-btn),.studio .modal-box :is(.btn-primary,.btn-ghost){min-height:40px;border-radius:10px;font-weight:750}
+.studio .main-content .btn-primary{background:var(--blue);color:white;padding:10px 16px}
+.studio .main-content .btn-primary:hover{background:#345874}
+.studio .card,.studio .kpi-card,.studio .week-col,.studio .day-timeline-wrap,.studio .calendar-day-entry{border:1px solid var(--line);box-shadow:var(--shadow);border-radius:15px}
+.studio .card-header{background:white;padding:15px 18px;gap:10px;flex-wrap:wrap}
+.studio .card-title{font-size:17px;font-weight:800;letter-spacing:-.025em}
+.studio .kpi-grid{gap:10px;margin-bottom:16px}
+.studio .kpi-card{padding:14px 13px;display:flex;flex-direction:column}
+.studio .kpi-card::before{inset:auto 13px 36px auto;width:22px;border-radius:3px;height:4px}
+.studio .kpi-label{letter-spacing:0;text-transform:none;font-size:13px;font-weight:750;color:#496175;line-height:1.25;margin-bottom:auto}
+.studio .kpi-value{color:var(--blue);font-size:27px;line-height:1.2;margin:7px 0 3px}
+.studio .kpi-sub-text{font-size:12px;font-weight:550;line-height:1.3}
+.studio .appt-row{padding:11px 18px;gap:14px;grid-template-columns:4px 75px minmax(0,1.5fr) minmax(120px,1fr) minmax(110px,auto)}
+.studio .appt-row:has(.appt-status:empty){grid-template-columns:4px 75px 1.5fr 1fr auto}
+.studio .appt-row.appt-now{background:#fdf8eb;box-shadow:inset 4px 0 var(--gold)}
+.studio .appt-now .appt-start::after{content:"In corso";display:block;color:#825c14;font-size:11px}
+.studio .appt-past{opacity:1;background:#f8fafc}
+.studio .appt-start{font-size:15px;font-variant-numeric:tabular-nums}
+.studio .appt-info{display:flex;flex-direction:column;min-width:0;gap:2px;overflow-wrap:anywhere}
+.studio .appt-clients{order:-1;color:var(--blue);font-size:14px;font-weight:800}
+.studio .appt-op{font-size:13px;overflow-wrap:anywhere}
+.studio .appt-service{font-weight:700;font-size:12px}
+.studio :is(.appt-service,.week-event-svc,.event-svc){filter:brightness(.7)}
+.studio .appt-status{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.studio .status-pill{font-size:12px;line-height:1.3;padding:5px 10px}
+.studio .empty-state{padding:32px 16px;line-height:1.55;font-size:14px}
+.studio .main-content :is(table th,.table-head){background:#eaf1f6;color:#415c73;font-weight:800;font-size:11px;letter-spacing:.07em}
+.studio .main-content table td{border-color:#e0e8ee}
+.studio .main-content table tbody tr:hover{background:#f2f7fb}
+.studio :is(.main-content,.modal-box) :is(input:not([type=checkbox],[type=radio],[type=range],[type=color]),textarea,select){border-radius:10px;border-color:#c5d3df;max-width:100%}
+.studio .modal-overlay{background:rgba(13,31,48,.48)}
+.studio .modal-box,.studio dialog{border-radius:18px;box-shadow:0 18px 56px #0826422b}
+.studio .modal-header{background:#f5f8fb;border-bottom:1px solid var(--line)}
+.studio .modal-header :is(h2,h3){letter-spacing:-.025em;font-size:19px}
+.studio .week-col{overflow:hidden;min-width:0}
+.studio .week-grid{gap:8px;grid-template-columns:repeat(7,minmax(0,1fr))}
+.studio .week-col-header{padding:12px 6px}
+.studio .week-today{border-color:var(--blue-light)}
+.studio .week-dayname{font-size:12px;font-weight:750}
+.studio .week-daynum{font-size:21px}
+.studio .week-events{gap:7px}
+.studio .week-event{padding:8px;overflow-wrap:anywhere;border-radius:9px}
+.studio .week-event-time,.studio .week-event-client{font-size:12px;opacity:1;color:#294358}
+.studio .week-event-svc{margin:3px 0}
+.studio .week-add-btn{min-height:36px;border-radius:8px}
+.studio .nav-arrows .act-btn.primary{background:white;color:var(--blue);border:1px solid #c8d6e0;min-width:41px}
+.studio .nav-arrows .act-btn.primary:hover{background:var(--blue-pale)}
+.studio .nav-arrows .view-title{letter-spacing:-.035em;font-weight:800}
+.studio .day-sidebar .card{border-radius:14px}
+.studio .client-table-card .calendar-client-search{background:white;padding:14px 16px}
+.studio .client-table-card .calendar-client-search input{background:#f8fafc}
+@media(min-width:1101px){
+ .studio{padding-left:var(--rail)}
+ .studio .main-content{padding:24px clamp(18px,2.1vw,36px) 48px;max-width:1640px}
+ .studio .topbar:has(.calendar-wordmark){position:fixed;inset:0 auto 0 0;width:var(--rail);height:100dvh;padding:17px 13px 15px;display:flex;flex-flow:column nowrap;align-items:stretch;gap:6px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#50687b transparent}
+ .studio .calendar-wordmark{display:flex;flex-direction:column;gap:2px;align-items:center}
+ .studio .studio-logo{display:block;width:106px;height:65px;object-fit:contain}
+ .studio .topbar-brand{display:none}
+ .studio .calendar-wordmark .topbar-sub{color:white;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.3em}
+ .studio .topbar .neacea-help-trigger{position:absolute;right:9px;top:10px;width:30px;min-width:0;height:30px;min-height:0;font-size:0;gap:0;border:0;padding:0;justify-content:center}
+ .studio .topbar .neacea-help-trigger span{font-size:13px}
+ .studio .topbar:has(.calendar-wordmark) .topbar-tabs,.studio .topbar-right{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:4px;flex:none;margin:0}
+ .studio-group{display:block;font-size:10px;letter-spacing:.17em;font-weight:800;text-transform:uppercase;margin:14px 10px 5px;color:#b9d1e6}
+ .calendar-other-views .studio-group{color:#ebd291}
+ .studio .topbar-tab[data-view]{display:grid;grid-template-columns:31px 1fr;column-gap:10px;align-items:center;text-align:left;padding:7px 8px;font-size:14px;color:#fff;line-height:1.28;border-radius:11px;white-space:normal}
+ .studio .topbar-tab small{display:block;font-size:11.5px;line-height:1.35;color:#c1d5e5;font-weight:550}
+ .studio-icon{display:block;grid-row:span 2;width:31px;height:31px;padding:6px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;background:#ffffff14;border-radius:9px;color:#dae8f3}
+ .studio .topbar-tab.active{background:#304e68;box-shadow:inset 3px 0 #e7c56e;border-color:#58758b}
+ .studio .topbar-tab.active .studio-icon{background:#f6e8bc;color:#18324b}
+ .studio .topbar-right .topbar-btn:not([hidden]){min-height:36px;font-size:13px;justify-content:flex-start;background:#ffffff09!important;border:1px solid #ffffff20!important;color:#fff!important;padding:9px 12px;width:100%;margin:0;white-space:normal;text-align:left}
+ .studio .topbar-right .topbar-btn:hover{background:#ffffff20!important}
+ .studio #topbar-clock{order:6;text-align:center;padding:9px 0 3px;font-variant-numeric:tabular-nums}
+ .studio .calendar-create{margin-top:5px;min-height:42px;width:100%;font-size:14px}
+ .studio:has(:is(#view-dashboard,#view-day,#view-week).active .view-header .btn-primary) .calendar-create{display:none}
+ .studio #view-dashboard.active{display:flex;flex-direction:column;gap:15px}
+ .studio #view-dashboard :is(.view-header,.kpi-grid,.card){margin-bottom:0}
+ .studio #view-dashboard .view-header{order:-2}
+ .studio #view-dashboard .kpi-grid{order:-1}
+ .studio #view-dashboard .view-header:after{display:none}
+ .studio .dashboard-agenda .card-header{background:#f8fafc}
+}
+@media(min-width:1101px) and (max-width:1230px){
+ .studio{--rail:202px}
+ .studio .kpi-card{padding:11px 9px}
+ .studio .kpi-label{font-size:12px}
+ .studio .topbar-tab small{font-size:11px}
+ .studio .topbar-tab[data-view]{font-size:13px;column-gap:6px}
+}
+@media(max-width:1100px){
+ .studio .topbar .topbar-tab{font-size:clamp(11px,2.95vw,14px);border-radius:9px}
+ .studio .topbar .topbar-tab.active{box-shadow:inset 0 -3px #ebce83}
+ .studio .topbar .calendar-more-panel{border-radius:15px;background:#152e44}
+ .studio .topbar .calendar-create{border-radius:10px;font-size:13px}
+ .studio .main-content .view-header{padding:14px 16px}
+ .studio #view-dashboard .view-header .btn-primary{display:none}
+ .studio #view-dashboard .view-header{align-items:flex-start}
+ .studio .main-content{padding:14px}
+ .studio .week-add-btn{min-height:44px}
+ .studio #view-week .week-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+ .studio #view-day .calendar-day-entry{padding:14px;grid-template-columns:60px minmax(0,1fr);font-size:14px}
+ .studio #view-day .calendar-entry-info{gap:4px}
+ .studio :is(.calendar-client-search input,.modal-box input,.modal-box select,.modal-box textarea){font-size:16px}
+}
+@media(max-width:720px){
+ .studio .main-content{padding:12px 10px 30px}
+ .studio .main-content .view-header{padding:14px;gap:8px;align-items:stretch}
+ .studio .main-content .page-title{font-size:23px}
+ .studio .main-content .view-header:has(.nav-arrows){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end}
+ .studio .main-content .view-header .nav-arrows{display:contents}
+ .studio .main-content .view-header:has(.nav-arrows){grid-template-columns:44px 44px auto minmax(0,1fr);gap:6px}
+ .studio .main-content .view-header .nav-arrows .view-title{grid-row:1;font-size:20px;margin-bottom:5px}
+ .studio .main-content .view-header:has(.nav-arrows) .btn-primary{justify-self:end;padding:8px 10px}
+ .studio .dashboard-agenda .card-header{padding:14px}
+ .studio .card-title{font-size:16px}
+ .studio .dashboard-agenda .appt-row{grid-template-columns:4px 51px minmax(0,1fr) auto;gap:3px 9px;padding:12px 10px}
+ .studio .appt-color-bar,.studio .appt-time{grid-row:1/3}
+ .studio .appt-op{grid-column:3;grid-row:2;font-size:11.5px}
+ .studio .appt-status{grid-column:4;grid-row:1/3;max-width:88px}
+ .studio .appt-status .status-pill{white-space:normal;overflow-wrap:anywhere;font-size:10.5px;padding:5px 7px}
+ .studio .appt-start{font-size:14px}
+ .studio .appt-service{font-size:11.5px}
+ .studio #view-week .week-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .studio .modal-box{max-width:100%}
+}
+@media(max-width:480px){
+ .studio #view-week .week-grid{grid-template-columns:minmax(0,1fr)}
+ .studio #view-week .week-col-header{display:flex;align-items:center;gap:8px;justify-content:flex-start;padding:12px 14px}
+ .studio #view-week .week-event{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:1px 5px}
+ .studio #view-week .week-event-time{grid-row:span 2;font-size:13px}
+ .studio #view-week .week-event-client{grid-column:2}
+ .studio #view-week .week-event-svc{font-size:13px}
+}
+.studio .view-header .page-sub{margin:4px 0 0}
+.studio .view-header .page-title{color:var(--blue)}
+.studio .view-header .eyebrow{margin-bottom:5px}
+.studio .topbar #calendar-audit-button{color:white;background:#ffffff09;border:1px solid #ffffff20;border-radius:9px;justify-content:flex-start;padding:9px 12px;min-height:36px;font-size:13px}
+.studio .topbar #calendar-audit-button:hover{background:#ffffff20}
+.studio .pt-panel,.studio .client-finance-disclosure,.studio .journey-controls,.studio .pt-period-search{border-radius:16px;border:1px solid var(--line);background:#fff;box-shadow:var(--shadow)}
+.studio .pt-panel-title h3{font-size:18px;letter-spacing:-.02em;color:var(--blue)}
+.studio .pt-action,.studio .journey-controls button{border-radius:10px;min-height:40px}
+.studio .pt-weekday-toggle{white-space:normal;overflow-wrap:anywhere;min-width:0}
+.studio .pt-panel .pt-package-table{min-width:0}
+.studio .pt-panel .pt-package-table :is(td,th){overflow-wrap:anywhere;white-space:normal}
+.studio .view-title:first-letter{text-transform:uppercase}
+.studio .topbar-tab svg{pointer-events:none}
+.studio .topbar .studio-group{pointer-events:none}
+.studio .appt-info,.studio .appt-op,.studio .appt-status{min-width:0}
+.studio .card-header .agenda-shortcut{padding:6px 12px;min-height:34px;color:var(--blue-mid);background:white;border:1px solid var(--border2);border-radius:9px;cursor:pointer;font-size:13px;font-weight:750}
+.studio .card-header .agenda-shortcut:hover{background:var(--blue-pale)}
+.studio .dashboard-agenda .card-header{display:flex;justify-content:space-between;align-items:center;padding:11px 16px}
+.studio .agenda-columns{display:none}
+@media(min-width:1101px){
+ .studio .studio-group{margin:10px 10px 4px}
+ .studio .topbar-tab[data-view]{padding-block:6px}
+ .studio .topbar .topbar-right,.studio .topbar .topbar-tabs{gap:3px}
+ .studio .topbar:has(.calendar-wordmark){padding-top:10px}
+ .studio .studio-logo{width:118px;height:68px}
+ .studio .topbar .neacea-help-trigger{width:36px;height:36px}
+ .studio .topbar .calendar-create{order:-2;margin-bottom:4px}
+ .studio .agenda-columns{display:grid;grid-template-columns:4px 75px minmax(0,1.5fr) minmax(120px,1fr) 126px;gap:14px;padding:10px 18px;font-size:10px;letter-spacing:.11em;font-weight:800;text-transform:uppercase;color:#46627a;background:#edf3f7}
+ .studio .agenda-columns span:last-child{text-align:right}
+ .studio .dashboard-agenda .appt-row{grid-template-columns:4px 75px minmax(0,1.5fr) minmax(120px,1fr) 126px}
+ .studio .appt-status .status-pill{white-space:normal;overflow-wrap:anywhere}
+ .studio .client-table-card .client-data-table{table-layout:fixed;width:100%;min-width:0}
+ .studio .client-data-table :is(td,th){padding:12px 7px;white-space:normal;overflow-wrap:anywhere;font-size:12px;line-height:1.45}
+ .studio .client-data-table th{font-size:10px;letter-spacing:.04em}
+ .studio .client-data-table :is(td,th):nth-child(1){width:16%;padding-left:12px}
+ .studio .client-data-table :is(td,th):nth-child(2){width:12%}
+ .studio .client-data-table :is(td,th):nth-child(3){width:11%}
+ .studio .client-data-table :is(td,th):nth-child(4){width:10%}
+ .studio .client-data-table :is(td,th):nth-child(5){width:14%}
+ .studio .client-data-table :is(td,th):nth-child(6){width:18%}
+ .studio .client-data-table :is(td,th):nth-child(7){width:19%}
+ .studio .client-data-table :is(.op-name-cell,.sessions-cell,.package-status,.action-btns){min-width:0;max-width:100%;white-space:normal}
+ .studio .client-data-table .action-btns{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:5px}
+ .studio .client-data-table .btn-icon-sm{width:34px;height:34px;flex:none}
+ .studio .client-data-table .sessions-cell{flex-wrap:wrap}
+ .studio .client-data-table .sessions-bar-wrap{max-width:100%;min-width:0}
+}
+@media(max-width:1100px){
+ .studio .topbar #calendar-audit-button{justify-content:center;min-height:44px}
+ .studio .topbar .calendar-more-panel{max-height:calc(100dvh - 128px);overflow-y:auto}
+ .studio .client-table-card .client-data-table td:before{color:var(--text2)}
+ .studio .card-header .agenda-shortcut{min-height:40px}
+ .studio .dashboard-agenda .card-header{padding:8px 11px}
+}
+@media(max-width:365px){
+ .studio .topbar:has(.calendar-wordmark) .topbar-tab{font-size:10.5px}
+ .studio .topbar .calendar-create{font-size:12px}
+ .studio .card-header .agenda-shortcut{font-size:12px;padding:6px}
+}
