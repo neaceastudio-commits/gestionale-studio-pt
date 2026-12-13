@@ -536,6 +536,8 @@ const Calendar = (() => {
   // VISTA SETTIMANA
   // ─────────────────────────────────────────────────────
 
+  const weekDayLabel = new Intl.DateTimeFormat('it-IT', { weekday: 'short' });
+  const weekDateLabel = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
   function renderWeek() {
     const days = weekDays(currentDate);
     const panel = document.getElementById('view-week');
@@ -549,7 +551,7 @@ const Calendar = (() => {
       const appts = withStudioAppointments(Services.getAppointmentsForDate(dateStr), dateStr, agenda).filter(a => a.status !== 'annullato')
         .sort((a, b) => a.startTime.localeCompare(b.startTime));
       const isToday = dateStr === todayS;
-      const dayName = new Intl.DateTimeFormat('it-IT', { weekday: 'short' }).format(d);
+      const dayName = weekDayLabel.format(d);
       const dayNum = d.getDate();
 
       return `
@@ -585,7 +587,7 @@ const Calendar = (() => {
       <div class="view-header">
         <div class="nav-arrows">
           <button class="act-btn primary" aria-label="Settimana precedente" onclick="Calendar.prevWeek()">‹</button>
-          <h2 class="view-title">Settimana ${days[0].getDate()} – ${days[6].getDate()} ${new Intl.DateTimeFormat('it-IT',{month:'long'}).format(days[6])}</h2>
+          <h2 class="view-title">Settimana ${weekDateLabel.format(days[0])} – ${weekDateLabel.format(days[6])}</h2>
           <button class="act-btn primary" aria-label="Settimana successiva" onclick="Calendar.nextWeek()">›</button>
           <button class="act-btn primary" onclick="Calendar.goToday()">Oggi</button>
         </div>

@@ -74,12 +74,13 @@ window.CalendarAudit = (() => {
         const r=await fetch('https://neacea-portale-personal-trainer.netlify.app/.netlify/functions/pt-access-email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'verify',email:form.elements.email.value.trim(),code:form.elements.code.value.trim()})});
         const data=await r.json();if(!r.ok||!data.success||!data.token)throw Error(data.error||'Codice non valido');
         accessToken=data.token;const verified=await call('session');if(verified.error)throw Error(verified.error);
-        actor=verified.actor;sessionStorage.setItem(key,accessToken);
-        const url=new URL(location.href);url.searchParams.set('access',accessToken);
+        if(!verified.success || !verified.actor?.id || !['owner','pt'].includes(verified.actor.role) || verified.actor.id!==data.operatorId || verified.actor.role!==data.accessLevel)throw Error('Profilo non confermato dal Calendario.');
+        actor=verified.actor;sessionStorage.setItem(key,accessToken);sessionStorage.setItem('neacea-private-read-session',accessToken);
+        const url=new URL(location.href);url.searchParams.delete('access');
         for(const name of ['pt','mode','op','operator','operator_id','email','ptEmail'])url.searchParams.delete(name);
-        if(actor.role==='pt'){url.searchParams.set('pt','1');url.searchParams.set('mode','pt');url.searchParams.set('op',actor.id);}else url.searchParams.set('mode','admin');
+        if(actor.role==='pt'){url.searchParams.set('pt','1');url.searchParams.set('mode','pt');}else url.searchParams.set('mode','admin');
         location.assign(url.toString());
-      }catch(error){accessToken='';actor=null;sessionStorage.removeItem(key);status.textContent=error.message||'Accesso non disponibile';button.disabled=false;}
+      }catch(error){accessToken='';actor=null;sessionStorage.removeItem(key);sessionStorage.removeItem('neacea-private-read-session');status.textContent=error.message||'Accesso non disponibile';button.disabled=false;}
     };
   }
   async function init(){
