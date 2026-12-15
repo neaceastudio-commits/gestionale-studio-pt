@@ -30,7 +30,7 @@ window.CalendarAgent=(()=>{
     receipt:r=>`Incasso registrato e verificato: ${euros.format(r.amount)} del ${dateLabel(r.date)}. Saldo ${euros.format(r.balance)}.`},
     move:{title:'Riepilogo spostamento',confirm:()=> 'Conferma spostamento',fields:r=>[['Cliente',r.client],['PT',r.operator],
       ['Da',`${dateLabel(r.fromDate)} alle ${r.fromTime}`],['A',`${dateLabel(r.toDate)} alle ${r.toTime}`],['Partecipanti',String(r.participants)]],
-    receipt:r=>`${r.already?'La seduta risulta già':'Seduta'} spostata al ${dateLabel(r.date)} alle ${r.time}.${r.warning?' Il Calendario segnala una sovrapposizione.':''}`},
+    receipt:(r,old)=>`${r.already?'Seduta già spostata':'Seduta spostata'} · ${testoSpostamento(old,r)}.${r.warning?' Il Calendario segnala una sovrapposizione.':''}`},
     lifecycle:{title:'Riepilogo stato cliente',confirm:r=>r.target==='Ibernato'?'Conferma ibernazione':'Conferma eliminazione dal Calendario',
       fields:r=>[['Cliente',r.client],['Nuovo stato nello Storico',r.target],['Prenotazioni future da aggiornare',String(r.appointments)],
         ['Dati conservati','Scheda, pacchetto, pagamenti e sedute già chiuse.']],
@@ -184,10 +184,11 @@ window.CalendarAgent=(()=>{
     setBusy(true);
     status.textContent='Verifico e applico la modifica…';
     try {
+      const origine=review.kind==='move'?{date:review.fromDate,time:review.fromTime}:null;
       const {receipt}=await request('confirm_action',{ticket:review.ticket});
       if(receipt.kind==='theme')theme={...theme,[receipt.target]:receipt.color};
       setReview(null);
-      status.textContent=formats[receipt.kind].receipt(receipt);
+      status.textContent=formats[receipt.kind].receipt(receipt,origine);
       if(receipt.kind!=='theme'&&typeof SupabaseSync!=='undefined')void SupabaseSync.pullAll().catch(()=>{});
     }catch(error) {
       if([400,401,403,410].includes(error.status))setReview(null);

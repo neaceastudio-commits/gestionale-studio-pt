@@ -957,9 +957,10 @@ const App = {
       form.dataset.calendarDraftId = form.dataset.calendarDraftId || State.genId('a');
     }
     const draftToSave = { ...before, ...apptData, id: apptId || form.dataset.calendarDraftId };
+    const origine = {date:before?.date,startTime:before?.startTime};
     const saved = await App._persistAppointment(draftToSave, before);
     if (!saved) return;
-    UI.showToast(apptId ? 'Appuntamento aggiornato' : 'Appuntamento creato', 'success');
+    UI.showToast(apptId ? testoSpostamento(origine,saved,'Appuntamento aggiornato') : 'Appuntamento creato', 'success');
     if (document.getElementById('appt-service') === form) UI.closeModal();
     Calendar.render();
     if (CONFIG.SHEETS.enabled) Sheets.pushAppointment(saved);
@@ -3766,11 +3767,12 @@ const App = {
       status: patch.status,
       notes: App._withPtAudit(patch.notes, 'seduta aggiornata dal quadro pacchetto'),
     };
+    const origine = {date:appt?.date,startTime:appt?.startTime};
     const saved = await App._persistAppointment(updated, appt);
     if (!saved) return;
     if (CONFIG.SHEETS.enabled) Sheets.pushAppointment(saved);
     Calendar.render();
-    UI.showToast('Singola seduta aggiornata', 'success');
+    UI.showToast(testoSpostamento(origine,saved,'Singola seduta aggiornata'), 'success');
     const clientId = saved?.clientIds?.[0];
     if (clientId) App.openPackageOverview(clientId);
   },

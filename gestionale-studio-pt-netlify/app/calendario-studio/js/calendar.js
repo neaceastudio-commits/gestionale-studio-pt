@@ -1,3 +1,17 @@
+// Data e ora civile italiana del Calendario, senza conversioni nel fuso del dispositivo.
+function testoSpostamento(prima, dopo, fallback = '') {
+  function leggi(s) {
+    const d = s?.date, t = s?.startTime ?? s?.start_time ?? s?.time;
+    const valid = /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0,10) === d;
+    return { day:valid ? d.split('-').reverse().join('/') : '',
+      time:typeof t==='string' && /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?$/.test(t) ? t.slice(0,5) : '' };
+  }
+  const a=leggi(prima), b=leggi(dopo);
+  if (fallback && !(a.day && b.day && a.day!==b.day || a.time && b.time && a.time!==b.time)) return fallback;
+  const label = v => [a.day && a.day===b.day ? '' : v.day, v.time || 'orario non disponibile'].filter(Boolean).join(' ');
+  return 'Prima '+label(a)+' → Ora '+label(b);
+}
+
 // =============================================
 // NEACEA — calendar.js
 // Viste: Dashboard, Giorno, Settimana, Sala
@@ -169,7 +183,7 @@ const Calendar = (() => {
     const trainer = Services.operatorFullName(row.operatorId);
     const labels = { cancelled: 'Seduta annullata', deleted: 'Seduta rimossa', reassigned: 'Spostata e assegnata a un altro PT' };
     const change = next
-      ? `Spostata a ${italianDate(parseDate(next.date))}, ${next.time}${next.status === 'fatto' ? ' · svolta' : ''}`
+      ? `${testoSpostamento(row,next)}${next.status === 'fatto' ? ' · svolta' : ''}`
       : labels[row.kind];
     const label = `<strong>${esc(row.time)} · ${esc(row.names.join(', '))}</strong><span>${esc(change)}${trainer && trainer !== '-' ? ' · ' + esc(trainer) : ''}</span>`;
     if (grid || !next) return `<div class="fixed-schedule-row">${label}</div>`;
