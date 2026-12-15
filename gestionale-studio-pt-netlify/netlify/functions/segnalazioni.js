@@ -1,0 +1,79 @@
+const {connectLambda,getStore}=require('@netlify/blobs'),{gestisci,decisioni}=require('./lib/segnalazioni-schema.cjs'),{createHash}=require('node:crypto')
+const hash=x=>createHash('sha256').update(x).digest('hex')
+const sites={'https://pt.neacea.com':'PT','https://calendario.neacea.com':'Calendario','https://coaching.neacea.com':'Coaching','https://nutrizione.neacea.com':'Suite'}
+const check=x=>{if(!x)throw Error()}
+async function read(url,options){
+ const r=await fetch(url,{...options,signal:AbortSignal.timeout(6000),redirect:'error'})
+ check(r.ok);return r.json()
+}
+async function auth(app,t){
+ check(typeof t==='string'&&t.length>=12&&t.length<=6000&&!/\s/.test(t))
+ const json=body=>({method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})
+ if(app==='Suite'){
+ check(/^[\w-]{16,128}$/.test(t))
+ const x=await read('https://nutrizione.neacea.com/api/gas',json({action:'authToken',token:t}))
+ check(x.success===true);return {id:hash('nutrizione:'+t),ruolo:'cliente'}
+ }
+ if(app==='Coaching'){
+ const base='https://cdywqyqqmjhgkzwrrixc.supabase.co',apikey=process.env.SUPABASE_SERVICE_ROLE_KEY
+ check(apikey&&t.split('.').length===3)
+ const {id}=await read(base+'/auth/v1/user',{headers:{apikey,authorization:'Bearer '+t}})
+ check(/^[a-f0-9-]{36}$/i.test(id))
+ const a=await read(base+'/rest/v1/coaching_clients?select=id&auth_user_id=eq.'+id+'&pathway_status=neq.archived&limit=2',{headers:{apikey,authorization:'Bearer '+apikey}})
+ check(a.length===1);return {id:hash('coach:'+id),ruolo:'cliente'}
+ }
+ const actor=await require('./lib/calendar-audit-auth').authenticate(t)
+ check(actor?.id&&['pt','owner'].includes(actor.role))
+ return {id:hash('studio:'+actor.role+':'+actor.id),ruolo:'pt',owner:actor.role==='owner'}
+
+}
+async function handle(e,open,verify=auth){
+ const origin=e.headers.origin,app=sites[origin]
+ const headers={'Cache-Control':'private, no-store','Content-Type':'application/json','Vary':'Origin','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization'}
+ const reply=(statusCode,x)=>({statusCode,headers,body:JSON.stringify(x)})
+ if(!app||e.headers.host!=='calendario.neacea.com')return reply(403,null)
+ headers['Access-Control-Allow-Origin']=origin
+ if(e.httpMethod==='OPTIONS')return {...reply(204,null),body:''}
+ if(e.httpMethod!=='POST'||e.isBase64Encoded||e.headers['content-type']!=='application/json'||Buffer.byteLength(e.body||'')>48000)return reply(400,null)
+ try{
+ const b=JSON.parse(e.body)
+ if(b.op==='pronto'){const s=open();check(await s.get('verifica-assenza')===null);return reply(200,true)}
+ const u=await verify(app,/^Bearer (.+)$/.exec(e.headers.authorization||'')?.[1])
+ const admin=app==='Calendario'&&u.owner===true&&b.direzione===true
+ if(b.direzione&&!admin)return reply(403,null)
+ if(b.op==='accesso')return reply(200,app==='Calendario'&&u.owner===true)
+ const s=open(),prefix='v1/'+u.id+'/'+app+'/'
+ if(b.op==='nuova'){
+ const rows=[];gestisci({...u,app,attivo:true},b,rows)
+ const row=rows[0];check(!admin&&row&&/^[a-f0-9-]{36}$/.test(b.chiave))
+ const key=prefix+b.chiave
+ row.id=hash(key).slice(0,12)
+ const {modified}=await s.setJSON(key,row,{onlyIfNew:true})
+ if(!modified)check((await s.get(key,{type:'json'}))?.id===row.id)
+ return reply(200,row.id)
+ }
+ if(b.op==='lista'){
+ const {blobs}=await s.list({prefix:admin?'v1/':prefix})
+ const list=[]
+ for(let i=0;i<blobs.length;i+=8){
+ const rows=await Promise.all(blobs.slice(i,i+8).map(x=>s.get(x.key,{type:'json'})))
+ for(const row of rows)if(row){
+ const {autore,chiave,...item}=row
+ if(admin)item.ref='v1/'+autore+'/'+item.app+'/'+chiave
+ else {check(autore===u.id&&row.app===app);item.storia=item.storia.map(({stato,quando})=>({stato,quando}))}
+ list.push(item)
+ }}
+ list.sort((a,b)=>b.storia[0].quando-a.storia[0].quando)
+ const start=Number.isSafeInteger(b.start)&&b.start>=0?b.start:0
+ return reply(200,{items:list.slice(start,start+15),more:list.length>start+15})
+ }
+ check(admin&&b.op==='valuta'&&/^v1\/[a-f0-9]{64}\/(PT|Suite|Coaching|Calendario)\/[a-f0-9-]{36}$/.test(b.ref))
+ const {data,etag}=await s.getWithMetadata(b.ref,{type:'json'})
+ check(etag&&data.id===b.id&&data.storia.length===b.versione&&decisioni.includes(b.stato)&&typeof b.bozza==='string'&&b.bozza.trim()&&b.bozza.length<=1000)
+ data.storia.push({quando:Date.now(),stato:b.stato,bozza:b.bozza.trim()})
+ check((await s.setJSON(b.ref,data,{onlyIfMatch:etag})).modified)
+ return reply(200,true)
+ }catch{return reply(403,null)}
+}
+exports.handler=e=>handle(e,()=>{connectLambda(e);return getStore('segnalazioni-neacea')})
+exports.test=handle
