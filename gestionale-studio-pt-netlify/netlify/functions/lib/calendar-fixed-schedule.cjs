@@ -65,29 +65,42 @@ async function readVariations(db, actor, { firstDay, lastDay }) {
   const current = new Map(destinations.map(row => [row.id, row]));
   const chosen = new Map();
 
-  for (const entry of history) {
+  // RPC returns newest first. Keep the earliest eligible origin in this
+  // window for each appointment and participant, including occupied origins.
+  const origins = new Set();
+  for (const entry of history.slice().reverse()) {
     const original = entry.before_data;
     const appointment = current.get(entry.entity_id);
     const change = changeOf(entry, appointment, actor);
-    if (!change) continue;
+    const moved = entry.action === 'appointment_moved' && appointment && isPT(appointment) && appointment.status !== 'annullato';
+    if (!change && !moved) continue;
     for (const id of idsOf(original)) {
       const key = slot(original.date, time(original.start_time), id);
       const client = people.get(id);
       const named = [client?.nome, client?.cognome].filter(Boolean).join(' ');
-      if (!named || occupied.has(key) || !expectedSlot(client, original)) continue;
+      if (!named || !expectedSlot(client, original)) continue;
       if (actor.role === 'pt' && client.pt_assegnato !== actor.id && appointment?.operator_id !== actor.id) continue;
-      const priority = change.kind === 'moved' || change.kind === 'reassigned' ? 1 : 0;
+      const priority = moved ? 1 : 0;
       if (priority && !idsOf(appointment).includes(id)) continue;
-      if ((chosen.get(key)?.priority ?? -1) >= priority) continue;
-      chosen.set(key, { original, named, change, priority });
+      const chain = JSON.stringify([entry.entity_id, id]);
+      if (priority && origins.has(chain)) continue;
+      if (priority) origins.add(chain);
+      if (!change || occupied.has(key)) continue;
+      const selection = chosen.get(key);
+      if (priority) {
+        if (!selection?.moved) chosen.set(key, { moved: true, rows: [] });
+        chosen.get(key).rows.push({ original, named, change, chainId: entry.entity_id });
+      } else if (!selection?.moved) {
+        chosen.set(key, { moved: false, rows: [{ original, named, change }] });
+      }
     }
   }
 
   const groups = new Map();
-  for (const { original, named, change } of chosen.values()) {
+  for (const { original, named, change, chainId } of [...chosen.values()].flatMap(item => item.rows)) {
     const { date, operator_id: operatorId } = original;
     const start = time(original.start_time);
-    const key = JSON.stringify([date, start, operatorId, change.kind, change.destination]);
+    const key = JSON.stringify([date, start, operatorId, change.kind, change.destination, chainId]);
     const group = groups.get(key) ?? { date, time: start, operatorId, names: [], ...change };
     group.names.push(named);
     groups.set(key, group);
