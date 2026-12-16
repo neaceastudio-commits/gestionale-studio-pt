@@ -40,8 +40,25 @@ const Calendar = (() => {
     return `<span class="forced-overlap-badge${compact ? ' is-compact' : ''}" title="Doppio PT 1:1 autorizzato e tracciato">⚠ ${compact ? '2x PT' : 'Doppio PT'}</span>`;
   }
 
+  // Display only. The package ledger must still count sessions after activation.
+  function calendarRenewalLabel(appt) {
+    if (appt.status === 'annullato') return '';
+    const pending = PTSessionModel.renewal(appt);
+    if (pending) return pending;
+    if (!['pt11','pt12'].includes(appt.serviceId)) return '';
+    // Shared slots expose only scheduling fields, never client notes.
+    if (/^expected_[a-f0-9]{32}$/.test(appt.id)) return 'Rinnovo';
+    if (appt.readOnly) return '';
+    if (/Rinnovo pacchetto da \d{4}-\d{2}-\d{2}/i.test(appt.notes || '')) return 'Rinnovo';
+    try {
+      const participants = PTSessionModel.read(appt)?.participants || {};
+      return (appt.clientIds || []).some(id => /^expected_[a-f0-9]{32}$/.test(participants[id]?.cycleId))
+        ? 'Rinnovo' : '';
+    } catch { return ''; }
+  }
+
   function renewalBadge(appt, allowEdit = true) {
-    const label = PTSessionModel.renewal(appt);
+    const label = calendarRenewalLabel(appt);
     if (!label) return '';
     const edit = allowEdit && App.canEditAppointment(appt)
       ? `<button type="button" class="btn-icon-sm" title="Modifica questa seduta" aria-label="Modifica seduta del rinnovo" onclick="event.stopPropagation();App._renderAppointmentModal('${appt.id}','${appt.date}')">✎</button>`
@@ -350,7 +367,7 @@ const Calendar = (() => {
                   <div class="appt-op">${a.readOnly ? App._escapeHtml(fullName(operators.get(a.operatorId), a.operatorId ? 'Operatore' : 'Da assegnare')) : fullName(operators.get(a.operatorId), '-')}</div>
                   <div class="appt-status">
                     ${agendaBadge(a, agenda)}
-                    ${a.readOnly ? '' : renewalBadge(a, !preview) + (PTSessionModel.provisional(a) ? '<span class="status-pill">Orario da confermare</span>' : forcedOverlapBadge(a))}
+                    ${a.readOnly ? renewalBadge(a, false) : renewalBadge(a, !preview) + (PTSessionModel.provisional(a) ? '<span class="status-pill">Orario da confermare</span>' : forcedOverlapBadge(a))}
                     <span class="status-pill status-${a.readOnly ? App._escapeHtml(a.status) : a.status}">${a.readOnly ? App._escapeHtml(PTSessionModel.statusLabel(a,CONFIG.STATUS)) : PTSessionModel.statusLabel(a,CONFIG.STATUS)}</span>
                     ${svc?.isGroup ? `<span class="circuit-badge">${participantCount(a)}/${svc.maxClients}</span>` : ''}
                   </div>
@@ -413,6 +430,7 @@ const Calendar = (() => {
           ${clients && service?.label ? `<span>${escape(service.label)}</span>` : ''}
           <span>${appointment.readOnly ? agendaOperator(appointment) : escape(Services.operatorFullName(appointment.operatorId))}</span>
           ${agendaBadge(appointment, agenda)}
+          ${renewalBadge(appointment, false)}
           <span class="status-pill status-${escape(appointment.status)}">${escape(status)}</span>
         </span>
       </${tag}>` };
@@ -467,7 +485,7 @@ const Calendar = (() => {
           <div class="event-client">${a.clientIds.map(id => Services.clientFullName(id)).join(', ')}</div>
           <div class="event-op">${a.readOnly ? agendaOperator(a) : Services.operatorFullName(a.operatorId)}</div>
           ${agendaBadge(a, agenda)}
-          ${a.readOnly ? '' : renewalBadge(a) + (PTSessionModel.provisional(a) ? '<span class="status-pill">Da confermare</span>' : forcedOverlapBadge(a, true))}
+          ${a.readOnly ? renewalBadge(a, false) : renewalBadge(a) + (PTSessionModel.provisional(a) ? '<span class="status-pill">Da confermare</span>' : forcedOverlapBadge(a, true))}
           ${svc?.isGroup ? `<div class="event-circuit">${participantCount(a)}/${svc.maxClients} posti</div>` : ''}
         </div>`;
     });
@@ -588,7 +606,7 @@ const Calendar = (() => {
                     <span class="week-event-client">${a.clientIds.map(id => Services.clientFullName(id)).join(', ')}</span>
                     ${a.readOnly ? `<span class="week-event-client">${agendaOperator(a)}</span>` : ''}
                     ${agendaBadge(a, agenda)}
-                    ${a.readOnly ? '' : renewalBadge(a) + (PTSessionModel.provisional(a) ? '<span class="status-pill">Da confermare</span>' : forcedOverlapBadge(a, true))}
+                    ${a.readOnly ? renewalBadge(a, false) : renewalBadge(a) + (PTSessionModel.provisional(a) ? '<span class="status-pill">Da confermare</span>' : forcedOverlapBadge(a, true))}
                     ${svc?.isGroup ? `<span class="circuit-mini">${participantCount(a)}/${svc.maxClients}</span>` : ''}
                   </div>` };
               }).concat((warningRange?.rows || []).filter(row => row.date === dateStr)
@@ -655,6 +673,7 @@ const Calendar = (() => {
                 ${svc?.label}${svc?.isGroup ? ` ${participantCount(a)}/${svc.maxClients}` : ''}
                 ${a.readOnly ? '' : Services.hasForcedPt11Overlap(a) ? ' ⚠ 2x PT' : ''}
                 ${agendaBadge(a, agenda)}
+                ${renewalBadge(a, false)}
               </span>`;
             }).join('')}
           </div>
