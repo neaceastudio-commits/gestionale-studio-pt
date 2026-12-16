@@ -513,6 +513,7 @@ const Clients = (() => {
                     <span class="op-avatar" style="background:${svcColor}">${escapeHtml((String(c.nome || '').charAt(0) + String(c.cognome || '').charAt(0)).toLocaleUpperCase('it-IT'))}</span>
                     <div>
                       <div data-client-name style="font-weight:600">${c.nome} ${c.cognome}</div>
+                      ${showingHistory?'':`<a class="btn-ghost btn-sm" onclick="event.stopPropagation()" href="https://pt.neacea.com/integratori/#sale=p%3A${encodeURIComponent(c.id)}" target="_blank" rel="noopener noreferrer">Integratori</a>`}
                     </div>
                   </div>
                 </td>
