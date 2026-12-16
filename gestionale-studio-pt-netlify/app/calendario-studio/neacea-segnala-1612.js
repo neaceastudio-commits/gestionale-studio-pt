@@ -51,7 +51,22 @@ function cattura(host){
   }
  }
  visita(document.body,viewport)
- const f=[w,h,items.concat(front)]
+ let all=items.concat(front)
+ if(all.length>1200||JSON.stringify(all).length>41900){
+  // Keep the original paint order, reserving space first for controls and masks.
+  const keep=new Set()
+  let budget=41800
+  for(const kinds of [[8,4,5,2],[3,0],[6],[7]]){
+   const rows=all.filter(a=>kinds.includes(a[4]))
+   const stride=Math.max(1,Math.ceil(rows.length/Math.max(1,1200-keep.size)))
+   for(let i=0;i<rows.length&&keep.size<1200;i+=stride){
+    const len=JSON.stringify(rows[i]).length+1
+    if(len<=budget){keep.add(rows[i]);budget-=len}
+   }
+  }
+  all=all.filter(a=>keep.has(a))
+ }
+ const f=[w,h,all]
  return valida(f)&&JSON.stringify(f).length<=42000?f:null
 }
 function disegna(p,f){
@@ -76,7 +91,10 @@ function disegna(p,f){
    if(lines.at(-1)&&g.measureText(t).width>a+3&&b>(lines.length+.5)*size)lines.push(word)
    else lines[lines.length-1]=t
   }
-  lines.forEach((v,i)=>g.fillText(v,x,y+b*(i+.5)/lines.length,a));g.restore();continue
+  const col=n%16777216
+  g.strokeStyle=((col>>16)*299+((col>>8)&255)*587+(col&255)*114>145000)?'#183849':'#ffffff'
+  g.lineJoin='round';g.lineWidth=Math.max(2,size*.18)
+  lines.forEach((v,i)=>{const cy=y+b*(i+.5)/lines.length;g.strokeText(v,x,cy,a);g.fillText(v,x,cy,a)});g.restore();continue
  }
  g.fillStyle=['#536471','#ffffff','#d2ebe5','#384852','#e8eef2','#066454'][k]
  if(k===0||k===3){g.fillStyle='#d5dee3';g.fillRect(x,y+b*.22,a,b*.56);continue}
@@ -84,11 +102,22 @@ function disegna(p,f){
  if(k===1){g.strokeStyle='#cddade';g.strokeRect(x,y,a,b)}
  if(n){g.fillStyle=k===5?'white':'#153f3d';g.textAlign='center';g.textBaseline='middle';g.font='bold '+Math.min(16,b*.85)+'px sans-serif';g.fillText(k>=4?'Sett. '+n:comandi[n],x+a/2,y+b/2,a)}
  }
- const img=document.createElement('img');img.src=c.toDataURL();img.alt='Anteprima protetta';img.style.cssText='display:block;width:100%;height:auto;border:1px solid #ccd;margin:6px 0';const pane=document.createElement('div');pane.style.cssText='max-width:100%;overflow:auto;max-height:58dvh'
- img.style.boxSizing='border-box';img.tabIndex=0;img.setAttribute('role','button');img.title='Tocca per ingrandire o ridurre'
- img.onclick=()=>{const zoom=img.style.width==='100%';img.style.width=zoom?Math.max(w,pane.clientWidth*2)+'px':'100%';img.style.cursor=zoom?'zoom-out':'zoom-in'}
+ const img=c,pane=document.createElement('div')
+ pane.style.cssText='width:100%;min-width:0;overflow:auto;max-height:54vh;max-height:54dvh;border:1px solid #90abae;border-radius:8px;background:#fff;margin:6px 0'
+ img.style.cssText='display:block;width:100%;height:auto;max-width:none;cursor:zoom-in'
+ img.tabIndex=0;img.setAttribute('role','button');img.setAttribute('aria-label','Ingrandisci o riduci anteprima protetta')
+ const zoomBtn=document.createElement('button');zoomBtn.type='button'
+ zoomBtn.style.cssText='width:auto;display:block;padding:7px 12px'
+ zoomBtn.textContent='Ingrandisci schermata'
+ img.onclick=zoomBtn.onclick=()=>{
+  const zoom=img.style.width==='100%'
+  img.style.width=zoom?Math.max(w,pane.clientWidth*2)+'px':'100%'
+  img.style.cursor=zoom?'zoom-out':'zoom-in'
+  zoomBtn.textContent=zoom?'Riduci schermata':'Ingrandisci schermata'
+  pane.scrollTop=pane.scrollLeft=0
+ }
  img.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();img.click()}}
- pane.append(img);p.append(pane)
+ pane.append(img);p.append(zoomBtn,pane)
 }
 const viste={
  PT:{summaryView:'Riepilogo',clientsView:'Clienti',monitorView:'Monitoraggio',programsView:'Programmi',apEditorView:'Editor programmi',templatesView:'Archivio',trashView:'Cestino',builderView:'Compilazione',sheetView:'Usa scheda',gripView:'Hand Grip',libraryView:'Esercizi'},
@@ -150,6 +179,7 @@ function monta(host,app,post,direzione=false){
  foto=cattura(host.getRootNode().host)
  if(!foto)throw Error()
  disegna(preview,foto)
+ requestAnimationFrame(()=>{if(foto&&preview.isConnected)category.scrollIntoView({block:'start',behavior:'instant'})})
  add(preview,'small','Tocca per ingrandire. Campi, immagini e testi non riconosciuti sono coperti.')
  const del=add(preview,'button','Rimuovi schermata');del.type='button';del.onclick=togli
  }catch{togli();preview.textContent='Cattura non disponibile. Puoi inviare solo la nota.'}
@@ -167,7 +197,7 @@ function monta(host,app,post,direzione=false){
  for(const x of xs){
  const a=add(list,'article','')
  add(a,'small','#'+x.id+' · '+x.app+' / '+viste[x.app][x.vista]+' · '+x.ruolo)
- add(a,'strong',x.tipo);add(a,'p',x.testo);if(x.foto)disegna(a,x.foto)
+ add(a,'strong',x.tipo);add(a,'p',x.testo);if(tipi.slice(0,2).includes(x.tipo)){if(valida(x.foto))disegna(a,x.foto);else add(a,'small','Nessuna schermata disponibile per questa segnalazione.')}
  for(const h of x.storia){
  add(a,'small',new Date(h.quando).toLocaleString('it-IT',{timeZone:'Europe/Rome'})+' · '+h.stato)
  if(h.bozza)add(a,'p','Bozza privata · '+h.bozza)
@@ -226,7 +256,7 @@ const button=root.querySelector('#feedback'),modal=root.querySelector('dialog'),
 let stop,original
 modal.querySelector('button').onclick=()=>modal.close()
 function clean(){stop?.();stop=null;original=null;area.replaceChildren()}
-modal.onclose=clean
+modal.onclose=()=>{if(!modal.open)clean()}
 function show(admin){
  if(modal.open)return
  clean()
