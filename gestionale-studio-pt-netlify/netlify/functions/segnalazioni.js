@@ -34,7 +34,7 @@ async function handle(e,open,verify=auth){
  if(!app||e.headers.host!=='calendario.neacea.com')return reply(403,null)
  headers['Access-Control-Allow-Origin']=origin
  if(e.httpMethod==='OPTIONS')return {...reply(204,null),body:''}
- if(e.httpMethod!=='POST'||e.isBase64Encoded||e.headers['content-type']!=='application/json'||Buffer.byteLength(e.body||'')>48000)return reply(400,null)
+ if(e.httpMethod!=='POST'||e.isBase64Encoded||e.headers['content-type']!=='application/json'||Buffer.byteLength(e.body||'')>(app==='Coaching'?252000:48000))return reply(400,null)
  try{
  const b=JSON.parse(e.body)
  if(b.op==='pronto'){const s=open();check(await s.get('verifica-assenza')===null);return reply(200,true)}
