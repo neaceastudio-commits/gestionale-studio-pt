@@ -171,6 +171,7 @@ function monta(host,app,post,direzione=false){
  const add=(parent,tag,t)=>{const e=document.createElement(tag);e.textContent=t;parent.append(e);return e}
  q('summary').textContent=direzione?'Segnalazioni ricevute':'Segnala o suggerisci'
  form.hidden=direzione
+ if(direzione){q('summary').hidden=true;q('h2').hidden=true;box.style.cssText='border:0;padding:0'}
  tipi.forEach((t,i)=>add(q('select'),'option',['Anomalia o malfunzionamento','Miglioria','Note','Altro'][i]).value=t)
  let vista,epoch=0,key,foto=null
  const preview=q('#preview'),report=q('#report'),submit=q('form button')
@@ -205,14 +206,21 @@ function monta(host,app,post,direzione=false){
  if(!xs.length)add(list,'small','Nessuna segnalazione.')
  for(const x of xs){
  const a=add(list,'article','')
- add(a,'small','#'+x.id+' · '+x.app+' / '+viste[x.app][x.vista]+' · '+x.ruolo)
- add(a,'strong',x.tipo);add(a,'p',x.testo);if(tipi.slice(0,2).includes(x.tipo)){if(valida(x.foto))disegna(a,x.foto);else add(a,'small','Nessuna schermata disponibile per questa segnalazione.')}
+ const data=t=>new Date(t).toLocaleString('it-IT',{timeZone:'Europe/Rome',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})
+ if(direzione)add(a,'strong',x.mittente||'Mittente non disponibile')
+ add(a,'small',[x.app==='Suite'?'Nutrizione':x.app,viste[x.app][x.vista],data(x.storia[0].quando)].join(' · '))
+ const tipo=['Anomalia','Miglioria','Nota','Altro'][tipi.indexOf(x.tipo)]||x.tipo
+ add(a,'div',tipo+' · '+x.storia.at(-1).stato).style.cssText='font-size:14px;font-weight:650;margin-top:8px;color:#186256'
+ add(a,'p',x.testo)
+ if(tipi.slice(0,2).includes(x.tipo)&&valida(x.foto))disegna(a,x.foto)
+ const info=add(a,'details','')
+ add(info,'summary',direzione?'Gestisci e vedi storico':'Storico')
  for(const h of x.storia){
- add(a,'small',new Date(h.quando).toLocaleString('it-IT',{timeZone:'Europe/Rome'})+' · '+h.stato)
- if(h.bozza)add(a,'p','Bozza privata · '+h.bozza)
+ add(info,'small',data(h.quando)+' · '+h.stato)
+ if(h.bozza)add(info,'p','Bozza privata · '+h.bozza)
  }
  if(direzione){
- const f=add(a,'form',''),s=add(f,'select','');s.setAttribute('aria-label','Esito')
+ const f=add(info,'form',''),s=add(f,'select','');s.setAttribute('aria-label','Esito')
  for(const d of decisioni)add(s,'option',d)
  const b=add(f,'textarea','');b.required=true;b.maxLength=1000;b.placeholder='Risposta da valutare, nessun invio';b.setAttribute('aria-label','Bozza privata')
  s.value=decisioni.includes(x.storia.at(-1).stato)?x.storia.at(-1).stato:decisioni[0];b.value=x.storia.at(-1).bozza||'';const btn=add(f,'button','Salva valutazione e bozza')
@@ -228,8 +236,6 @@ function monta(host,app,post,direzione=false){
  const n=epoch;btn.disabled=true
  try{await post(req);if(n!==epoch)return
  start=0;togli();form.reset();key=null;out.textContent='Salvato. Lo storico può aggiornarsi con qualche secondo di ritardo.';await mostra()
- if(start){add(list,'button','Più recenti').onclick=()=>{start=Math.max(0,start-15);mostra()}}
- if(more)add(list,'button','Precedenti').onclick=()=>{start+=15;mostra()}
  }catch{if(n===epoch)out.textContent='Salvataggio non confermato. Controlla lo storico e la sessione.'}finally{btn.disabled=false}
  }
  form.onsubmit=e=>{e.preventDefault();if(vista!==posizione(app))return reset()
@@ -257,7 +263,7 @@ const wrap=document.createElement('div')
 wrap.dataset.segnalaUi=''
 document.body.prepend(wrap)
 const style=document.createElement('style')
-style.textContent='html[data-segnala] #app.show>.nav-tabs{top:calc(58px + var(--segnala-h))!important}html[data-segnala] .studio .topbar:has(.calendar-wordmark){max-height:calc(100dvh - var(--segnala-h))}html[data-segnala] .client-portal-topbar{top:var(--segnala-h)!important}html[data-segnala] .workout-sidebar{top:calc(4rem + var(--segnala-h));max-height:calc(100dvh - 4rem - var(--segnala-h))}html[data-segnala]{--segnala-h:calc(48px + env(safe-area-inset-top,0px));scroll-padding-top:var(--segnala-h)}html[data-segnala] body>.topbar,html[data-segnala] .topbar,html[data-segnala] .sidebar{top:var(--segnala-h)!important}html[data-segnala] .sidebar{max-height:calc(100dvh - var(--segnala-h))}html[data-segnala] [data-segnala-ui]{display:block;height:var(--segnala-h);flex:none;grid-column:1/-1}'
+style.textContent='[data-report-slot]{display:inline-flex;flex:none;vertical-align:middle}[data-report-slot][hidden]{display:none!important}#app .topbar-right:has([data-report-slot]){display:flex;align-items:center;gap:6px;flex:none}.pt-help-actions:has([data-report-slot]){flex-wrap:wrap;justify-content:flex-end}.calendar-wordmark:has([data-report-slot]){flex-wrap:wrap;row-gap:4px}@media(max-width:430px){.calendar-wordmark:has([data-report-slot]){gap:4px}.calendar-wordmark:has([data-report-slot]) .topbar-brand{font-size:13px}}@media(max-width:375px){.calendar-wordmark:has([data-report-slot]) .topbar-brand{display:none}}@media(max-width:720px){.calendar-wordmark:has([data-report-slot]) .topbar-sub{display:none}.pt-help-actions .user-chip{max-width:36vw;overflow:hidden}.pt-help-actions #currentPtName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}'
 document.head.append(style)
 const root=wrap.attachShadow({mode:'open'})
 root.innerHTML=`<style>button{font:600 13px system-ui;cursor:pointer;border:1px solid #d6e5e3;border-radius:20px;padding:8px 12px;background:#103d3c;color:white}#feedback{position:fixed;left:0;top:0;width:100%;height:var(--segnala-h);padding:env(safe-area-inset-top,0px) 6px 0;border-radius:0;z-index:150;box-shadow:0 2px 6px #0002}dialog{border:none;border-radius:20px;padding:14px;box-sizing:border-box;width:min(840px,96vw);overflow:auto;overscroll-behavior:contain;max-height:85dvh;color:#103d3c}dialog::backdrop{background:#07262777}header{display:flex;justify-content:space-between;font:600 17px system-ui;align-items:center;margin-bottom:10px}</style><button id="feedback" type="button" hidden>Segnala un problema, una nota o un suggerimento</button><dialog><header><span>Segnalazioni</span><button type="button">Chiudi</button></header><div></div></dialog>`
@@ -280,11 +286,18 @@ function show(admin){
  if(!res.ok||session()!==t)throw Error()
  return res.json()
  },admin)
+ root.querySelector('header span').textContent=admin?'Segnalazioni ricevute':'Segnala'
  if(admin)host.shadowRoot.querySelector('details').open=true
  else host.shadowRoot.querySelector('#report').click()
  modal.showModal()
  if(!admin)host.shadowRoot.querySelector('select').focus({preventScroll:true})
 }
+const slot=document.createElement('span')
+slot.dataset.reportSlot='';slot.dataset.segnalaUi=''
+const sr=slot.attachShadow({mode:'open'})
+sr.innerHTML='<style>button{display:flex;align-items:center;gap:5px;border:1px solid #ffffff80;border-radius:22px;background:#effbf7;color:#103d3c;cursor:pointer;padding:0 10px;height:36px;font:650 13px system-ui}button[hidden]{display:none}button:active{background:#cbede4}@media(max-width:430px){button{padding:0 7px;font-size:12px}svg{display:none}}</style>'
+button.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18l-2 4V6a3 3 0 013-3h12a3 3 0 013 3v9a3 3 0 01-3 3zM8 9h8M8 13h5"/></svg>Segnala'
+button.title='Segnala un problema, una nota o un suggerimento';sr.append(button)
 button.onclick=()=>show(false)
 let owner,last,allowed=false
 async function verifyOwner(t){
@@ -303,7 +316,9 @@ if(app==='Calendario'){
 function update(){
  const v=posizione(app),t=v&&session()
  if(button.hidden!==!t)button.hidden=!t
- document.documentElement.toggleAttribute('data-segnala',!!t)
+ const bar=document.querySelector('.calendar-wordmark')
+ if(bar&&slot.parentNode!==bar)bar.append(slot)
+ if(slot.hidden!==!t)slot.hidden=!t
  if(owner){if(last!==t)verifyOwner(t);const hide=!t||!allowed;if(owner.hidden!==hide){owner.hidden=hide;owner.style.display=hide?'none':'inline-flex'}}
  if(original&&t!==original)modal.close()
 }
