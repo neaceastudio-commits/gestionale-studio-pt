@@ -112,7 +112,7 @@ function gestisci(user,req,righe){
  if(req.op==='lista')return mie.map(({autore,chiave,...x})=>({...x,storia:x.storia.map(({bozza,...evento})=>admin?{...evento,bozza}:evento)})).reverse()
  if(req.op==='nuova'){
   const {vista,tipo,chiave}=req
-  if(user.ruolo==="direzione"||req.foto!=null&&(!valida(req.foto)||typeof req.foto==='string'&&user.app!=='Coaching')||!Object.hasOwn(viste,user.app)||!Object.hasOwn(viste[user.app],vista)||!tipi.includes(tipo)||typeof chiave!=='string'||!/^[a-z0-9-]{16,64}$/i.test(chiave))no()
+  if(user.ruolo==="direzione"||req.foto!=null&&!valida(req.foto)||!Object.hasOwn(viste,user.app)||!Object.hasOwn(viste[user.app],vista)||!tipi.includes(tipo)||typeof chiave!=='string'||!/^[a-z0-9-]{16,64}$/i.test(chiave))no()
   const prior=mie.find(x=>x.chiave===chiave)
   if(prior)return prior.id
   const id=righe.length+1
