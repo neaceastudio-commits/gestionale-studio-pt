@@ -747,12 +747,30 @@ function denyPtOperation(message='Operazione riservata alla Direzione'){
   showToast(message,'error');
   return true
 }
+async function fromStudio(){
+ if(location.hash!=='#accesso-studio'||location.origin!=='https://acquisizione.neacea.com')return ''
+ history.replaceState(null,'',location.pathname)
+ return new Promise(resolve=>{
+   const frame=document.createElement('iframe'),origin='https://studio.neacea.com'
+   frame.hidden=true;frame.referrerPolicy='no-referrer'
+   const finish=t=>{clearTimeout(timer);removeEventListener('message',receive);frame.remove();resolve(t)}
+   function receive(e){
+     if(e.origin!==origin||e.source!==frame.contentWindow||e.data?.type!=='neacea-studio-session')return
+     finish(typeof e.data.token==='string'?e.data.token:'')
+   }
+   const timer=setTimeout(()=>finish(''),6500)
+   addEventListener('message',receive);frame.src=origin+'/.netlify/functions/studio-session?app=acquisizione';document.body.append(frame)
+ })
+}
 async function verifyAcquisitionAccess(){
+  const via=location.hash==='#accesso-studio'
+  if(via)sessionStorage.removeItem(ACQUISITION_SESSION_KEY)
+
   const params=new URLSearchParams(location.search);
   let stored={};
   try{stored=JSON.parse(sessionStorage.getItem(ACQUISITION_SESSION_KEY)||'{}')}catch(_){}
-  const token=params.get('access')||stored.token||'';
-  const requestedMode=params.get('mode')||stored.mode||'pt';
+  const token=via?await fromStudio():params.get('access')||stored.token||'';
+  const requestedMode=via?'owner':params.get('mode')||stored.mode||'pt';
   const expectedOperator=params.get('op')||stored.operatorId||'';
   if(!token)throw new Error('Apri Acquisizione dalla Dashboard Personal Trainer.');
   const response=await fetch(ACCESS_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'verify_token',token})});
