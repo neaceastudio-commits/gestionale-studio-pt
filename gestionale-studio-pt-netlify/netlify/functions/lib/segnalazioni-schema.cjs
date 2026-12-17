@@ -95,7 +95,7 @@ function disegna(p,f){
  img.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();img.click()}}
  pane.append(img);p.append(pane)
 }
-const viste={Dashboard:{home:'Dashboard'},Cruscotto:{home:'Cruscotto'},Preventivi:{home:'Preventivi'},Acquisizione:{home:'Acquisizione'},Gestionale:{home:'Coaching gestionale'},
+const viste={Atleta:{home:'Schede PT'},Dashboard:{home:'Dashboard'},Cruscotto:{home:'Cruscotto'},Preventivi:{home:'Preventivi'},Acquisizione:{home:'Acquisizione'},Gestionale:{home:'Coaching gestionale'},
  PT:{summaryView:'Riepilogo',clientsView:'Clienti',monitorView:'Monitoraggio',programsView:'Programmi',apEditorView:'Editor programmi',templatesView:'Archivio',trashView:'Cestino',builderView:'Compilazione',sheetView:'Usa scheda',gripView:'Hand Grip',libraryView:'Esercizi'},
  Suite:{home:'Home',dashboard:'Nutrizione',checkin:'Check-in',storico:'Progressi',foto:'Foto e consenso',messaggi:'Messaggi',profile:'Profilo',calendar:'Calendario',pt:'Personal',coach:'Coaching'},
  Coaching:{diario:'Oggi',scheda:'Scheda',progressi:'Progressi',profilo:'Profilo'},

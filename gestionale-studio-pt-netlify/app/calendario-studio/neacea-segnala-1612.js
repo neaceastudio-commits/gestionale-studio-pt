@@ -128,7 +128,7 @@ function visualizza(p,img,w){
  img.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();img.click()}}
  pane.append(img);p.append(zoomBtn,pane)
 }
-const viste={Dashboard:{home:'Dashboard'},Cruscotto:{home:'Cruscotto'},Preventivi:{home:'Preventivi'},Acquisizione:{home:'Acquisizione'},Gestionale:{home:'Coaching gestionale'},
+const viste={Atleta:{home:'Schede PT'},Dashboard:{home:'Dashboard'},Cruscotto:{home:'Cruscotto'},Preventivi:{home:'Preventivi'},Acquisizione:{home:'Acquisizione'},Gestionale:{home:'Coaching gestionale'},
  PT:{summaryView:'Riepilogo',clientsView:'Clienti',monitorView:'Monitoraggio',programsView:'Programmi',apEditorView:'Editor programmi',templatesView:'Archivio',trashView:'Cestino',builderView:'Compilazione',sheetView:'Usa scheda',gripView:'Hand Grip',libraryView:'Esercizi'},
  Suite:{home:'Home',dashboard:'Nutrizione',checkin:'Check-in',storico:'Progressi',foto:'Foto e consenso',messaggi:'Messaggi',profile:'Profilo',calendar:'Calendario',pt:'Personal',coach:'Coaching'},
  Coaching:{diario:'Oggi',scheda:'Scheda',progressi:'Progressi',profilo:'Profilo'},
@@ -214,7 +214,7 @@ function monta(host,app,post,direzione=false){
  const a=add(list,'article','')
  const data=t=>new Date(t).toLocaleString('it-IT',{timeZone:'Europe/Rome',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})
  if(direzione)add(a,'strong',x.mittente||'Mittente non disponibile')
- add(a,'small',[x.app==='Suite'?'Nutrizione':x.app,viste[x.app][x.vista],data(x.storia[0].quando)].join(' · '))
+ add(a,'small',[x.app==='Suite'?'Nutrizione':x.app,viste[x.app]?.[x.vista]||'Feedback',data(x.storia[0].quando)].join(' · '))
  const tipo=['Anomalia','Miglioria','Nota','Altro'][tipi.indexOf(x.tipo)]||x.tipo
  add(a,'div',tipo+' · '+x.storia.at(-1).stato).style.cssText='font-size:14px;font-weight:650;margin-top:8px;color:#186256'
  add(a,'p',x.testo)
@@ -328,15 +328,18 @@ function update(){
  const v=posizione(app),t=v&&session()
  if(button.hidden!==!t)button.hidden=!t
  const bar=document.querySelector('.calendar-wordmark')
+ const nested=v==='messaggi'&&document.querySelector('#view-messaggi iframe')
+ 
  if(bar&&slot.parentNode!==bar)bar.append(slot)
- if(slot.hidden!==!t)slot.hidden=!t
+ const hideSlot=!t||!!(nested&&nested.contentDocument?.querySelector('[data-report-slot]:not([hidden])'))
+ if(slot.hidden!==hideSlot)slot.hidden=hideSlot
  if(owner){if(last!==t)verifyOwner(t);const hide=!t||!allowed;if(owner.hidden!==hide){owner.hidden=hide;owner.style.display=hide?'none':'inline-flex'}}
  if(original&&t!==original)modal.close()
 }
 let waiting=false
 const observer=new MutationObserver(()=>{if(!waiting){waiting=true;queueMicrotask(()=>{waiting=false;update()})}})
 observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','inert','hidden','aria-current']})
-addEventListener('storage',update);addEventListener('pageshow',update);addEventListener('pagehide',()=>{modal.close();clean()})
+document.addEventListener('load',e=>{if(e.target.tagName==='IFRAME')update()},true);addEventListener('storage',update);addEventListener('pageshow',update);addEventListener('pagehide',()=>{modal.close();clean()})
 update()
 
 })()

@@ -18,11 +18,16 @@ async function auth(app,t,nuova){
  const x=await read('https://nutrizione.neacea.com/api/gas',json({action:'authToken',token:t}))
  check(x.success===true);return {id:hash('nutrizione:'+t),mittente:nome(x.cliente)||nome(x),ruolo:'cliente'}
  }
- if(app==='Coaching'||app==='Gestionale'){
+ if(app==='Atleta'||app==='Coaching'||app==='Gestionale'){
  const base='https://cdywqyqqmjhgkzwrrixc.supabase.co',apikey=process.env.SUPABASE_SERVICE_ROLE_KEY
  check(apikey&&t.split('.').length===3)
  const {id}=await read(base+'/auth/v1/user',{headers:{apikey,authorization:'Bearer '+t}})
  check(/^[a-f0-9-]{36}$/i.test(id))
+ if(app==='Atleta'){
+ const rows=await read(base+'/rest/v1/pt_ap_athlete_accounts?select=athlete_id,clients!inner(active)&auth_user_id=eq.'+id+'&clients.active=not.is.false&limit=2',{headers:{apikey,authorization:'Bearer '+apikey}})
+ check(rows.length===1&&rows[0].athlete_id)
+ return {id:hash('athlete:'+id),mittente:null,ruolo:'cliente'}
+ }
  if(app==='Gestionale'){
  const ok=await read(base+'/rest/v1/rpc/coaching_is_coach',{...json({}),headers:{apikey,authorization:'Bearer '+t,'content-type':'application/json'}})
  check(ok===true)
@@ -53,6 +58,7 @@ async function handle(e,open,verify=auth){
  if(e.httpMethod!=='POST'||e.isBase64Encoded||e.headers['content-type']!=='application/json'||Buffer.byteLength(e.body||'')>252000)return reply(400,null)
  try{
  const b=JSON.parse(e.body)
+ if(app==='PT'&&b.atleta===true){app='Atleta';delete b.atleta}
  if(app==='Coaching'&&b.gestionale===true){app='Gestionale';delete b.gestionale}
  if(b.op==='pronto'){const s=open();check(await s.get('verifica-assenza')===null);return reply(200,true)}
  const u=await verify(app,/^Bearer (.+)$/.exec(e.headers.authorization||'')?.[1],b.op==='nuova')
@@ -87,7 +93,7 @@ async function handle(e,open,verify=auth){
  const start=Number.isSafeInteger(b.start)&&b.start>=0?b.start:0
  return reply(200,{items:list.slice(start,start+15),more:list.length>start+15})
  }
- check(admin&&b.op==='valuta'&&/^v1\/[a-f0-9]{64}\/(PT|Suite|Coaching|Calendario|Dashboard|Cruscotto|Preventivi|Acquisizione|Gestionale)\/[a-f0-9-]{36}$/.test(b.ref))
+ check(admin&&b.op==='valuta'&&/^v1\/[a-f0-9]{64}\/(Atleta|PT|Suite|Coaching|Calendario|Dashboard|Cruscotto|Preventivi|Acquisizione|Gestionale)\/[a-f0-9-]{36}$/.test(b.ref))
  const {data,etag}=await s.getWithMetadata(b.ref,{type:'json'})
  check(etag&&data.id===b.id&&data.storia.length===b.versione&&decisioni.includes(b.stato)&&typeof b.bozza==='string'&&b.bozza.trim()&&b.bozza.length<=1000)
  data.storia.push({quando:Date.now(),stato:b.stato,bozza:b.bozza.trim()})
