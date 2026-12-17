@@ -1,0 +1,43 @@
+@media print{
+ @page{size:A4 portrait;margin:13mm}
+ html,body{background:white!important;color:#182b28!important;padding:0!important;margin:0!important;min-width:0!important}
+ html,body,#root,#app,#appShell,main,.main,.content,.main-content,.dashboard,.view-panel,.app-view,.panel,.page-shell,.client-portal-shell,.shell,.workspace,.app-layout,.section,.editor,.exercise-stack,.readonly-exercise-stack,.sheet-presentation,.program-grid,.workout-layout,.workout-log,.table-wrap,.table-scroll,.scroll-area,.container,.card,.client-list,.workspace-body,.sheet-sections,.sheet-section,.athlete-shell,.sheet-piece,.exercise-body,.readonly-exercise-body,.cs-content,.cs-main,.cs-layout,[data-a4flow]{
+  box-sizing:border-box!important;min-height:0!important;height:auto!important;max-height:none!important;min-width:0!important;width:auto!important;max-width:100%!important;overflow:visible!important;position:static!important;transform:none!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto!important;flex-direction:column!important;gap:6pt!important;margin:0!important;padding:0!important
+ }
+ html body :is(.sidebar,.mobile-nav,.topbar,.global-nav,.topbar-tabs,.app-topbar,.nav-tabs,.view-tabs,.client-section-nav,.client-portal-topbar,.athlete-tabs,.cs-rail,.generator-nav,.workspace-head,.program-save-footer,.sheet-toolbar,.program-editor-toolbar,.workout-sidebar,.toast,.toaster,#toast-area,#calendar-agent,#calendar-agent-review,.neacea-help-trigger,.btn,.btn-ghost,.btn-primary,.login-shell,.login-screen,#login-screen,#loginScreen,#login,.auth-shell,.client-login-shell,[data-report-slot],[data-segnala-ui],[data-a4skip],input[type=password],input[autocomplete=one-time-code],input[name=code],input[type=file],input[type=hidden],input[type=submit],video,audio,.sr-only,.no-print){display:none!important}
+ html body button:not([aria-pressed=true]):not([aria-selected=true]):not(:has(h2,h3,article,.card,strong,table)){display:none!important}
+ html body [hidden],html body dialog:not([open]){display:none!important}
+ *{box-shadow:none!important;text-shadow:none!important;animation:none!important;transition:none!important;overflow-wrap:anywhere;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ h1,h2,h3,h4,summary,thead,.readonly-exercise-head,.exercise-head{break-after:avoid}
+ h1{font-size:18pt!important}h2{font-size:14pt!important}
+ h3{font-size:12pt!important}
+ p,li,td,th{font-size:10pt;line-height:1.35;orphans:2;widows:2}
+ table{width:100%!important;min-width:0!important;max-width:100%!important;table-layout:fixed!important;border-collapse:collapse}
+ th,td{min-width:0!important;max-width:none!important;white-space:normal!important;padding:3pt!important;overflow-wrap:anywhere!important;height:auto!important}
+ thead{display:table-header-group}tr,img,#programs li,.readonly-exercise,.exercise-card,.sheet-piece,.session-block,.exercise-row,.kpi-card{break-inside:avoid}
+ img,canvas,svg{max-width:100%!important;max-height:215mm!important;object-fit:contain}
+ pre,[data-a4value]{white-space:pre-wrap!important;overflow-wrap:anywhere!important;max-width:100%;font:10.5pt/1.35 Arial;color:#142d23}
+ #sheetPreviewStack,#exerciseStack,.readonly-exercise,.readonly-exercise-body,.exercise-body,.panel,.card{overflow:visible!important;min-width:0!important;padding:5pt!important;margin-bottom:5pt!important}
+ .readonly-exercise-head,.exercise-head{background:#e5efeb!important;color:#142d23!important}
+ .readonly-exercise-head *,.exercise-head *{color:#142d23!important}
+ .sheet-hero{grid-template-columns:minmax(0,2fr) minmax(0,3fr)!important}
+ body:has(#sheet-view[hidden]) #sheet-view{display:none!important}
+ body:has(#sheet-view[hidden]) #catalog :is(.filters,.filter-row,.search){display:none!important}
+ [data-a4hint]{font:12pt/1.5 Arial!important;margin:12mm!important;color:black!important}
+}
+@media screen{[data-a4value],[data-a4hint]{display:none!important}}
+@media print{
+ html body :is(.masthead,.site-footer,.filters,.search-row,.warehouse-tabs,.pdf-link,#portalAccessForm,#portalAccessStatus,#access-gate,#login-form,.app-shortcuts,.nav-entry,.frame-context,.actions button,.actions a,.topnav,.btn-primary,.btn-ghost,[data-feedback-ui]){display:none!important}
+ .cards,.grid,.workout-grid,.library-layout,.dashboard-lead,.dashboard-kpis{grid-template-columns:1fr!important}
+ html body :is(.sheet-sections,.app-shell,.main-content,.main,.content,.readonly-exercise-stack,.workout-layout,.workspace,.page-shell,.app-layout,.app-view.active,.sheet-presentation,.program-grid,.exercise-stack,.client-portal-shell,.shell,.dashboard,.section.active,.panel,.card,.table-wrap,.view-panel.active):not([hidden]){break-inside:auto!important}
+ .panel,.card,.sheet-piece,article{overflow-wrap:anywhere!important}
+}
+@media print{
+ html body[data-a4locked]>*{display:none!important}
+ html body[data-a4locked]::before{content:'Completa l’accesso prima di stampare il documento.';font:12pt Arial;color:black}
+ html body [data-a4skip]{display:none!important}
+}@media print{
+ html body :is(.toolbar,.nav-actions,.calendar-more-panel,#calendar-audit-login,.calendar-header-tools,.btn-ghost,.nav-back,.filter-bar,.filters-bar,.pagination,.calendar-fab,.header-actions){display:none!important}
+ .cards-grid,.form-grid,.summary-grid,.modal-body{grid-template-columns:minmax(0,1fr)!important;overflow:visible!important;max-height:none!important;height:auto!important}
+ .modal-overlay,.modal-overlay .modal{overflow:visible!important;background:white!important;position:static!important;height:auto!important;max-height:none!important;max-width:100%!important;padding:0!important}
+}
