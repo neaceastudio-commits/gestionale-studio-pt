@@ -13,31 +13,50 @@ function ledger(c) {
  const raw=String(c.notes||'').match(/\[NEACEA-PACKAGE-LEDGER-V1\]\s*([\s\S]*?)\s*\[\/NEACEA-PACKAGE-LEDGER-V1\]/)?.[1];
  return raw?JSON.parse(raw):{version:1,cycles:[]};
 }
-function infer(clients,appointments,day=today()) {
+function infer(clients,appointments,day=today(),requestedStart) {
  const primary=clients[0], sid=clients.length===2?'pt12':'pt11';
  const histories=clients.map(c=>{const rows=appointments.filter(a=>a.client_ids?.includes(c.id)&&['pt11','pt12'].includes(a.service_id)&&!a.notes?.includes('[RINNOVO-PREVISTO '));return {c,rows,ctx:packages.context(c,rows)};});
  const rows=histories.flatMap(h=>h.rows.filter(a=>a.status!=='annullato'&&packages.inCycle(a,h.ctx)));
  const last=rows.map(a=>a.date).sort().at(-1)||day;
  const currentLedger=[...ledger(primary).cycles].reverse().find(c=>!c.closedAt)||{};
- const configured=weekly.at(primary,plus(last>=day?last:plus(day,-1),1));
- const days=configured?configured.map(s=>DAYS[s.day]):currentLedger.days?.length?currentLedger.days:primary.giorni_settimana||[];
- const inferredSlots=days.map(name=>{
-  const d=DAYS.findIndex(x=>x.toLowerCase()===String(name).toLowerCase());
+ const startDate=requestedStart||plus(last>=day?last:plus(day,-1),1);
+ function slotsAt(date){
+  const read=c=>{
+   const slots=weekly.at(c,date);
+   if(!slots?.length)throw Error('orari mancanti dal '+date);
+   weekly.validate(date,slots,date);
+   return slots.map(({day,time})=>({day,time})).sort((a,b)=>a.day-b.day);
+  };
+  const configured=read(primary);
+  if(clients.slice(1).some(c=>JSON.stringify(read(c))!==JSON.stringify(configured)))throw Error('orari discordanti nella coppia dal '+date);
+  return configured.map(({day:d,time})=>{
   const candidates=rows.filter(a=>a.service_id===sid&&new Date(a.date+'T12:00:00Z').getUTCDay()===d&&!a.notes?.includes('[ORARIO-PROVVISORIO]')).sort((a,b)=>b.date.localeCompare(a.date));
   // A single rescheduled session must not replace the established weekly pattern.
   const counts=new Map();for(const a of candidates){const k=[a.start_time.slice(0,5),a.operator_id,a.duration_min].join('|');const v=counts.get(k)||{n:0,a};v.n++;counts.set(k,v);}
   const ranked=[...counts.values()].sort((a,b)=>b.n-a.n||b.a.date.localeCompare(a.a.date));const a=ranked[0]?.a;
-  return {day:d,time:configured?.find(s=>s.day===d)?.time||a?.start_time.slice(0,5)||currentLedger.time||'',operatorId:a?.operator_id||currentLedger.operatorId||primary.pt_assegnato||'',duration:a?.duration_min||60};
+  return {day:d,time,operatorId:a?.operator_id||currentLedger.operatorId||primary.pt_assegnato||'',duration:a?.duration_min||60};
  });
- const slots=inferredSlots.filter(s=>s.day>=0&&s.time&&s.operatorId);
- const missingDays=days.filter((_,i)=>!inferredSlots[i].time||!inferredSlots[i].operatorId||inferredSlots[i].day<0);
- const notice=missingDays.length?'Giorni da completare: '+missingDays.join(', ')+'. Le date proposte usano gli orari abituali registrati.':'';
- let issue='';
- if(!slots.length||slots.some(s=>s.day<0||!s.time||!s.operatorId))issue='Completa giorni, orari e PT della proposta.';
- if(rows.some(a=>a.status==='prenotato'&&a.notes?.includes('[ORARIO-PROVVISORIO]')))issue='Orari variabili: concorda gli orari prima di generare le lezioni.';
+ }
+ let slots=[],periods=[],issue='',notice='';
+ try{
+  const dates=new Set();
+  for(const c of clients){
+   const ps=weekly.patterns(c);
+   if(String(c.notes||'').split('[NEACEA-SCHEDULE-V1]').length>2||new Set(ps.map(p=>p.from)).size!==ps.length)throw Error('decorrenza ambigua');
+   for(const p of ps){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(p.from)||plus(p.from,0)!==p.from)throw Error('decorrenza non valida');
+    if(p.from>startDate)dates.add(p.from);
+   }
+  }
+  slots=slotsAt(startDate);
+  periods=[...dates].sort().map(from=>({from,slots:slotsAt(from)}));
+  if([slots,...periods.map(p=>p.slots)].some(list=>list.some(s=>!s.operatorId)))throw Error('PT da verificare');
+  notice=periods.map(p=>'Dal '+p.from+': '+p.slots.map(s=>DAYS[s.day]+' '+s.time).join(', ')).join('. ');
+ }catch(e){issue='Quadro pacchetto → Orari abituali: '+e.message;slots=[];periods=[];}
+ if(!issue&&rows.some(a=>a.status==='prenotato'&&a.notes?.includes('[ORARIO-PROVVISORIO]')))issue='Orari variabili: concorda gli orari prima di generare le lezioni.';
  // Missing current credits are reserved by the atomic maintenance RPC before
  // aligning this successor. Past unresolved reservations are never attendance.
- return {serviceId:sid,startDate:plus(last>=day?last:plus(day,-1),1),slots,issue,notice,
+ return {serviceId:sid,startDate,periods,slots,issue,notice,
   clients:histories.map(({c,ctx})=>({id:c.id,source:{cycleId:ctx.id,start:ctx.start},cycleId:'expected_'+crypto.randomUUID().replaceAll('-',''),sessions:Number(c.sessions_total),amount:Number(c.importo)||0}))};
 }
 function appointmentsFor(p,existing=[],day=today()) {
@@ -53,7 +72,7 @@ function appointmentsFor(p,existing=[],day=today()) {
  const reusable=existing.filter(a=>a.status==='prenotato').sort(packages.order||((a,b)=>(a.date+a.start_time).localeCompare(b.date+b.start_time)));
  const result=[...kept];
  for(let i=0;i<730&&result.length<count;i++){
-  const date=plus(plan.startDate,i),slot=plan.slots.find(s=>Number(s.day)===new Date(date+'T12:00:00Z').getUTCDay());
+  const date=plus(plan.startDate,i),slot=((plan.periods||[]).filter(p=>p.from<=date).at(-1)?.slots||plan.slots).find(s=>Number(s.day)===new Date(date+'T12:00:00Z').getUTCDay());
   if(!slot||date<day||kept.some(a=>a.date===date))continue;
   const participants=Object.fromEntries(plan.clients.map(c=>[c.id,{cycleId:c.cycleId,start:plan.startDate,status:'prenotato'}]));
   const notes=[tag(p),'Rinnovo previsto — da confermare',`[NEACEA-PT-SESSION-V1]${JSON.stringify({version:1,rateCents:plan.serviceId==='pt12'?1500:1000,participants})}[/NEACEA-PT-SESSION-V1]`].join('\n');
@@ -138,6 +157,12 @@ function createService({db}) {
   const s=await snapshot(),p=s.proposals.find(p=>p.id===input.id);if(!p)throw Error('Proposta non trovata');
   if(input.action==='edit'){
    const next={...p,plan:{...p.plan,startDate:input.startDate,slots:input.slots,issue:'',clients:p.plan.clients.map(c=>({...c,sessions:Number(input.clients?.find(x=>x.id===c.id)?.sessions),amount:Number(input.clients?.find(x=>x.id===c.id)?.amount)}))}};
+   if(Array.isArray(p.plan.periods)){
+    const cs=p.plan.clients.map(c=>s.clients.find(x=>x.id===c.id));
+    const {slots,periods,notice,issue}=infer(cs,s.appointments,today(),input.startDate);
+    if(issue)throw Error(issue);
+    Object.assign(next.plan,{slots,periods,notice});
+   }
    if(s.appointments.some(a=>a.notes?.includes(tag(p))&&['fatto','noshow'].includes(a.status))&&next.plan.startDate!==p.plan.startDate)throw Error('La decorrenza resta invariata dopo la prima lezione svolta');
    return rpc(actor,'edit',{id:p.id,version:input.version,plan:next.plan,appointments:appointmentsFor(next,s.appointments.filter(a=>a.notes?.includes(tag(p))))});
   }
