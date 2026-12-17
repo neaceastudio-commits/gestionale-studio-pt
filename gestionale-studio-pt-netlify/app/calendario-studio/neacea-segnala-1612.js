@@ -128,7 +128,7 @@ function visualizza(p,img,w){
  img.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();img.click()}}
  pane.append(img);p.append(zoomBtn,pane)
 }
-const viste={
+const viste={Dashboard:{home:'Dashboard'},Cruscotto:{home:'Cruscotto'},Preventivi:{home:'Preventivi'},Acquisizione:{home:'Acquisizione'},Gestionale:{home:'Coaching gestionale'},
  PT:{summaryView:'Riepilogo',clientsView:'Clienti',monitorView:'Monitoraggio',programsView:'Programmi',apEditorView:'Editor programmi',templatesView:'Archivio',trashView:'Cestino',builderView:'Compilazione',sheetView:'Usa scheda',gripView:'Hand Grip',libraryView:'Esercizi'},
  Suite:{home:'Home',dashboard:'Nutrizione',checkin:'Check-in',storico:'Progressi',foto:'Foto e consenso',messaggi:'Messaggi',profile:'Profilo',calendar:'Calendario',pt:'Personal',coach:'Coaching'},
  Coaching:{diario:'Oggi',scheda:'Scheda',progressi:'Progressi',profilo:'Profilo'},
@@ -166,10 +166,10 @@ function monta(host,app,post,direzione=false){
  const r=host.attachShadow({mode:'open'})
  r.innerHTML=`<style>
  :host{font:16px/1.45 system-ui;color:#153f3d;display:block}*{box-sizing:border-box}button,select,textarea{font:inherit;border:1px solid #aac4c1;border-radius:12px;padding:11px;width:100%;margin:5px 0;background:white;color:inherit}button{background:#103d3c;color:white;font-weight:650;cursor:pointer}button:disabled{opacity:.55}textarea{min-height:96px;resize:vertical}small{display:block;color:#46645f}article{padding:14px 0;border-top:1px solid #cdded9;overflow-wrap:anywhere}p{white-space:pre-wrap}h2{font-size:21px;margin:10px 0}form{margin:12px 0}details[open]{overflow:visible}#preview img{cursor:zoom-in}summary{font-size:14px}details{background:#fff;border:1px solid #c8dcd7;border-radius:18px;padding:16px}summary{cursor:pointer;font-weight:700}output{color:#175649;font-weight:600}</style>
- <button type="button" id="report">Segnala problema</button><details><summary></summary><h2></h2><form><label>Categoria<select required><option value="" disabled selected>Scegli una categoria</option></select></label><div id="preview"></div><label>Note<textarea required maxlength="1000" placeholder="Descrivi il passaggio, senza nomi, dati sanitari o codici."></textarea></label><small>Controlla l’eventuale anteprima. Non scrivere dati personali nella nota.</small><button>Invia segnalazione</button></form><output role="status"></output><h2>Storico</h2><section></section></details>`
+ <button type="button" id="report">Feedback e suggerimenti</button><details><summary></summary><h2></h2><form><label>Categoria<select required><option value="" disabled selected>Scegli una categoria</option></select></label><div id="preview"></div><label>Note<textarea required maxlength="1000" placeholder="Descrivi il passaggio, senza nomi, dati sanitari o codici."></textarea></label><small>Controlla l’eventuale anteprima. Non scrivere dati personali nella nota.</small><button>Invia feedback</button></form><output role="status"></output><h2>Storico</h2><section></section></details>`
  const q=s=>r.querySelector(s), box=q('details'),form=q('form'),out=q('output'),list=q('section')
  const add=(parent,tag,t)=>{const e=document.createElement(tag);e.textContent=t;parent.append(e);return e}
- q('summary').textContent=direzione?'Segnalazioni ricevute':'Segnala o suggerisci'
+ q('summary').textContent=direzione?'Segnalazioni ricevute':'Feedback e suggerimenti'
  form.hidden=direzione
  if(direzione){q('summary').hidden=true;q('h2').hidden=true;box.style.cssText='border:0;padding:0'}
  tipi.forEach((t,i)=>add(q('select'),'option',['Anomalia o malfunzionamento','Miglioria','Note','Altro'][i]).value=t)
@@ -272,7 +272,7 @@ const style=document.createElement('style')
 style.textContent='[data-report-slot]{display:inline-flex;flex:none;vertical-align:middle}[data-report-slot][hidden]{display:none!important}#app .topbar-right:has([data-report-slot]){display:flex;align-items:center;gap:6px;flex:none}.pt-help-actions:has([data-report-slot]){flex-wrap:wrap;justify-content:flex-end}.calendar-wordmark:has([data-report-slot]){flex-wrap:wrap;row-gap:4px}@media(max-width:430px){.calendar-wordmark:has([data-report-slot]){gap:4px}.calendar-wordmark:has([data-report-slot]) .topbar-brand{font-size:13px}}@media(max-width:375px){.calendar-wordmark:has([data-report-slot]) .topbar-brand{display:none}}@media(max-width:720px){.calendar-wordmark:has([data-report-slot]) .topbar-sub{display:none}.pt-help-actions .user-chip{max-width:36vw;overflow:hidden}.pt-help-actions #currentPtName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}'
 document.head.append(style)
 const root=wrap.attachShadow({mode:'open'})
-root.innerHTML=`<style>button{font:600 13px system-ui;cursor:pointer;border:1px solid #d6e5e3;border-radius:20px;padding:8px 12px;background:#103d3c;color:white}#feedback{position:fixed;left:0;top:0;width:100%;height:var(--segnala-h);padding:env(safe-area-inset-top,0px) 6px 0;border-radius:0;z-index:150;box-shadow:0 2px 6px #0002}dialog{border:none;border-radius:20px;padding:14px;box-sizing:border-box;width:min(840px,96vw);overflow:auto;overscroll-behavior:contain;max-height:85dvh;color:#103d3c}dialog::backdrop{background:#07262777}header{display:flex;justify-content:space-between;font:600 17px system-ui;align-items:center;margin-bottom:10px}</style><button id="feedback" type="button" hidden>Segnala un problema, una nota o un suggerimento</button><dialog><header><span>Segnalazioni</span><button type="button">Chiudi</button></header><div></div></dialog>`
+root.innerHTML=`<style>button{font:600 13px system-ui;cursor:pointer;border:1px solid #d6e5e3;border-radius:20px;padding:8px 12px;background:#103d3c;color:white}#feedback{position:fixed;left:0;top:0;width:100%;height:var(--segnala-h);padding:env(safe-area-inset-top,0px) 6px 0;border-radius:0;z-index:150;box-shadow:0 2px 6px #0002}dialog{border:none;border-radius:20px;padding:14px;box-sizing:border-box;width:min(840px,96vw);overflow:auto;overscroll-behavior:contain;max-height:85dvh;color:#103d3c}dialog::backdrop{background:#07262777}header{display:flex;justify-content:space-between;font:600 17px system-ui;align-items:center;margin-bottom:10px}</style><button id="feedback" type="button" hidden>Feedback e suggerimenti</button><dialog><header><span>Feedback e suggerimenti</span><button type="button">Chiudi</button></header><div></div></dialog>`
 const button=root.querySelector('#feedback'),modal=root.querySelector('dialog'),area=modal.querySelector('div')
 let stop,original
 modal.querySelector('button').onclick=()=>modal.close()
@@ -280,6 +280,8 @@ function clean(){stop?.();stop=null;original=null;area.replaceChildren()}
 modal.onclose=()=>{if(!modal.open)clean()}
 function show(admin){
  if(modal.open)return
+ modal.querySelector('header span').textContent=admin?'Feedback ricevuti':button.title
+ modal.setAttribute('aria-label',modal.querySelector('header span').textContent)
  clean()
  const t=session()
  if(!t||!posizione(app))return
@@ -302,8 +304,11 @@ const slot=document.createElement('span')
 slot.dataset.reportSlot='';slot.dataset.segnalaUi=''
 const sr=slot.attachShadow({mode:'open'})
 sr.innerHTML='<style>button{display:flex;align-items:center;gap:5px;border:1px solid #ffffff80;border-radius:22px;background:#effbf7;color:#103d3c;cursor:pointer;padding:0 10px;height:36px;font:650 13px system-ui}button[hidden]{display:none}button:active{background:#cbede4}@media(max-width:430px){button{padding:0 7px;font-size:12px}svg{display:none}}</style>'
-button.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18l-2 4V6a3 3 0 013-3h12a3 3 0 013 3v9a3 3 0 01-3 3zM8 9h8M8 13h5"/></svg>Segnala'
-button.title='Segnala un problema, una nota o un suggerimento';sr.append(button)
+button.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18l-2 4V6a3 3 0 013-3h12a3 3 0 013 3v9a3 3 0 01-3 3zM8 9h8M8 13h5"/></svg><span>Feedback e suggerimenti</span>'
+button.title='Feedback e suggerimenti';button.setAttribute('aria-label',button.title);modal.setAttribute('aria-label',button.title);sr.append(button)
+ const short=document.createElement('style')
+ short.textContent='button{max-width:126px;line-height:1.04;font-size:12px;padding:0 7px}button svg{flex:none}@media(max-width:720px){button{max-width:99px;font-size:11.5px}button svg{display:none}}'
+ sr.append(short)
 button.onclick=()=>show(false)
 let owner,last,allowed=false
 async function verifyOwner(t){
@@ -329,7 +334,7 @@ function update(){
  if(original&&t!==original)modal.close()
 }
 let waiting=false
-const observer=new MutationObserver(()=>{if(!waiting){waiting=true;requestAnimationFrame(()=>{waiting=false;update()})}})
+const observer=new MutationObserver(()=>{if(!waiting){waiting=true;queueMicrotask(()=>{waiting=false;update()})}})
 observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','inert','hidden','aria-current']})
 addEventListener('storage',update);addEventListener('pageshow',update);addEventListener('pagehide',()=>{modal.close();clean()})
 update()
