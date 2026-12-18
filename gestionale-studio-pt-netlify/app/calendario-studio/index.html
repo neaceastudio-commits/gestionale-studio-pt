@@ -5,45 +5,58 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>NEACEA — Calendario Gestionale</title>
   <link rel="stylesheet" href="css/base.css?v=29">
-  <link rel="stylesheet" href="css/layout.css?v=30">
-  <link rel="stylesheet" href="css/calendar.css?v=20261030-shared">
+  <link rel="stylesheet" href="css/layout.css?v=20261207-agenda&responsive=20261207-day-layout&help=20261210">
+  <link rel="stylesheet" href="css/calendar.css?v=20261030-shared&studio-agenda=20261207&fixed-schedule=20261209">
   <link rel="stylesheet" href="css/clients-fix.css?v=30">
-  <link rel="stylesheet" href="css/ui-fixes.css?v=20261105-alert-guide&recovery=20261106&lessons=20261120">
+  <link rel="stylesheet" href="css/ui-fixes.css?groups=20261206&v=20261105-alert-guide&recovery=20261106&lessons=20261120">
   <link rel="stylesheet" href="css/pt-availability-overview.css?v=20261013stable">
   <link rel="stylesheet" href="css/apple-calendar.css?v=1">
   <link rel="stylesheet" href="css/calendar-audit-view.css?v=1">
+  <link rel="stylesheet" href="css/calendar-agent.css?v=20261130-gestione-v2">
 <link rel="stylesheet" href="css/pt-trainer-payments.css?v=20261009">
 <link rel="stylesheet" href="css/expected-renewals.css?v=1">
 <link rel="stylesheet" href="css/client-journey.css?v=4">
 <link rel="stylesheet" href="css/package-schedule.css?v=20261112&patch=join">
-</head>
-<body>
+<link rel="stylesheet" href="css/birthdays.css?v=20261127">
+<link rel="stylesheet" href="css/context-help.css?v=1">
+<script defer src="js/context-help.js?v=1"></script>
+<script defer src="js/calendar-help.js?v=1"></script>
+<link rel="stylesheet" href="css/studio.css?v=1">
+<link rel="stylesheet" href="/stampa-a417.css"><script defer src="/stampa-a417.js"></script></head>
+<body class="studio">
 
 <!-- ── TOPBAR ──────────────────────────────────── -->
 <div class="topbar">
-  <span class="topbar-brand">Neacea</span>
-  <div class="topbar-divider"></div>
-  <span class="topbar-sub">Calendario</span>
-  <div class="topbar-divider"></div>
-
-  <div class="topbar-tabs" inert>
-    <button class="topbar-tab active" data-view="dashboard">◻ Dashboard</button>
-    <button class="topbar-tab" data-view="day">📋 Giorno</button>
-    <button class="topbar-tab" data-view="week">🗓 Settimana</button>
-    <button class="topbar-tab" data-view="room">📊 Sale</button>
-    <button class="topbar-tab" data-view="availability">⏱ Disponibilità</button>
-    <button class="topbar-tab" data-view="situation">★ Situazione clienti</button>
-    <button class="topbar-tab" data-view="clients">👤 Clienti</button>
-    <button class="topbar-tab" data-view="operators">👥 Staff</button>
-    <button class="topbar-tab" data-view="messaggi" id="messages-tab" hidden>Messaggi</button>
+  <div class="calendar-wordmark">
+    <img class="studio-logo" src="marchio.svg" alt="NEACEA"><span class="topbar-brand">NEACEA</span>
+    <span class="topbar-sub">Calendario</span>
+    <button class="neacea-help-trigger" type="button" data-neacea-help aria-haspopup="dialog"><span aria-hidden="true">?</span> Aiuto</button>
   </div>
 
-  <div class="topbar-right" inert>
-    <button id="expected-renewals-button" hidden class="topbar-btn" onclick="ExpectedRenewals.open()">Rinnovi previsti</button>
-    <span id="topbar-clock" style="font-size:11px;color:rgba(255,255,255,.5);font-weight:600"></span>
-    <button class="topbar-btn apple-calendar-topbar" onclick="App.openAppleCalendar()"> Apple Calendar</button>
-    <button class="topbar-btn primary" onclick="App.openNewAppointment()">+ Appuntamento</button>
-  </div>
+  <nav class="topbar-tabs" aria-label="Sezioni Calendario Studio" inert>
+    <span class="studio-group">Agenda</span>
+    <button class="topbar-tab active" type="button" data-view="dashboard" aria-current="page"><svg aria-hidden="true" class="studio-icon" viewBox="0 0 24 24"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg>Riepilogo<small aria-hidden="true">La giornata di oggi</small></button>
+    <button class="topbar-tab" type="button" data-view="day"><svg aria-hidden="true" class="studio-icon" viewBox="0 0 24 24"><path d="M4 5h16v16H4z M8 3v4m8-4v4M4 10h16 M9 15h6"/></svg>Giorno<small aria-hidden="true">Orari e sedute</small></button>
+    <button class="topbar-tab" type="button" data-view="week"><svg aria-hidden="true" class="studio-icon" viewBox="0 0 24 24"><path d="M3 5h18v15H3z M3 10h18 M9 10v10 M15 10v10 M8 3v4 M16 3v4"/></svg>Settimana<small aria-hidden="true">Agenda settimanale</small></button>
+    <button class="topbar-tab" type="button" data-view="clients"><svg aria-hidden="true" class="studio-icon" viewBox="0 0 24 24"><path d="M3 21v-2a6 6 0 0 1 12 0v2 M9 3a4 4 0 1 0 .01 0 M16 4a4 4 0 0 1 0 7 M17 14q4 1 4 6"/></svg>Clienti<small aria-hidden="true">Profili e pacchetti</small></button>
+    <button class="topbar-tab calendar-more-toggle" id="calendarMore" type="button" aria-expanded="false" aria-controls="calendarMorePanel">Altro</button>
+    <div class="calendar-more-panel" id="calendarMorePanel">
+      <div class="calendar-other-views"><span class="studio-group">Studio</span>
+        <button class="topbar-tab" type="button" data-view="room"><svg aria-hidden="true" class="studio-icon" viewBox="0 0 24 24"><path d="M3 20h18 M5 16v-6h3v6z M11 16V4h3v12z M17 16V7h3v9z"/></svg>Sale<small aria-hidden="true">Capienza delle sale</small></button>
+        <button class="topbar-tab" type="button" data-view="availability"><svg aria-hidden="true" class="studio-icon" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 .01 0 M12 6v6l4 2"/></svg>Disponibilità<small aria-hidden="true">Orari dei trainer</small></button>
+        <button class="topbar-tab" type="button" data-view="situation"><svg aria-hidden="true" class="studio-icon" viewBox="0 0 24 24"><path d="M5 4h14v17H5z M9 2h6v4H9z M8 12l3 3 5-6"/></svg>Situazione clienti<small aria-hidden="true">Percorsi e continuità</small></button>
+        <button class="topbar-tab" type="button" data-view="operators"><svg aria-hidden="true" class="studio-icon" viewBox="0 0 24 24"><path d="M4 21v-3a8 6 0 0 1 16 0v3 M12 3a4 4 0 1 0 .01 0 M12 16v4"/></svg>Staff<small aria-hidden="true">Team dello studio</small></button>
+        <button class="topbar-tab" type="button" data-view="messaggi" id="messages-tab" hidden><svg aria-hidden="true" class="studio-icon" viewBox="0 0 24 24"><path d="M3 4h18v13H9l-6 4z M7 9h10 M7 13h6"/></svg>Messaggi<small aria-hidden="true">Comunicazioni</small></button>
+      </div>
+      <div class="topbar-right" inert><span class="studio-group">Strumenti</span>
+        <button id="calendar-agent-button" type="button" class="topbar-btn" hidden>Agente AI</button>
+        <button id="expected-renewals-button" hidden class="topbar-btn" onclick="ExpectedRenewals.open()">Rinnovi previsti</button>
+        <span id="topbar-clock"></span>
+        <button class="topbar-btn apple-calendar-topbar" onclick="App.openAppleCalendar()">Apple Calendar</button>
+      </div>
+    </div>
+    <button class="topbar-btn primary calendar-create" type="button" onclick="App.openNewAppointment()">+ Appuntamento</button>
+  </nav>
 </div>
 
 <!-- ── MAIN ──────────────────────────────────────── -->
@@ -86,6 +99,34 @@
 <!-- ── TOAST ────────────────────────────────────── -->
 <div id="toast-area"></div>
 
+<dialog id="calendar-agent-dialog" aria-labelledby="calendar-agent-title">
+  <header>
+    <h2 id="calendar-agent-title">Agente AI del Calendario</h2>
+    <button id="calendar-agent-close" type="button" class="modal-close" aria-label="Chiudi la chat">×</button>
+  </header>
+  <p id="calendar-agent-environment" hidden><strong>Anteprima · dati fittizi</strong> <a href="https://calendario.neacea.com/" target="_blank" rel="noopener noreferrer">Apri il Calendario ufficiale</a></p>
+  <div id="calendar-agent-messages" role="log" aria-label="Conversazione"></div>
+  <section id="calendar-agent-review" aria-labelledby="calendar-agent-review-title" hidden>
+    <h3 id="calendar-agent-review-title">Riepilogo proposta</h3>
+    <dl id="calendar-agent-review-fields"></dl>
+    <div class="calendar-agent-actions">
+      <button id="calendar-agent-preview" class="btn" type="button" hidden>Anteprima stile</button>
+      <button id="calendar-agent-confirm" class="btn-primary" type="button">Conferma</button>
+      <button id="calendar-agent-discard" class="btn" type="button">Scarta proposta</button>
+    </div>
+    <p id="calendar-agent-style-sample" hidden><span class="calendar-agent-style-number"></span></p>
+  </section>
+  <form id="calendar-agent-form">
+    <label for="calendar-agent-message">Messaggio</label>
+    <textarea id="calendar-agent-message" rows="2" maxlength="1200" placeholder="Quanti clienti ci sono nel Calendario?" required></textarea>
+    <div class="calendar-agent-actions">
+      <button type="submit" class="btn-primary">Invia</button>
+      <button id="calendar-agent-new" type="button" class="topbar-btn">Nuova conversazione</button>
+    </div>
+    <p id="calendar-agent-status" role="status"></p>
+  </form>
+</dialog>
+
 <!-- ── SCRIPTS ──────────────────────────────────── -->
 <script src="studio-session.js?v=20261124" data-studio-app="calendario"></script>
 <script src="/studio-private-data.js?v=20261117"></script>
@@ -96,34 +137,37 @@
 <script src="js/config.js?v=29"></script>
 <script src="js/calendar-flex.js?v=20261021-save-timeout"></script>
 <script src="js/state.js?v=30&packages=20261119"></script>
-<script src="js/supabase.js?v=20261111-package-suspension-v1&patch=20261116-cycle-sequence&startup=20261119&packages=20261119"></script>
+<script src="js/supabase.js?pt-transfer=20261128&v=20261111-package-suspension-v1&patch=20261116-cycle-sequence&startup=20261119&packages=20261119&birthdays=20261127&pt-format=20261206"></script>
 <script src="js/package-ledger.js?v=20261120-legacy-cycle"></script>
 <script src="js/shared-finance.js?v=20261030a"></script>
 <script src="js/pt-session-model.js?v=20261013forecast"></script>
 <script src="js/pt-hours-report.js?v=20261013r"></script>
-<script src="js/services.js?v=20261013fix&recovery=20261106&startup=20261119"></script>
-<script src="js/calendar.js?v=20261116-renewal-edit&startup=20261119&packages=20261119"></script>
-<script src="js/clients.js?sequence=20261116&v=20261112-pair-reactivation&startup=20261119&packages=20261119"></script>
-<script src="js/operators.js?v=31"></script>
+<script src="js/services.js?v=20261013fix&recovery=20261106&startup=20261119&studio-agenda=20261207&i061=20261218"></script>
+<script src="js/birthdays.js?v=20261127"></script>
+<script src="js/calendar.js?orari=1512&studio-ui=1&birthdays=20261127&v=20261116-renewal-edit&startup=20261119&packages=20261119&agenda=20261207&responsive=20261207&studio-agenda=20261207&fixed-schedule=20261209&pt-view=1312b&renewals=1612"></script>
+<script src="js/calendar-client-directory.js?v=20261130"></script>
+<script src="js/clients.js?sales=1&groups=20261206&sequence=20261116&v=20261112-pair-reactivation&startup=20261119&packages=20261119&history=20261130&agenda=20261207&consent-registry=20261211"></script>
+<script src="js/operators.js?birthdays=20261127&v=31&responsive=20261207"></script>
 <script src="js/sheets.js?v=30"></script>
-<script src="js/calendar-audit-view.js?v=20261012a"></script>
-<script src="js/calendar-audit.js?v=20261111-package-suspension-v1&finance=20261030&startup=20261119&studio=20261124"></script>
+<script src="js/calendar-audit-view.js?orari=1512&v=20261012a"></script>
+<script src="js/calendar-audit.js?pt-transfer=20261128&v=20261111-package-suspension-v1&finance=20261030&startup=20261119&studio=20261124&agent=20261130&studio-agenda=20261207&fixed-schedule=20261209&pt-view=1312b"></script>
+<script src="js/calendar-agent.js?orari=1512&v=20261130-gestione-v2"></script>
 <script src="js/pt-session-correction.js?v=1"></script>
 <script src="js/pt-trainer-payments.js?v=20261013audit"></script>
-<script src="js/pt-pair-sessions.js?v=20261111-solo-recovery&patch=20261112-join"></script>
+<script src="js/pt-pair-sessions.js?v=20261111-solo-recovery&patch=20261112-join&i061=20261218"></script>
 <script src="js/client-journey-scoring.js?v=3"></script>
 <script src="js/client-journey-model.js?v=4"></script>
 <script src="js/client-journey.js?v=4"></script>
-<script src="js/package-schedule.js?v=20261112"></script>
-<script src="js/client-reactivation.js?v=20261112"></script>
-<script src="js/app.js?v=20261116-cycle-sequence&patch=20261117-messages&startup=20261119&packages=20261119&lessons=20261120&studio=20261124"></script>
+<script src="js/package-schedule.js?v=20261112&pt-format=20261206"></script>
+<script src="js/client-reactivation.js?v=20261112&pt-format=20261206"></script>
+<script src="js/app.js?orari=1512&pt-transfer=20261128&birthdays=20261127&v=20261116-cycle-sequence&patch=20261117-messages&startup=20261119&packages=20261119&lessons=20261120&studio=20261124&pt-format=20261206&handoff=20261207&responsive=20261207&studio-agenda=20261207&help=20261210"></script>
 <script src="js/expected-renewals.js?v=20261116-cycle-sequence"></script>
 <script src="js/whatsapp-agenda.js?v=1"></script>
 <script src="js/apple-calendar.js?v=20261012a"></script>
 <script src="js/apple-operativo.js?v=1"></script>
 <script src="js/nutrition-fixes.js?v=29"></script>
 <script src="js/session-fixes.js?v=31"></script>
-<script src="js/pt-availability-overview.js?v=20261013stable"></script>
+<script src="js/pt-availability-overview.js?v=20261013stable&responsive=20261207"></script>
 
 <script>
   // Orologio topbar
@@ -136,7 +180,25 @@
   }
   updateClock();
   setInterval(updateClock, 30000);
+
+  const calendarMenu = document.getElementById('calendarMore');
+  const calendarMenuPanel = document.getElementById('calendarMorePanel');
+  calendarMenu.addEventListener('click', () => {
+    calendarMenu.setAttribute('aria-expanded', calendarMenu.getAttribute('aria-expanded') !== 'true');
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || calendarMenu.getAttribute('aria-expanded') !== 'true') return;
+    calendarMenu.setAttribute('aria-expanded', 'false');
+    calendarMenu.focus();
+  });
+  document.addEventListener('click', event => {
+    if (calendarMenu.contains(event.target) || calendarMenu.getAttribute('aria-expanded') !== 'true') return;
+    const menuAction = event.target.closest('button');
+    if (calendarMenuPanel.contains(event.target) && !menuAction) return;
+    calendarMenu.setAttribute('aria-expanded', 'false');
+    if (calendarMenuPanel.contains(menuAction) && !document.querySelector('.modal-overlay.open, .modal-overlay.active, dialog[open]')) calendarMenu.focus();
+  });
 </script>
 <script src="js/whatsapp-messages-launcher.js?v=1"></script>
-</body>
+<script defer src="/neacea-segnala-1612.js"></script></body>
 </html>

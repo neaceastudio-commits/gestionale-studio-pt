@@ -118,26 +118,26 @@ async function runConsentPage(search) {
     },
   };
 
-  async function fetchMock(url) {
-    calls.push(url);
-    let data = [];
-    if (url.includes('/clients?')) data = [client];
-    else if (url.includes('/operators?')) data = [{ id: 'pt_1', nome: 'Paolo', cognome: 'Trainer' }];
-    else if (url.includes('/acquisizioni?')) data = [acquisition];
-    else if (url.includes('/consensi_cliente?')) data = [consent];
-    return {
-      ok: true,
-      status: 200,
-      async json() { return data; },
-      async text() { return JSON.stringify(data); },
-    };
-  }
+  let sessionVerified = false;
+  const privateData = {
+    async requireLogin() { sessionVerified = true; },
+    async read(table, query) {
+      if (!sessionVerified) throw new Error('Dati richiesti prima di verificare la sessione');
+      calls.push('/' + table + query);
+      if (table === 'clients') return [client];
+      if (table === 'operators') return [{ id: 'pt_1', nome: 'Paolo', cognome: 'Trainer' }];
+      if (table === 'acquisizioni') return [acquisition];
+      if (table === 'consensi_cliente') return [consent];
+      throw new Error('Tabella inattesa: ' + table);
+    },
+  };
 
   const context = {
     console,
-    fetch: fetchMock,
+    window: { NeaceaPrivateData: privateData },
+    fetch() { throw new Error('Richiesta diretta dal modulo di stampa'); },
     URLSearchParams,
-    location: { search },
+    location: { search, origin: 'https://calendario.neacea.com' },
     document: {
       getElementById: getElement,
       querySelector(selector) {

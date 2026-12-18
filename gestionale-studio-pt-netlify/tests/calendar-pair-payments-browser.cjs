@@ -11,7 +11,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   if(u.pathname.endsWith('whatsapp-agenda'))return route.fulfill({status:403,json:{error:'disabled'}});
   if(u.pathname.endsWith('calendar-runtime'))return route.fulfill({json:{CALENDAR_FLEX_MODE:true}});
   if(u.pathname.endsWith('apple-caldav-link'))return route.fulfill({json:{eligible:false}});
-  if(u.pathname.endsWith('calendar-activity')){const data=req.postDataJSON();if(data.operation==='session')return route.fulfill({json:{actor:{id:'staff_1',role:'owner'}}});writes.push(data);
+  if(u.pathname.endsWith('calendar-activity')){const data=req.postDataJSON();if (data.operation === 'fixed_schedule_variations') return route.fulfill({ json: { variations: [] } });
+        if(data.operation==='session')return route.fulfill({json:{actor:{id:'staff_1',role:'owner'}}});writes.push(data);
    if(fail)return route.fulfill({status:409,json:{error:'TEST: dati cambiati'}});
    if(data.operation==='save_pair_client'){const c=data.payload.client;Object.assign(clients[0],c);Object.assign(clients[1],{pt_partner_id:'a',package_types:['PT 1:2']});return route.fulfill({json:clients});}
    if(data.operation==='pt_payments'){const p=data.payload;if(p.action==='register'){if(!payments.some(x=>x.id===p.id))payments.push({...p});}if(p.action==='void')Object.assign(payments.find(x=>x.id===p.id),{voided_at:'2026-10-09',void_reason:p.reason});return route.fulfill({json:{payments}});}

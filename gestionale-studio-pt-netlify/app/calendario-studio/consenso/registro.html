@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Registro consensi PT · NEACEA</title>
+  <style>
+    :root{font:16px/1.5 system-ui,sans-serif;color:#142635;background:#f4f6f7}
+    *{box-sizing:border-box}
+    body{margin:0}
+    main{max-width:68rem;margin:auto;padding:clamp(1rem,4vw,3rem)}
+    h1{font-size:clamp(1.7rem,4vw,2.4rem);line-height:1.15;margin:1rem 0 .45rem}
+    p{margin:.5rem 0}
+    a{color:#145c63}
+    button,input,select{font:inherit}
+    button,input,select,.button{border:1px solid #9aadb3;border-radius:.45rem;background:white;color:#142635;padding:.45rem .7rem;max-width:100%}
+    button,.button,select{cursor:pointer}
+    button.primary{background:#145c63;border-color:#145c63;color:white}
+    button:disabled{opacity:.6;cursor:wait}
+    .filters{display:flex;flex-wrap:wrap;gap:1rem;margin:1.4rem 0 1rem}
+    label{display:grid;gap:.22rem}
+    ul{list-style:none;padding:0}
+    li{border:1px solid #d5dfe2;background:#fff;border-radius:.65rem;margin:.5rem 0;padding:.8rem 1rem}
+    li div,form{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem 1rem}
+    li strong{font-size:1.07rem}
+    .actions{margin-top:.55rem}
+    .actions a{white-space:nowrap}
+    form{align-items:end;margin-top:.7rem}
+    .muted{color:#4b6069}
+    #status[data-error="true"]{color:#a32222}
+    [hidden]{display:none!important}
+  </style>
+</head>
+<body>
+  <main>
+    <a href="../">Torna al Calendario</a>
+    <h1>Registro consensi PT</h1>
+    <p class="muted">Dopo aver raccolto una firma su carta, registra qui la data indicata sul documento.</p>
+    <div id="filters" class="filters" hidden>
+      <label>Stato
+        <select id="view">
+          <option value="">Scegli una vista</option>
+          <option value="pending">Da firmare · clienti attivi</option>
+          <option value="online">Compilati online</option>
+          <option value="paper">Firmati su carta</option>
+          <option value="review">Moduli da verificare</option>
+        </select>
+      </label>
+      <label>Cerca cliente <input type="search" id="search" disabled></label>
+    </div>
+    <p id="status" role="status">Verifica dell’accesso…</p>
+    <p id="login" hidden><a href="registro.html#accesso-studio" id="login-link">Riapri con l’accesso Studio</a></p>
+    <ul id="results"></ul>
+  </main>
+  <script src="../studio-session.js?v=20261124" data-studio-app="calendario"></script>
+  <script src="registro.js?v=20261211"></script>
+</body>
+</html>

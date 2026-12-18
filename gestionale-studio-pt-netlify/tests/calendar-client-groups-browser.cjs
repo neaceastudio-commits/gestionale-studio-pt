@@ -20,9 +20,14 @@ const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:
     if(reject||c.client_group!==b.payload.expectedGroup)return route.fulfill({status:409,json:{error:'Conflitto: riprova'}});
     writes.push(b);c.client_group=b.payload.group;return route.fulfill({json:c});
    }
-   if(b.operation==='client'){
-    writes.push(b);const patch=b.payload.rows[0];assert.deepEqual(Object.keys(patch).sort(),['id','notes','pt_assegnato']);
-    const c=clients.find(c=>c.id===patch.id);Object.assign(c,patch);return route.fulfill({json:[c]});
+   if(b.operation==='client_transfer'){
+    const c=clients.find(client=>client.id===b.payload.clientId);
+    if(b.payload.action==='status')return route.fulfill({json:{status:'none'}});
+    assert.equal(b.payload.action,'schedule');
+    assert.equal(b.payload.previousTrainerId,c.pt_assegnato);
+    assert.ok(b.payload.effectiveDate&&b.payload.requestId);
+    writes.push(b);c.pt_assegnato=b.payload.trainerId;
+    return route.fulfill({json:{status:'applied',moved:0,preserved:0}});
    }
    return route.fulfill({json:[]});
   }

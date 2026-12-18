@@ -115,3 +115,18 @@ ramo di rilascio. `git diff --check` superato. Prossimo passo operativo:
 ricaricare una volta le pagine già aperte per caricare anche il nuovo avviso;
 il server respinge già i loro salvataggi precedenti. Per i prossimi rilasci
 mantenere la prova di rifiuto della revisione sostituita.
+
+## Correzione Incassi — 30 novembre 2026
+
+Il Calendario pubblicato inviava la revisione del trasferimento PT anche per
+Incassi. Il servizio Incassi richiedeva la precedente revisione del pacchetto.
+Rispondeva 409 ed emetteva `CALENDAR_RELOAD_REQUIRED` con la pagina aggiornata.
+Il browser sospendeva quindi anche i salvataggi successivi della scheda.
+
+Entrambi gli ingressi server usano ora `calendar-write-revision.cjs`.
+La sessione del Calendario continua a comunicare il valore al browser. Gli
+Incassi rispondono con la revisione attesa in caso di incompatibilità.
+La prova SQL usa la revisione del browser e verifica salvataggio, rilettura e
+rifiuto della revisione precedente. Il collaudo Chromium apre Incassi, salva
+quote sintetiche e poi salva nel Calendario senza l’avviso. Le prove delle
+bozze e delle pagine incompatibili mantengono il blocco prima delle scritture.

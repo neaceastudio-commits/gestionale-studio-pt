@@ -62,7 +62,8 @@ test('lesson management separates current, next, and closed packages without hid
     }
     if (url.pathname.endsWith('/calendar-activity')) {
       const input = request.postDataJSON();
-      if (input.operation === 'session') return route.fulfill({ json: { actor } });
+      if (input.operation === 'fixed_schedule_variations') return route.fulfill({ json: { variations: [] } });
+        if (input.operation === 'session') return route.fulfill({ json: { actor } });
       if (input.operation === 'expected_renewals' && input.payload?.action === 'list') {
         return route.fulfill({ json: { proposals: [], unresolved: [] } });
       }
@@ -126,7 +127,15 @@ test('lesson management separates current, next, and closed packages without hid
 
   await page.setViewportSize({ width: 390, height: 844 });
   assert.ok(await history.isVisible());
-  assert.ok(await currentRows.locator('..').evaluate(scroll => scroll.scrollWidth > scroll.clientWidth));
+  assert.ok(await currentRows.evaluate(table => {
+    const container = table.parentElement;
+    const { left, right } = container.getBoundingClientRect();
+    const controls = table.querySelectorAll('input, select, .package-row-actions button');
+    return container.scrollWidth <= container.clientWidth + 1 && [...controls].every(control => {
+      const bounds = control.getBoundingClientRect();
+      return bounds.left >= left - 1 && bounds.right <= right + 1;
+    });
+  }), 'mobile lesson actions and fields fit without horizontal scrolling');
   await modal.getByRole('button', { name: /Pagamenti.*saldo/ }).click();
   assert.equal(await history.isVisible(), false);
   await modal.getByRole('button', { name: /Lezioni.*Calendario/ }).click();

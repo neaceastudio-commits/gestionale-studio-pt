@@ -27,7 +27,10 @@ const appointments = [
   { id: 'future-shared', serviceId: 'pt12', clientIds: ['client-1', 'client-2'], operatorId: 'pt-old', date: '2099-07-31', startTime: '11:00', status: 'prenotato' },
   { id: 'completed', serviceId: 'pt11', clientIds: ['client-1'], operatorId: 'pt-old', date: '2099-07-20', startTime: '10:00', status: 'fatto' },
 ];
-const pushed = [];
+const calls = [];
+const toasts = [];
+let pullCount = 0;
+let respond = async () => ({ status: 'pending', effectiveDate: '2099-07-25' });
 let calendarRenders = 0;
 
 const elements = {
@@ -75,20 +78,16 @@ const context = {
   State,
   Services,
   document,
-  window: { location: { search: '' }, addEventListener() {} },
+  window: {
+    location: { search: '' }, addEventListener() {},
+    CalendarAudit: { async call(operation, payload) { calls.push({operation, payload}); return respond(); } },
+  },
+  crypto: require('node:crypto'),
   location: { search: '' },
   URLSearchParams,
   CONFIG: { SHEETS: { enabled: false } },
   SupabaseSync: {
-    async saveAppointmentAtomic(appt, before) {
-      if (!before) throw Error('Transfer requires an optimistic-lock snapshot');
-      pushed.push(`appointment:${appt.id}:${appt.operatorId}`);
-      return { appointment: { ...appt, serverUpdatedAt: 'confirmed' } };
-    },
-    async saveClientAssignment(previous, client) {
-      pushed.push(`client:${client.id}:${client.ptAssegnato}`);
-      return client;
-    },
+    async pullAll() { pullCount += 1; },
   },
   Sheets: { pushClient() {}, pushAppointment() {} },
   Clients: { render() {} },
@@ -104,6 +103,7 @@ const context = {
 vm.createContext(context);
 vm.runInContext(`${appSource}\nglobalThis.TestApp = App;`, context);
 const App = context.TestApp;
+vm.runInContext("UI.showToast = emitToast", Object.assign(context, {emitToast:message=>toasts.push(message)}));
 
 (async () => {
   App.portalPt = {
@@ -115,42 +115,32 @@ const App = context.TestApp;
     accessParam: 'signed',
   };
   await App._transferClient('client-1');
-  assert('Il PT non può trasferire un cliente', pushed.length === 0 && clients[0].ptAssegnato === 'pt-old');
+  assert('Il PT non può trasferire un cliente', calls.length === 0);
 
   App.portalPt.enabled = false;
   await App._transferClient('client-1');
+  assert('L’interfaccia invia un solo trasferimento', calls.length === 1 && calls[0].operation === 'client_transfer');
+  assert('Il server riceve data e referente precedente', calls[0].payload.effectiveDate === '2099-07-25' && calls[0].payload.previousTrainerId === 'pt-old');
+  assert('La programmazione lascia referente e appuntamenti invariati', clients[0].ptAssegnato === 'pt-old' && appointments[0].operatorId === 'pt-old' && pullCount === 0);
+  assert('La conferma indica la programmazione', toasts.at(-1).includes('programmato'));
 
-  assert('Il cliente passa al nuovo PT', clients[0].ptAssegnato === 'pt-new');
-  assert('La seduta futura individuale passa al nuovo PT', appointments.find(item => item.id === 'future-single').operatorId === 'pt-new');
-  assert('La seduta condivisa resta invariata', appointments.find(item => item.id === 'future-shared').operatorId === 'pt-old');
-  assert('Lo storico resta invariato', appointments.find(item => item.id === 'completed').operatorId === 'pt-old');
-  assert('Il trasferimento viene registrato nelle note', clients[0].notes.includes('[TRASFERIMENTO PT'));
-  assert('Il cloud riceve prima la seduta e poi il cliente', pushed[0] === 'appointment:future-single:pt-new' && pushed[1] === 'client:client-1:pt-new');
-  assert('Il calendario viene aggiornato', calendarRenders === 1);
-
-  clients[0] = { ...clients[0], ptAssegnato: 'pt-old' };
-  appointments.find(a => a.id === 'future-single').operatorId = 'pt-old';
-  pushed.length = 0;
-  context.SupabaseSync.saveClientAssignment = async () => ({ error: 'Rifiuto sintetico', status: 409 });
+  respond = async () => ({error:'Risposta non confermata'});
   await App._transferClient('client-1');
-  assert('Un rifiuto non aggiorna il cliente locale', clients[0].ptAssegnato === 'pt-old');
-  assert('Il rollback riguarda solo la seduta confermata', pushed.join('|') === 'appointment:future-single:pt-new|appointment:future-single:pt-old');
-  assert('Un rifiuto non viene presentato come trasferimento completato', calendarRenders === 1);
+  const pendingRequestId = calls.at(-1).payload.requestId;
+  await App._transferClient('client-1');
+  assert('Il tentativo dopo un errore riusa lo stesso identificativo', calls.at(-1).payload.requestId === pendingRequestId);
+  assert('Un errore resta visibile e il calendario non dichiara il trasferimento completato', toasts.at(-1).includes('non confermata') && calendarRenders === 0);
 
   let release;
-  pushed.length = 0;
-  context.SupabaseSync.saveAppointmentAtomic = async (appt, before) => {
-    if (!before) throw Error('Expected snapshot missing');
-    pushed.push(`appointment:${appt.id}:${appt.operatorId}`);
-    await new Promise(resolve => { release = resolve; });
-    return { appointment: appt };
-  };
-  context.SupabaseSync.saveClientAssignment = async (previous, candidate) => candidate;
+  respond = () => new Promise(resolve => { release = resolve; });
+  const countBefore = calls.length;
   const first = App._transferClient('client-1');
   await App._transferClient('client-1');
-  assert('Il doppio clic non duplica il trasferimento', pushed.length === 1);
-  release(); await first;
-  assert('Il trasferimento si sblocca dopo la conferma', !App._clientTransferBusy && clients[0].ptAssegnato === 'pt-new');
+  assert('Il doppio clic non invia due volte il trasferimento', calls.length === countBefore + 1);
+  release({status:'applied',moved:1,preserved:1});
+  await first;
+  assert('Dopo un cambio effettivo, il Calendario rilegge i dati dal server', pullCount === 1 && calendarRenders === 1);
+  assert('L’interfaccia mostra quante sedute sono state preservate', toasts.at(-1).includes('1 conservate'));
 })().catch(error => {
   process.stderr.write(`${error.stack || error}\n`);
   process.exitCode = 1;

@@ -6,6 +6,7 @@ const { test } = require('node:test');
 const Ledger = require('../app/calendario-studio/js/package-ledger');
 const renewals = require('../netlify/functions/lib/expected-renewals');
 const { createHandler } = require('../netlify/functions/calendar-client-finance');
+const calendarRevision = require('../netlify/functions/lib/calendar-write-revision.cjs');
 const { open } = require('./helpers/calendar-recovery-db.cjs');
 
 const start = '2099-10-01';
@@ -110,7 +111,7 @@ test('first split preserves a pending renewal and checks empty cycle identifiers
   });
   const split = payload => handler({
     httpMethod: 'POST',
-    body: JSON.stringify({ calendarRevision: '20261111-package-suspension-v1', action: 'split', clientId: 'a', ...payload }),
+    body: JSON.stringify({ calendarRevision, action: 'split', clientId: 'a', ...payload }),
   });
   const before = await db.client();
   const cycleId = Ledger.currentCycle(Ledger.ensure(ledgerClient(before), cycleMetrics)).id;

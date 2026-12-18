@@ -24,6 +24,7 @@ const acquisitionSource = read('app/acquisizione/index.html');
 const accessFunctionSource = read('netlify/functions/pt-access-email.js');
 const ptAuthSource = read('netlify/functions/lib/pt-auth.js');
 const appleFunctionSource = read('netlify/functions/apple-calendar.js');
+const calendarGateway = read('netlify/functions/lib/calendar-audit-endpoint.js');
 const recordPaymentSource = appSource.slice(
   appSource.indexOf('async _recordPackagePayment(clientId)'),
   appSource.indexOf('async _updatePackageCycleAmount(clientId)')
@@ -73,8 +74,10 @@ const recordPaymentSource = appSource.slice(
   ['Portale usa solo assegnazione esplicita', !portalSource.includes('inferredTrainerId(client.id)')],
   ['Acquisizione assegna solo clienti ancora senza PT', acquisitionSource.includes('if(!currentPt&&p.ptId)patch.pt_assegnato=p.ptId;')],
   ['Trasferimento cliente riservato alla Direzione', appSource.includes('openTransferClient(clientId)') && appSource.includes('if (!App.guardStudioManagement()) return;')],
-  ['Trasferimento aggiorna proprietà e sedute future', appSource.includes('ptAssegnato: newOperator.id') && appSource.includes('SupabaseSync.saveAppointmentAtomic(change.after, change.before)') && appSource.includes('SupabaseSync.saveClientAssignment(currentClient, updatedClient)')],
-  ['Sedute condivise protette dal trasferimento', appSource.includes('appointments.filter(appt => appt.clientIds.length > 1)')],
+  ['Trasferimento delegato a un’operazione tracciata', appSource.includes("CalendarAudit.call('client_transfer', { ...payload, requestId: App._clientTransferRequest.id })") && calendarGateway.includes("db('rpc/calendar_pt_client_transfer'")],
+  ['Istruzioni indicano l’assegnazione della seduta al sostituto', appSource.includes('Per una sostituzione, assegna la seduta al PT che la svolgerà.')],
+  ['Anteprima distingue le prenotazioni da verificare dal totale confermato', appSource.includes('Prenotazioni individuali del referente da verificare:') && appSource.includes('Il totale effettivo è confermato dal server alla decorrenza.')],
+  ['Anteprima del trasferimento limitata alle sedute individuali del referente', appSource.includes("appt.date >= fromDate") && appSource.includes("appt.status === 'prenotato'") && appSource.includes('appt.clientIds.length === 1 && appt.operatorId && appt.operatorId === previousTrainerId')],
   ['Comando trasferimento nascosto ai PT', clientsSource.includes("ptMode ? '' : `<button class=\"btn-icon-sm\" title=\"Trasferisci cliente a un altro PT\"")],
   ['Riepiloghi clienti contenuti nelle proprie colonne', clientsSource.includes('data-table client-data-table') && uiFixesSource.includes('.client-data-table .session-mini') && uiFixesSource.includes('white-space: normal;')],
   ['Token PT firmato', ptAuthSource.includes('function signAccessToken') && accessFunctionSource.includes("require('./lib/pt-auth')")],

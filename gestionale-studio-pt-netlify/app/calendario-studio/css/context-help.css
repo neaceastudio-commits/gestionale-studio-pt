@@ -1,0 +1,83 @@
+.neacea-help-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35em;
+  min-height: 36px;
+  padding: .35em .65em;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: .85em;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.neacea-help-trigger > span:first-child {
+  display: grid;
+  place-items: center;
+  width: 1.25em;
+  height: 1.25em;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.neacea-help {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: min(36rem, calc(100% - 24px));
+  max-width: none;
+  max-height: min(40rem, calc(100dvh - 24px));
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #d5ded6;
+  border-radius: 16px;
+  background: #fff;
+  color: #233027;
+  color-scheme: light;
+  font: inherit;
+  text-align: left;
+}
+.neacea-help[open] { display: flex; flex-direction: column; }
+.neacea-help::backdrop { background: rgb(17 33 23 / 48%); }
+.neacea-help > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px clamp(12px, 4vw, 22px);
+  background: #edf4ee;
+  color: #244c35;
+  border-bottom: 1px solid #d5ded6;
+}
+.neacea-help h2 { margin: 0; color: inherit; font-size: 1.15rem; line-height: 1.25; }
+.neacea-help > header button, .neacea-help select {
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid #aebfb2;
+  border-radius: 8px;
+  background: #fff;
+  color: #244c35;
+  font: inherit;
+}
+.neacea-help > header button, .neacea-help summary { cursor: pointer; }
+.neacea-help-content { padding: 14px clamp(12px, 4vw, 22px) 20px; overflow: auto; overscroll-behavior: contain; }
+.neacea-help label { display: grid; gap: 4px; margin-bottom: 14px; }
+.neacea-help label[hidden] { display: none; }
+.neacea-help h3 { margin: 0 0 8px; color: inherit; font-size: 1rem; }
+.neacea-help ul { margin: 0 0 14px; padding-left: 1.25em; list-style: disc; }
+.neacea-help li { margin: 0 0 .45em; }
+.neacea-help details { margin: 8px 0 0; border: 1px solid #d5ded6; border-radius: 8px; padding: 0 12px; }
+.neacea-help summary { padding: 10px 0; font-weight: 650; color: #244c35; }
+.neacea-help h4 { margin: 0 0 2px; color: inherit; font-size: .95em; }
+.neacea-help p { margin: 0 0 12px; color: inherit; }
+@media (pointer: coarse) {
+  .neacea-help-trigger, .neacea-help > header button, .neacea-help select { min-height: 44px; }
+}
+@media print {
+  .neacea-help, .neacea-help-trigger { display: none !important; }
+}

@@ -4,8 +4,8 @@ window.CalendarAudit = (() => {
   const key='neacea-calendar-audit-session';let actor=null;
   let accessToken=new URLSearchParams(location.search).get('access') || sessionStorage.getItem(key) || '';
   const token=()=>accessToken;
-  const revision='20261111-package-suspension-v1';
-  const readOperations=new Set(['session','list','client_shares']);
+  const revision='20261128-atomic-pt-transfer-v1';
+  const readOperations=new Set(['session','list','client_shares','studio_agenda','fixed_schedule_variations']);
   let reloadRequired=false,updateCheck=null;
   const reloadError=()=>({error:'Il Calendario è stato aggiornato. Ricarica la pagina prima di salvare: nessuna modifica è stata applicata.',status:409,code:'CALENDAR_RELOAD_REQUIRED'});
   function requireReload(){
@@ -74,12 +74,13 @@ window.CalendarAudit = (() => {
         const r=await fetch('https://neacea-portale-personal-trainer.netlify.app/.netlify/functions/pt-access-email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'verify',email:form.elements.email.value.trim(),code:form.elements.code.value.trim()})});
         const data=await r.json();if(!r.ok||!data.success||!data.token)throw Error(data.error||'Codice non valido');
         accessToken=data.token;const verified=await call('session');if(verified.error)throw Error(verified.error);
-        actor=verified.actor;sessionStorage.setItem(key,accessToken);
-        const url=new URL(location.href);url.searchParams.set('access',accessToken);
+        if(!verified.success || !verified.actor?.id || !['owner','pt'].includes(verified.actor.role) || verified.actor.id!==data.operatorId || verified.actor.role!==data.accessLevel)throw Error('Profilo non confermato dal Calendario.');
+        actor=verified.actor;sessionStorage.setItem(key,accessToken);sessionStorage.setItem('neacea-private-read-session',accessToken);
+        const url=new URL(location.href);url.searchParams.delete('access');
         for(const name of ['pt','mode','op','operator','operator_id','email','ptEmail'])url.searchParams.delete(name);
-        if(actor.role==='pt'){url.searchParams.set('pt','1');url.searchParams.set('mode','pt');url.searchParams.set('op',actor.id);}else url.searchParams.set('mode','admin');
+        if(actor.role==='pt'){url.searchParams.set('pt','1');url.searchParams.set('mode','pt');}else url.searchParams.set('mode','admin');
         location.assign(url.toString());
-      }catch(error){accessToken='';actor=null;sessionStorage.removeItem(key);status.textContent=error.message||'Accesso non disponibile';button.disabled=false;}
+      }catch(error){accessToken='';actor=null;sessionStorage.removeItem(key);sessionStorage.removeItem('neacea-private-read-session');status.textContent=error.message||'Accesso non disponibile';button.disabled=false;}
     };
   }
   async function init(){
@@ -90,6 +91,11 @@ window.CalendarAudit = (() => {
     const result=await call('session');if(result.error){
       const button=element('button','Accedi al Calendario');button.className='topbar-btn';button.id='calendar-audit-login-button';button.onclick=login;(document.querySelector('.topbar-right')||document.body).append(button);return;
     }actor=result.actor;sessionStorage.setItem(key,token());
+    if (typeof Calendar !== 'undefined') {
+      Calendar.refreshDashboardGreeting?.();
+      Calendar.refreshFixedSchedule?.();
+    }
+    if (actor.role==='owner' && actor.id==='staff_1') window.CalendarAgent?.enable(token());
     setInterval(checkUpdate,60000);
     if(actor.role==='owner'){document.getElementById('expected-renewals-button')?.removeAttribute('hidden');const b=element('button','Registro attività');b.className='btn';b.id='calendar-audit-button';b.onclick=open;(document.querySelector('.topbar-right')||document.body).append(b)}
   }
@@ -132,5 +138,7 @@ window.CalendarAudit = (() => {
       const data=await r.json();if(data.code==='CALENDAR_RELOAD_REQUIRED')requireReload();return r.ok?data:{error:data.error||'Operazione economica non confermata'};
     }catch{return {error:'Connessione interrotta: aggiorna il riscontro prima di riprovare l’incasso'}}
   }
-  return {write,open,login,call,clientFinance,appleLink,openClientSharing,canShareClients:()=>actor?.role==='owner'&&actor.id==='staff_1',canLinkApple:()=>actor?.role==='owner'&&actor.id==='staff_1'};
+  return {write,open,login,call,clientFinance,appleLink,openClientSharing,verifiedOperatorId:()=>actor?.id,
+    fixedScheduleOperatorId:()=>['owner','pt'].includes(actor?.role)?actor.id:null,
+    canShareClients:()=>actor?.role==='owner'&&actor.id==='staff_1',canLinkApple:()=>actor?.role==='owner'&&actor.id==='staff_1'};
 })();

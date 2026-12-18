@@ -828,7 +828,7 @@
   function renderPackageRows() {
     const operators = activeOperators();
     const clients = State.getClients().filter(c => c.active !== false && packageTypes(c).length);
-    if (!clients.length) return '<tr><td colspan="8" class="pt-muted">Nessun pacchetto PT attivo trovato.</td></tr>';
+    if (!clients.length) return '<tr role="row"><td role="cell" colspan="8" class="pt-muted">Nessun pacchetto PT attivo trovato.</td></tr>';
     return clients.map(client => {
       const op = operatorForClient(client, operators);
       const metrics = metricsFor(client);
@@ -840,7 +840,7 @@
       const remaining = metrics.remaining ?? client.sessionsRemaining ?? '-';
       const toSchedule = Number(metrics.toSchedule ?? 0);
       const name = `${client.nome || ''} ${client.cognome || ''}`.trim() || client.id;
-      return `<tr><td><strong>${esc(name)}</strong><small>${esc(client.email || '')}</small></td><td>${esc(operatorLabel(op))}<small>${esc(op?.email || client.ptAssegnato || '-')}</small></td><td>${esc(fmtDate(start))}</td><td>${esc(fmtDate(end))}</td><td>${esc(packageTypes(client).join(', ') || '-')}</td><td>${esc(completed)}/${esc(total)} fatte nel ciclo<br><small>${esc(remaining)} residue · ${esc(toSchedule)} da pianificare · ${esc(metrics.lifetimeCompleted ?? completed)} complessive</small></td><td><span class="pt-status ${status.key}">${status.label}</span></td><td>${status.key === 'danger' ? '<span class="pt-status danger">Cliente da contattare</span>' : '<span class="pt-status read">Monitorare</span>'}</td></tr>`;
+      return `<tr role="row"><td role="cell"><strong>${esc(name)}</strong><small>${esc(client.email || '')}</small></td><td role="cell" data-label="PT">${esc(operatorLabel(op))}<small>${esc(op?.email || client.ptAssegnato || '-')}</small></td><td role="cell" data-label="Inizio">${esc(fmtDate(start))}</td><td role="cell" data-label="Fine stimata">${esc(fmtDate(end))}</td><td role="cell" data-label="Pacchetto">${esc(packageTypes(client).join(', ') || '-')}</td><td role="cell" data-label="Sedute">${esc(completed)}/${esc(total)} fatte nel ciclo<br><small>${esc(remaining)} residue · ${esc(toSchedule)} da pianificare · ${esc(metrics.lifetimeCompleted ?? completed)} complessive</small></td><td role="cell" data-label="Stato"><span class="pt-status ${status.key}">${status.label}</span></td><td role="cell" data-label="Follow-up">${status.key === 'danger' ? '<span class="pt-status danger">Cliente da contattare</span>' : '<span class="pt-status read">Monitorare</span>'}</td></tr>`;
     }).join('');
   }
 
@@ -880,7 +880,7 @@
     const wrap = document.createElement('div');
     wrap.className = NS;
     wrap.innerHTML = `${renderWeeklySearch()}<details class="pt-period-search" ${periodSearchOpen ? 'open' : ''}><summary>Ricerca libera per periodo e fascia oraria</summary>${renderSearchBox()}</details>
-      <div class="pt-panel"><div class="pt-panel-title"><h3>Pacchetti e rinnovi</h3><span>quadro clienti</span></div><div class="pt-table-wrap"><table class="pt-package-table"><thead><tr><th>Cliente</th><th>PT</th><th>Inizio</th><th>Fine stimata</th><th>Pacchetto</th><th>Sedute</th><th>Stato</th><th>Follow-up</th></tr></thead><tbody>${renderPackageRows()}</tbody></table></div></div>
+      <div class="pt-panel"><div class="pt-panel-title"><h3>Pacchetti e rinnovi</h3><span>quadro clienti</span></div><div class="pt-table-wrap"><table class="pt-package-table calendar-responsive-table" role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader">Cliente</th><th role="columnheader">PT</th><th role="columnheader">Inizio</th><th role="columnheader">Fine stimata</th><th role="columnheader">Pacchetto</th><th role="columnheader">Sedute</th><th role="columnheader">Stato</th><th role="columnheader">Follow-up</th></tr></thead><tbody role="rowgroup">${renderPackageRows()}</tbody></table></div></div>
       <div class="pt-panel"><div class="pt-panel-title"><h3>Orari impegnati della settimana</h3><span>appuntamenti reali</span></div><div class="pt-week-grid">${renderBusyColumns()}</div></div>`;
     panel.appendChild(wrap);
     wrap.querySelector('.pt-weekly-options')?.addEventListener('toggle', event => { weeklyOptionsOpen = event.target.open; });

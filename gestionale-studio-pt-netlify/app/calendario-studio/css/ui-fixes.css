@@ -301,6 +301,28 @@
 .package-alert-guide h4 { margin: 0 0 10px; }
 .package-alert-guide p { line-height: 1.55; }
 .package-alert-guide .btn { white-space: normal; }
+.package-alert-category-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px 12px;
+}
+.package-alert-category-header h4 { margin: 0; }
+.package-alert-category-header small { color: var(--text2); }
+.package-alert-category-clients {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+}
+.package-alert-category-clients li {
+  display: grid;
+  gap: 5px;
+  padding: 8px 0;
+}
+.package-alert-category-clients li + li { border-top: 1px solid var(--border); }
+.package-alert-client { font-size: 13px; }
+
 .package-alert-list {
   display: grid;
   gap: 10px;
