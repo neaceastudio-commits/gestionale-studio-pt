@@ -243,7 +243,7 @@ const Services = (() => {
     const chargedAbsences = currentAppts.filter(a => globalThis.PTSessionModel?.chargedAbsence(a, client.id)).length;
     const sessionAdjustment = cycleContext.sessionAdjustment || 0;
     const consumed = completed + chargedAbsences + sessionAdjustment;
-    const scheduled = currentAppts.filter(a => a.status === 'prenotato' && a.date >= today).length;
+    const scheduled = currentAppts.filter(a => participantStatus(a) === 'prenotato' && a.date >= today).length;
     const noShow = currentAppts.filter(a => participantStatus(a) === 'noshow').length;
     const lifetimeCompleted = packageAppts.filter(a => participantStatus(a) === 'fatto').length;
     const previousCompleted = Math.max(0, lifetimeCompleted - completed);
