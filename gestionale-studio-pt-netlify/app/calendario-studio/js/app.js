@@ -2031,6 +2031,15 @@ const App = {
       element.hidden = !showFinance;
     });
 
+    // Keep the live renewal controls and their listeners together in the active workspace.
+    const manual = document.getElementById('pkg-manual-renewal');
+    const status = document.getElementById('pkg-expected-renewal');
+    const anchor = document.getElementById('pkg-renewal-anchor');
+    if (manual && status && anchor) {
+      if (showFinance) manual.before(status);
+      else anchor.after(status);
+    }
+
     const lessonsButton = document.getElementById('pkg-workspace-lessons');
     const financeButton = document.getElementById('pkg-workspace-finance');
     lessonsButton?.classList.toggle('active', !showFinance);
@@ -2277,7 +2286,7 @@ const App = {
           </button>
         </div>`}
 
-        ${!isArchived && !App.isPortalPtMode() || expectedAppointments.length ? `<div class="package-panel" id="pkg-expected-renewal" data-client-id="${App._escapeHtml(client.id)}">${expectedAppointments.length ? `<strong>${expectedAppointments.length} lezioni del prossimo rinnovo</strong><p>Queste prenotazioni riservano il posto e restano separate dal pacchetto corrente fino all’attivazione.</p>${App.isPortalPtMode() ? '' : `<button class="btn-primary" onclick="ExpectedRenewals.forClient('${client.id}')">Apri rinnovo previsto</button>`}` : 'Verifica del rinnovo in corso…'}</div>` : ''}
+        ${!isArchived && !App.isPortalPtMode() || expectedAppointments.length ? `<template id="pkg-renewal-anchor"></template><div class="package-panel" id="pkg-expected-renewal" data-client-id="${App._escapeHtml(client.id)}">${expectedAppointments.length ? `<strong>${expectedAppointments.length} lezioni del prossimo rinnovo</strong><p>Queste prenotazioni riservano il posto e restano separate dal pacchetto corrente fino all’attivazione.</p>${App.isPortalPtMode() ? '' : `<button class="btn-primary" onclick="ExpectedRenewals.forClient('${client.id}')">Apri rinnovo previsto</button>`}` : 'Verifica del rinnovo in corso…'}</div>` : ''}
         ${metrics.sessionAdjustment ? `<p class="package-lessons-only">Rettifica della Direzione: ${metrics.sessionAdjustment} lezione chiusa nel residuo. La rettifica non registra presenze né compensi PT.</p>` : ''}
         <div class="package-overview-kpis package-lessons-only">
           <div class="${hasTotal ? '' : 'warn'}"><span>Acquistate nel ciclo</span><strong>${hasTotal ? metrics.total : 'Da impostare'}</strong></div>

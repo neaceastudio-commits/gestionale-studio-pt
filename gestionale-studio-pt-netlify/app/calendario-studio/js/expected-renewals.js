@@ -73,7 +73,11 @@
   const host=document.getElementById('pkg-expected-renewal');
   if(!host||host.dataset.clientId!==clientId)return;
   const manual=document.getElementById('pkg-manual-renewal');
-  if(manual)manual.hidden=true;
+  if(manual){
+    manual.hidden=true;
+    host.hidden=false;
+    host.textContent='Verifica del rinnovo in corso…';
+  }
   const current=()=>host.isConnected&&document.getElementById('pkg-expected-renewal')===host;
   try{
    const r=await api({action:'list'});if(!current())return;
@@ -123,7 +127,11 @@
  };return}
    if(p.retired?.length){host.textContent='Storico condiviso protetto · verificare il ciclo residuo';return}
    host.innerHTML=`<p>PT assegnato: ${esc(assignedLabel(p))}</p><strong>${needsReprogramming(p)?'Rinnovo da riprogrammare':p.plan.issue?'Rinnovo da completare':p.state==='confirmed'?'Rinnovo confermato':'Rinnovo previsto — da confermare'}</strong><p>${p.plan.issue?esc(p.plan.issue):`${Number(p.booked)||0} lezioni prenotate per il prossimo pacchetto.`}</p><button class="btn-primary" type="button">${needsReprogramming(p)?'Riprogramma rinnovo':p.plan.issue?'Completa rinnovo':'Apri rinnovo previsto'}</button>`;
-   host.querySelector('button').onclick=()=>open(false,clientId,true);
+   const action=host.querySelector('button');
+   if(p.state==='pending'&&p.plan.individual&&!p.plan.issue){
+    action.textContent='Verifica riserve';
+    action.onclick=()=>review(clientId);
+   }else action.onclick=()=>open(false,clientId,true);
   }catch(e){
    if(!current())return;
    host.hidden=false;host.innerHTML=`<p role="alert">Verifica rinnovo non riuscita: ${esc(e.message)}</p><button class="btn" type="button">Riprova verifica rinnovo</button>`;
