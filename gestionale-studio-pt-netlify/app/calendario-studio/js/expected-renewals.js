@@ -129,14 +129,43 @@
    const r=await api({action:'review',client,start,count,choice})
    const names=r.group.map(id=>{const c=Services.getClient(id);return [c.nome,c.cognome].join(' ').trim()}).join(' + ')
    const details=x=>[names,x.service==='pt12'?'PT 1:2':'PT 1:1',Services.operatorFullName(x.pt),x.date,x.time,x.minutes+' min'].join(' · ')
-   UI.openModal('<div class="modal-body"><h3>Riepilogo · '+r.items.length+' sedute</h3><p>Ogni approvazione occupa un solo orario. Nessuna conferma, attivazione o notifica.</p>'+r.items.map((x,i)=>'<p>'+esc(details(x))+' '+(r.blocked?'Riallineamento della coppia necessario':x.held?'Riservato':'<button data-reserve="'+i+'">Riserva questo posto</button>')+'</p>').join('')+'<button id="review-close">Torna ai rinnovi</button></div>')
+   const n=r.items.length,held=r.items.filter(x=>x.held).length
+   const ready=!r.blocked&&n>0&&held===n&&n===Number(r.count)&&Number.isInteger(r.version)
+   const reason=r.blocked?'Prima separa il rinnovo condiviso da Quadro pacchetto.':!n||n!==Number(r.count)?'Sedute incomplete. Controlla le fasce e la decorrenza.':held<n?'Riservate '+held+' su '+n+'. Per continuare seleziona «Riserva questo posto» per ogni seduta mancante.':!ready?'Proposta non aggiornata. Riapri il riepilogo.':'Tutte le sedute sono riservate. Ora puoi confermare il rinnovo.'
+   UI.openModal(`<div class="modal-body" style="max-height:82dvh;overflow:auto;padding:16px;color:#15334b">
+    <h3>Riepilogo · ${n} sedute</h3><p style="margin:5px 0 12px">${esc(names)} · ${esc(r.items[0]?.service==='pt12'?'PT 1:2':'PT 1:1')}</p>
+    <div style="background:#eff7fa;padding:14px;border-radius:14px;margin-bottom:12px">
+    <div id="renew-msg" role="status" style="line-height:1.4;font-weight:650">${reason}</div>
+    <button class="btn-primary" type="button" id="renew-confirm" style="display:block;width:100%;margin:12px 0;padding:14px;font-size:17px;border-radius:10px;color:white;background:${ready?'#006950':'#536b7d'}" ${ready?'':'disabled'}>Conferma rinnovo</button>
+    <small>La conferma non registra pagamenti e non attiva il nuovo pacchetto.</small></div>
+    ${r.items.map((x,i)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;border-bottom:1px solid #dae5ef;padding:7px 0;font-size:14px"><span><b>${esc(x.date.split('-').reverse().join('/'))} · ${esc(x.time)}</b> · ${esc(x.minutes)} min · ${esc(Services.operatorFullName(x.pt))}</span>${r.blocked?'':x.held?'<strong style="color:#006950">Riservato</strong>':'<button class="btn" data-reserve="'+i+'">Riserva questo posto</button>'}</div>`).join('')}
+    <button class="btn" style="margin-top:12px" id="review-close">Torna ai rinnovi</button></div>`)
+   const send=document.getElementById('renew-confirm'),msg=document.getElementById('renew-msg')
+   if(ready)send.onclick=async()=>{
+    if(busy||send.disabled||!send.isConnected)return
+    busy=true;send.disabled=true;send.textContent='Verifica in corso…'
+    try{
+     let failed=false
+     try{await api({action:'confirm',id:r.id,version:r.version})}catch{failed=true}
+     const current=(await api({action:'list'})).proposals.find(p=>p.id===r.id)
+     if(current?.state==='confirmed'){
+      send.textContent='Rinnovo confermato'
+      msg.textContent='Conferma salvata e verificata · '+current.booked+' sedute riservate.'
+      try{await SupabaseSync.pullAll();Calendar.render()}catch{msg.textContent+=' Aggiorna il calendario.'}
+     }else{
+      send.textContent='Conferma non verificata'
+      msg.textContent=failed&&current?.state==='pending'?'Proposta ancora in attesa. Torna ai rinnovi e controlla riserve e autorizzazione Direzione.':'Stato cambiato. Torna ai rinnovi e verifica la proposta.'
+     }
+    }catch{send.textContent='Esito da verificare';msg.textContent='Rilettura non riuscita. Controlla Rinnovi previsti prima di riprovare.'}
+    finally{busy=false}
+   }
    document.getElementById('review-close').onclick=()=>open(false,client)
    document.querySelectorAll('[data-reserve]').forEach(btn=>btn.onclick=async()=>{
     const item=r.items[Number(btn.dataset.reserve)]
     if(busy||!confirm('Riservare solo questa seduta? '+details(item)))return
     busy=true
     try{await api({action:'reserve',choice:r.choice,id:r.id,start:r.start,count:r.count,client,code:item.code,approved:item.code})}
-    catch(e){UI.showToast(e.message,'error');return}
+    catch(e){msg.textContent='Riserva non verificata. Torna ai rinnovi e controlla il posto prima di riprovare.';btn.disabled=true;return}
     finally{busy=false}
     await review(client,r.start,r.count,r.choice)
    })

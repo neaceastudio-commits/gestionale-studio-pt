@@ -38,7 +38,7 @@ module.exports.handle=async function(actor,input,s,db){
  const id=p?.id||input.id||crypto.randomUUID()
  if(!p)for(const c of plan.clients)c.cycleId='expected_'+crypto.createHash('sha256').update(JSON.stringify([id,c.id,c.source])).digest('hex').slice(0,32)
  const items=review(cs,plan,id,s.appointments,p?.version||0)
- if(input.action==='review')return {id,start,count,group,choice:plan.choice,blocked:!!obsolete,items:items.map(({payload,...row})=>({...row,code:payload.appointment.id}))}
+ if(input.action==='review')return {id,version:p?.version??null,start,count,group,choice:plan.choice,blocked:!!obsolete,items:items.map(({payload,...row})=>({...row,code:payload.appointment.id}))}
  if(s.appointments.some(a=>a.status==='prenotato'&&a.notes?.includes('[RINNOVO-PREVISTO '+id+']')&&!items.some(x=>x.payload.appointment.id===a.id)))throw Error('Piano cambiato, verificare riserve')
  const chosen=items.find(x=>x.payload.appointment.id===input.approved)
  if(!chosen||input.id!==id||input.approved!==input.code)throw Error('Aggiorna l’anteprima')
