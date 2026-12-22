@@ -117,7 +117,7 @@ exports.createHandler=(source,{ownerOnly=false,enforceCalendarRevision=true}={})
   }
   if(input.operation==='expected_renewals'){
    if(source!=='calendar'||actor.role!=='owner')return reply(403,{error:'Rinnovi riservati alla Direzione'});
-   return reply(200,await require('./expected-renewals').createService({db}).handle(actor.id,input.payload||{}));
+   return reply(200,await require('./expected-renewals').createService({db,approverId:process.env.RENEWAL_APPROVER_ID,scope:input.payload?.action==="split"?JSON.parse(process.env.RENEWAL_EXCEPTION_SCOPE||"null"):null}).handle(actor.id,input.payload||{}));
   }
   if(input.operation==='save_pair_client'){
    if(source!=='calendar'||actor.role!=='owner')return reply(403,{error:'Associazione riservata alla Direzione'});
@@ -156,6 +156,7 @@ exports.createHandler=(source,{ownerOnly=false,enforceCalendarRevision=true}={})
    if(source!=='calendar'||actor.role!=='owner')return reply(403,{error:'Rinnovo coppia riservato alla Direzione dal Calendario'});
    const {requestId,...payload}=input.payload||{};
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId||'')||!Array.isArray(payload.clients)||payload.clients.length!==2||!Array.isArray(payload.appointments)||payload.appointments.length<1||payload.appointments.length>100)return reply(400,{error:'Anteprima rinnovo non valida'});
+   if(payload.clients.some(c=>c?.renewal!=null))return reply(409,{error:'Per il rinnovo usa la riserva singola'});
    return reply(200,await db('rpc/calendar_renew_pt_pair',{method:'POST',body:{p_actor_id:actor.id,p_request_id:requestId,p_payload:payload}}));
   }
   if(input.operation==='correct_pt_sessions'){

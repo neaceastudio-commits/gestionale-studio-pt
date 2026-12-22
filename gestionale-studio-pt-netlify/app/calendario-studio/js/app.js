@@ -1810,93 +1810,71 @@ const App = {
     return '';
   },
 
+  async _registerDuration(id){
+    if(!App.guardStudioManagement())return
+    const c=Services.getClient(id),cycle=PackageLedger.currentCycle(c)
+    const minutes=Number(document.getElementById('package-duration').value)
+    if(!cycle?.id||!Number.isInteger(minutes)||minutes<15||minutes>240||minutes%15)return UI.showToast('Verifica ciclo e durata','error')
+    const result=await CalendarAudit.call('expected_renewals',{action:'duration',id,cycle:cycle.id,version:c.serverUpdatedAt,minutes,start:document.getElementById('pkg-renew-start')?.value||cycle.startDate})
+    if(result.minutes!==minutes)return UI.showToast(result.error||'Durata non salvata','error')
+    await SupabaseSync.pullAll()
+    App.openPackageOverview(id)
+  },
+  _renewChoice(){
+    const b=document.getElementById('renew-slots')
+    const picked=Array.from(b.querySelectorAll('input:checked'),x=>Number(x.value))
+    return picked.length && picked.length===b.querySelectorAll('input').length ? null : picked
+  },
   _renewalPlanValidation() {
-    const frequency = String(document.getElementById('pkg-renew-frequency')?.value || '').trim();
-    const days = App._selectedRenewalDays();
-    const sessions = parseInt(document.getElementById('pkg-renew-count')?.value || '0', 10);
-    const daysPerWeek = App._frequencyMaxDaysValue(frequency);
-    const fromDate = String(document.getElementById('pkg-renew-start')?.value || '').trim();
-    const time = String(document.getElementById('pkg-renew-time')?.value || '').trim();
-
-    if (!frequency) {
-      return { ok: false, frequency, days, sessions, message: 'Seleziona la frequenza del nuovo pacchetto.' };
-    }
-    if (!Number.isInteger(sessions) || sessions <= 0) {
-      return { ok: false, frequency, days, sessions, fromDate, time, message: 'Inserisci un numero valido di sedute.' };
-    }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) {
-      return { ok: false, frequency, days, sessions, fromDate, time, message: 'Inserisci la decorrenza del nuovo ciclo.' };
-    }
-    if (!/^\d{2}:\d{2}$/.test(time)) {
-      return { ok: false, frequency, days, sessions, fromDate, time, message: 'Scegli esplicitamente l’orario delle nuove sedute.' };
-    }
-    if (!days.length) {
-      return { ok: false, frequency, days, sessions, fromDate, time, message: 'Seleziona almeno un giorno reale.' };
-    }
-    if (daysPerWeek && days.length !== daysPerWeek) {
-      return {
-        ok: false,
-        frequency,
-        days,
-        sessions,
-        fromDate,
-        time,
-        message: `${frequency} richiede esattamente ${daysPerWeek} ${daysPerWeek === 1 ? 'giorno' : 'giorni'}: ne hai selezionati ${days.length}.`,
-      };
-    }
-
-    const firstDate = App._firstRenewalPlanDate(fromDate, time, days);
-    const startsAfterBoundary = firstDate && firstDate !== fromDate;
-    const boundaryDaySelected = days.includes(App._weekdayName(fromDate));
-    const schedulingStart = App._renewalSchedulingStart(fromDate, time);
-    let startExplanation = '';
-    if (startsAfterBoundary && !boundaryDaySelected) {
-      startExplanation = ` Il ${App._fmtLongDate(fromDate)} è la decorrenza, ma non è tra i giorni selezionati.`;
-    } else if (startsAfterBoundary && schedulingStart !== fromDate) {
-      startExplanation = ` Il ${App._fmtLongDate(fromDate)} alle ${time} è già trascorso: non viene creata una lezione nel passato.`;
-    }
-    const firstLesson = firstDate
-      ? ` Prima lezione prevista: ${App._fmtLongDate(firstDate)} alle ${time}, salvo conflitti di disponibilità.`
-      : '';
-
-    if (daysPerWeek) {
-      const fullWeeks = Math.floor(sessions / daysPerWeek);
-      const extraSessions = sessions % daysPerWeek;
-      const duration = extraSessions
-        ? `${fullWeeks} ${fullWeeks === 1 ? 'settimana completa' : 'settimane complete'} + ${extraSessions} ${extraSessions === 1 ? 'seduta' : 'sedute'}`
-        : `${fullWeeks} ${fullWeeks === 1 ? 'settimana' : 'settimane'} esatte`;
-      return {
-        ok: true,
-        warning: extraSessions > 0 || startsAfterBoundary,
-        frequency,
-        days,
-        sessions,
-        fromDate,
-        time,
-        firstDate,
-        message: `${frequency} · ${days.join(', ')} · ${sessions} sedute (${duration}).${firstLesson}${startExplanation}`,
-      };
-    }
-
-    return {
-      ok: true,
-      warning: false,
-      frequency,
-      days,
-      sessions,
-      fromDate,
-      time,
-      firstDate,
-      message: `${frequency} · ${days.join(', ')} · ${sessions} sedute.${firstLesson}${startExplanation}`,
-    };
+    try {
+      const current=Services.getClient(document.getElementById('pkg-renew-start').dataset.client)
+      const fromDate=document.getElementById('pkg-renew-start').value,sessions=Number(document.getElementById('pkg-renew-count').value)
+      const cfg=document.getElementById('pkg-renew-start').dataset
+ const group=current.ptPartnerId?[current,Services.getClient(current.ptPartnerId)]:[{...current,splitStart:cfg.begins,skipDay:cfg.skip}]
+      const box=document.getElementById('renew-slots')
+      const available=RenewalPolicy.plan(group,fromDate,sessions).slots
+      const key=JSON.stringify([current.id,fromDate,available])
+      if(box.dataset.key!==key){
+        box.dataset.key=key
+        box.innerHTML='<legend style="position:absolute;clip-path:inset(50%)">Orari abituali per il rinnovo</legend>'+available.map(s=>'<label style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:12px;background:white;border:1px solid #c4d5e6;border-radius:10px;color:#183852"><input style="width:18px;height:18px;accent-color:#036952" type="checkbox" checked value="'+s.day+'"> '+['Domenica','Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato'][s.day]+' · '+s.time+'</label>').join('')
+        box.onchange=()=>App._updateRenewalPlanPreview()
+        document.getElementById('renew-all').onclick=()=>{
+          for(const input of box.querySelectorAll('input'))input.checked=true
+          App._updateRenewalPlanPreview()
+        }
+      }
+      document.getElementById('renew-picked').textContent=box.querySelectorAll('input:checked').length+' su '+available.length
+      const choice=App._renewChoice()
+      const {slots,rows}=RenewalPolicy.plan(group,fromDate,sessions,choice)
+      return {ok:true,fromDate,sessions,frequency:slots.length+' volte a settimana',days:slots.map(s=>['Domenica','Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato'][s.day]),time:rows[0].time,rows,message:rows.map(r=>r.date+' '+r.time+' · '+r.duration+' min').join(' / ')}
+    }catch(e){return {ok:false,message:e.message}}
   },
 
   _updateRenewalPlanPreview() {
     const validation = App._renewalPlanValidation();
+    const checkSlots=document.getElementById('renew-check-slots')
+    if(checkSlots)checkSlots.disabled=!validation.ok||!!PackageLedger.parseError
+    if(!validation.ok&&document.getElementById('renew-picked')&&!document.querySelector('#renew-slots input:checked'))document.getElementById('renew-picked').textContent='Nessuna fascia'
+
     const preview = document.getElementById('pkg-renew-plan-preview');
     if (preview) {
       preview.className = `package-renewal-plan-preview ${validation.ok ? (validation.warning ? 'warn' : 'ok') : 'error'}`;
       preview.textContent = validation.message;
+      if(validation.ok&&validation.rows){
+        const grid=document.createElement('div')
+        grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(182px,1fr));gap:7px'
+        for(const [i,row] of validation.rows.entries()){
+          const cell=document.createElement('div')
+          cell.style.cssText='background:white;border:1px solid #d5e0e9;border-radius:8px;padding:8px 10px;color:#152e44;font-size:14px;line-height:1.45'
+          const d=new Date(row.date+'T12:00Z').toLocaleDateString('it-IT',{weekday:'short',day:'2-digit',month:'short',timeZone:'Europe/Rome'})
+          cell.textContent=String(i+1).padStart(2,'0')+'   ·   '+d+'   ·   '+row.time
+          grid.append(cell)
+        }
+        preview.textContent=validation.rows.length+' sedute · '+[...new Set(validation.rows.map(r=>r.duration))].join(' / ')+' min'
+        const dateInput=document.getElementById('pkg-renew-start')
+ if(dateInput.dataset.skip&&dateInput.value===dateInput.dataset.begins)preview.textContent+=' · '+dateInput.dataset.skip.split('-').reverse().join('/')+' escluso solo per questo rinnovo'
+ preview.append(grid)
+      }
     }
     const submitButton = document.getElementById('pkg-renew-submit');
     if (submitButton) {
@@ -2309,6 +2287,7 @@ const App = {
           </button>
         </div>`}
 
+        ${!isArchived&&!App.isPortalPtMode()&&PackageLedger.currentCycle(client)?.id&&!PackageLedger.currentCycle(client).sessionDurationMin?`<div class="package-panel"><label>Durata unica del pacchetto in minuti <input id="package-duration" type="number" step="15" min="15" max="240" required></label><button type="button" onclick="App._registerDuration('${client.id}')">Registra durata</button></div>`:''}
         ${!isArchived && !App.isPortalPtMode() || expectedAppointments.length ? `<div class="package-panel" id="pkg-expected-renewal" data-client-id="${App._escapeHtml(client.id)}">${expectedAppointments.length ? `<strong>${expectedAppointments.length} lezioni del prossimo rinnovo</strong><p>Queste prenotazioni riservano il posto e restano separate dal pacchetto corrente fino all’attivazione.</p>${App.isPortalPtMode() ? '' : `<button class="btn-primary" onclick="ExpectedRenewals.forClient('${client.id}')">Apri rinnovo previsto</button>`}` : 'Verifica del rinnovo in corso…'}</div>` : ''}
         ${metrics.sessionAdjustment ? `<p class="package-lessons-only">Rettifica della Direzione: ${metrics.sessionAdjustment} lezione chiusa nel residuo. La rettifica non registra presenze né compensi PT.</p>` : ''}
         <div class="package-overview-kpis package-lessons-only">
@@ -2451,48 +2430,30 @@ const App = {
           <div class="package-section-heading">
             <div>
               <h4>Apri un nuovo rinnovo</h4>
-              <p>Il ciclo attuale viene chiuso nello storico. Frequenza, giorni, orario, PT e pagamento qui sotto saranno applicati soltanto al nuovo ciclo.</p>
+              <p>Controlla le fasce e le date prima di riservare le singole sedute. Il pacchetto in corso resta attivo.</p>
             </div>
             <span class="package-renewal-lock">Solo Direzione</span>
           </div>
           <div class="package-renewal-plan-box">
-            <div class="package-renewal-plan-fields">
-              <div class="form-group">
-                <label>Nuova frequenza *</label>
-                <select id="pkg-renew-frequency" class="form-input" data-current-days-per-week="${parsedCurrentFrequency || ''}" data-current-sessions="${hasTotal ? metrics.total : ''}" onchange="App._onRenewalFrequencyChange()">
-                  ${renewalFrequencyOptions}
-                </select>
-                <div class="form-hint">Le sedute si adeguano mantenendo la durata in settimane del ciclo attuale, quando calcolabile.</div>
+            <details style="margin-bottom:12px" id="renew-available">
+              <summary style="cursor:pointer;background:#143b58;color:white;border-radius:10px;padding:13px 15px;font-weight:800"><span id="renew-picked" aria-live="polite" style="float:right;color:#c3f6e8"></span>Orario disponibile</summary>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:10px 0">
+                <span>Scegli una o più fasce per questo rinnovo. Gli orari salvati restano invariati.</span>
+                <button type="button" class="btn" id="renew-all">Seleziona tutte</button>
               </div>
-              <div class="form-group">
-                <label>Orario del nuovo ciclo *</label>
-                <input id="pkg-renew-time" class="form-input" type="time" value="${renewalDefaultTime}" step="900" onchange="App._updateRenewalPlanPreview()" required>
-                <div class="form-hint">È l’orario delle lezioni, non l’ora in cui confermi il rinnovo. Se non ci sono sedute future va scelto esplicitamente.</div>
-              </div>
-              <div class="form-group">
-                <label>PT assegnato</label>
-                <select id="pkg-renew-operator" class="form-input" disabled>
-                  <option value="${App._escapeHtml(renewalDefaultOperatorId)}">${App._escapeHtml(packageTrainerLabel)}</option>
-                </select>
-              </div>
-            </div>
-            <div>
-              <label>Giorni reali del nuovo ciclo *</label>
-              <div class="checkbox-grid package-plan-grid package-renewal-days">
-                ${renewalDays}
-              </div>
-            </div>
+              <fieldset id="renew-slots" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;border:0;padding:0;margin:0;min-width:0"></fieldset>
+            </details>
             <div id="pkg-renew-plan-preview" class="package-renewal-plan-preview"></div>
           </div>
           <div class="package-renewal-grid">
             <div class="form-group">
               <label>Decorrenza nuovo ciclo *</label>
-              <input id="pkg-renew-start" class="form-input" type="date" value="${defaultRenewalStart}" onchange="App._updateRenewalPlanPreview()">
+              <input id="pkg-renew-start" data-client="${client.id}" class="form-input" type="date" value="${defaultRenewalStart}" onchange="App._updateRenewalPlanPreview()">
               <div class="form-hint">È la data amministrativa del ciclo; l’anteprima indica la prima lezione effettiva.</div>
             </div>
             <div class="form-group">
               <label>Nuove sedute *</label>
-              <input id="pkg-renew-count" class="form-input" type="number" min="1" step="1" value="${hasTotal ? metrics.total : 8}" oninput="App._updateRenewalPlanPreview()">
+              <input id="pkg-renew-count" oninput="App._updateRenewalPlanPreview()" class="form-input" type="number" min="1" step="1" value="${hasTotal ? metrics.total : 8}" oninput="App._updateRenewalPlanPreview()">
             </div>
             <div class="form-group">
               <label>Importo concordato € *</label>
@@ -2529,8 +2490,7 @@ const App = {
             <div id="pkg-renew-payment-preview" class="package-payment-preview open">
               <strong>Da pagare</strong><span>Incassato ${App._fmtMoney(0)} · saldo ${App._fmtMoney(currentFinance.total)}</span>
             </div>
-            ${(client.packageTypes || []).includes('PT 1:2') ? `<button class="btn-primary" onclick="PTPairSessions.open('${client.id}')">Rinnovo e calendario coppia PT 1:2</button>` : ''}
-            <button id="pkg-renew-submit" class="btn-primary" data-ledger-ready="${packageLedger.parseError ? 'false' : 'true'}" onclick="App._renewPackageAppointments('${client.id}')" disabled>Rinnova e genera sedute</button>
+            ${(client.packageTypes||[]).some(t=>['PT 1:1','PT 1:2'].includes(t)) ? `<button type="button" ${packageLedger.parseError ? 'disabled' : ''} id="renew-check-slots" class="btn" onclick="ExpectedRenewals.review('${client.id}',document.getElementById('pkg-renew-start').value,Number(document.getElementById('pkg-renew-count').value),App._renewChoice())">Anteprima e riserva singola</button><p>Nessun pagamento o attivazione da questa anteprima.</p>` : `<button id="pkg-renew-submit"  class="btn-primary" data-ledger-ready="${packageLedger.parseError ? 'false' : 'true'}" onclick="App._renewPackageAppointments('${client.id}')" disabled>Rinnova e genera sedute</button>`}
           </div>
           <p>Le impostazioni del ciclo attuale non cambiano prima della conferma. Se non vengono trovate abbastanza date valide, il rinnovo viene annullato interamente.</p>
          </details>`}</section>`}
@@ -3379,7 +3339,7 @@ const App = {
     const currentClient = State.getClients().find(client => client.id === clientId);
     if (!currentClient) return;
 
-    if ((currentClient.packageTypes || []).includes('PT 1:2')) return PTPairSessions.open(currentClient.id);
+    if ((currentClient.packageTypes||[]).some(t=>['PT 1:1','PT 1:2'].includes(t)))return UI.showToast('Usa la riserva singola','error');
 
     const planValidation = App._updateRenewalPlanPreview();
     if (!planValidation.ok) {
@@ -3405,7 +3365,7 @@ const App = {
     let renewal;
     let validationError = null;
     try {
-      renewal = PackageLedger.renew(currentClient, metrics, {
+      renewal = RenewalPolicy.renew([currentClient],currentClient, metrics, {
         sessions: renewCount,
         startDate: fromDate,
         amount: document.getElementById('pkg-renew-amount')?.value,
@@ -3433,8 +3393,8 @@ const App = {
       appt.clientIds.includes(clientId) &&
       Services.appointmentInCurrentPackageCycle(appt, currentClient)
     );
-    if (futureToCarry.length > renewCount) {
-      UI.showToast(`Ci sono ${futureToCarry.length} sedute future ma il rinnovo ne prevede ${renewCount}`, 'error');
+    if (futureToCarry.length) {
+      UI.showToast(`Ci sono ${futureToCarry.length} sedute future da verificare prima del rinnovo`, 'error');
       return;
     }
     const futureOutsidePlan = futureToCarry.filter(appointment => !days.includes(App._weekdayName(appointment.date)));
@@ -3493,12 +3453,7 @@ const App = {
       // giorni acquistati e numero esatto di sedute del nuovo ciclo.
       State.saveClients(backupClients.map(client => client.id === clientId ? updatedClient : client));
       State.saveAppointments(plannedAppointments);
-      const dates = App._suggestPackageDates(updatedClient, Math.max(missing * 10, missing), {
-        days,
-        fromDate: schedulingStart,
-        includeStart: true,
-      });
-      dates.some(date => {
+      planValidation.rows.some(({date,time,duration}) => {
         if (created.length >= missing) return true;
         const now = Date.now();
         const draft = {
@@ -3508,7 +3463,7 @@ const App = {
           operatorId: selectedOperator,
           date,
           startTime: time,
-          durationMin: service.durationMin || 60,
+          durationMin: duration,
           bufferMin: service.bufferMin ?? CONFIG.defaultBufferMin ?? 10,
           status: 'prenotato',
           notes: App._withPtAudit(
@@ -3558,7 +3513,7 @@ const App = {
     const confirmed = confirm(
       `Rinnovo pacchetto di ${currentClient.nome} ${currentClient.cognome}.\n\n` +
       `Nuovo ciclo: ${renewCount} sedute · ${frequency} · decorrenza ${fromDate}.\n` +
-      `Giorni: ${days.join(', ')} alle ${time}, PT ${operatorLabel}.\n` +
+      `Orari: ${planValidation.message}, PT ${operatorLabel}.\n` +
       `Prima lezione effettiva: ${firstEffectiveAppointment ? `${App._fmtLongDate(firstEffectiveAppointment.date)} alle ${firstEffectiveAppointment.startTime}` : 'nessuna'}.\n` +
       skippedSummary +
       `Valore: ${App._fmtMoney(renewal.finance.total)} · incassato ora: ${App._fmtMoney(renewal.finance.paid)} · saldo: ${App._fmtMoney(renewal.finance.balance)} (${renewal.finance.status}).\n` +
