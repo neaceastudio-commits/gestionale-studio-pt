@@ -82,7 +82,7 @@
   try{
    const r=await api({action:'list'});if(!current())return;
    if(r.issues?.[clientId]){host.hidden=false;host.innerHTML=cycleInfo(r,clientId);return}
-   const p=r.proposals.find(p=>!p.retired?.includes(clientId)&&p.client_ids.includes(clientId));
+   const recovery=r.recoveries?.find(x=>x.client===clientId); const p=recovery?{...recovery,state:"confirmed",plan:{serviceId:"pt12"},booked:0,performed:0}:r.proposals.find(p=>!p.retired?.includes(clientId)&&p.client_ids.includes(clientId));
    if(!p){
  const split=r.separated?.find(s=>s.client===clientId)
  const date=document.getElementById('pkg-renew-start')
@@ -95,7 +95,7 @@
  host.innerHTML=cycleInfo(r,clientId);host.hidden=!host.innerHTML;if(manual)manual.hidden=false;return;}
    host.hidden=false;
    if(p.plan.serviceId==='pt12'&&needsReprogramming(p)&&App.canManageStudioData()&&Services.getClient(clientId)?.packageTypes?.includes('PT 1:1')){
- host.innerHTML='<section style="padding:16px;border:1px solid #becfe1;border-radius:14px;background:#f3f8fc"><strong>Rinnovo di coppia senza sedute attive</strong><p>La separazione riguarda solo questo profilo. Lo storico e il secondo profilo restano invariati.</p><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><label>Decorrenza <input style="padding:8px;border:1px solid #aebed0;border-radius:8px" type="date" required></label><button type="button" class="btn" disabled>Verifica separazione</button></div><div data-exception style="margin-top:12px"></div><p role="status" style="color:#275475"></p></section>'
+ host.innerHTML='<section style="padding:16px;border:1px solid #becfe1;border-radius:14px;background:#f3f8fc"><strong>Passaggio a PT 1:1</strong><p>Chiudi solo il collegamento al rinnovo 1:2 senza sedute attive. Lo storico e il secondo profilo restano invariati.</p><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><label>Decorrenza <input style="padding:8px;border:1px solid #aebed0;border-radius:8px" type="date" required></label><button type="button" class="btn" disabled>Verifica passaggio</button></div><div data-exception style="margin-top:12px"></div><p role="status" style="color:#275475"></p></section>'
  const btn=host.querySelector('button'),msg=host.querySelector('[role=status]'),date=host.querySelector('input'),panel=host.querySelector('[data-exception]')
  let seq=0,checkedDate='',check=null
  async function refresh(){
@@ -120,10 +120,10 @@
  refresh()
  btn.onclick=async()=>{
  if(!current()||!date.value||date.value!==checkedDate||btn.disabled)return
- if(!date.disabled){date.disabled=true;if(check)check.disabled=true;btn.textContent='Conferma separazione individuale';msg.textContent='Dal '+date.value+(check?.checked?' · 6 gennaio escluso':' · nessuna esclusione')+' · nessuna prenotazione';return}
+ if(!date.disabled){date.disabled=true;if(check)check.disabled=true;btn.textContent='Conferma passaggio a PT 1:1';msg.textContent='Dal '+date.value+(check?.checked?' · 6 gennaio escluso':' · nessuna esclusione')+' · nessuna prenotazione';return}
  btn.disabled=true
  try{await api({action:'split',id:p.id,version:p.version,client:clientId,start:date.value,exclude:check?.checked===true,accept:true});if(current())await attachPackage(clientId)}
- catch(e){date.disabled=false;btn.textContent='Verifica separazione';await refresh();msg.textContent=e.message}
+ catch(e){date.disabled=false;btn.textContent='Verifica passaggio';await refresh();msg.textContent=e.message}
  };return}
    if(p.retired?.length){host.textContent='Storico condiviso protetto · verificare il ciclo residuo';return}
    host.innerHTML=`<p>PT assegnato: ${esc(assignedLabel(p))}</p><strong>${needsReprogramming(p)?'Rinnovo da riprogrammare':p.plan.issue?'Rinnovo da completare':p.state==='confirmed'?'Rinnovo confermato':'Rinnovo previsto — da confermare'}</strong><p>${p.plan.issue?esc(p.plan.issue):`${Number(p.booked)||0} lezioni prenotate per il prossimo pacchetto.`}</p><button class="btn-primary" type="button">${needsReprogramming(p)?'Riprogramma rinnovo':p.plan.issue?'Completa rinnovo':'Apri rinnovo previsto'}</button>`;
