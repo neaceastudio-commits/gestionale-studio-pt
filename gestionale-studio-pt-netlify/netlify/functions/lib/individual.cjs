@@ -15,13 +15,19 @@ module.exports={review}
 module.exports.handle=async function(actor,input,s,db){
  const first=s.clients.find(c=>c.id===input.client)
  if(!first)throw Error('Pacchetto assente')
+ if(s.issues[first.id])throw Error(s.issues[first.id])
+ if(first.pt_partner_id&&!s.clients.some(x=>x.id===first.pt_partner_id&&x.active!==false&&x.pt_partner_id===first.id))throw Error('Coppia corrente incompleta o inattiva.')
  const cs=first.pt_partner_id?[first,s.clients.find(c=>c.id===first.pt_partner_id)].sort((a,b)=>a.id.localeCompare(b.id)):[first]
+ for(const c of cs){
+ if(s.issues[c.id])throw Error(s.issues[c.id])
+ if(!c.package_types?.includes(cs.length===1?'PT 1:1':'PT 1:2')||c.package_types.includes(cs.length===1?'PT 1:2':'PT 1:1'))throw Error('Pacchetto PT e partecipanti discordanti.')
+ }
  const group=cs.map(c=>c.id)
- const open=s.proposals.filter(x=>['pending','confirmed'].includes(x.state)&&x.client_ids.some(i=>group.includes(i)&&!x.retired.includes(i)))
+ const open=s.proposals.filter(x=>['pending','confirmed'].includes(x.state)&&x.client_ids.some(i=>group.includes(i)&&!x.excludedIds.includes(i)))
  if(open.length>1)throw Error('Più rinnovi aperti')
  const obsolete=open.find(x=>cs.length===1&&first.package_types.includes('PT 1:1')&&!first.package_types.includes('PT 1:2')&&x.plan.serviceId==='pt12'&&x.client_ids.length===2&&x.state==='confirmed'&&!s.appointments.some(a=>a.notes?.includes('[RINNOVO-PREVISTO '+x.id+']')&&a.status!=='annullato'))
  if(obsolete&&input.action!=='review')throw Error('Riallineare prima il rinnovo condiviso')
- const p=obsolete?null:s.proposals.find(x=>['pending','confirmed'].includes(x.state)&&x.client_ids.some(i=>group.includes(i)&&!x.retired.includes(i)))
+ const p=obsolete?null:s.proposals.find(x=>['pending','confirmed'].includes(x.state)&&x.client_ids.some(i=>group.includes(i)&&!x.excludedIds.includes(i)))
  if(p&&(!p.plan.individual||p.state!=='pending'))throw Error('Verifica la proposta esistente')
  const start=p?.plan.startDate||input.start,count=p?.plan.clients[0].sessions||input.count
  if(!Number.isInteger(count)||count<1||count>100||!/^\d{4}-\d\d-\d\d$/.test(start))throw Error('Verifica decorrenza e numero sedute')
@@ -34,8 +40,9 @@ module.exports.handle=async function(actor,input,s,db){
  if(link&&link.split_start!==start)throw Error('Decorrenza diversa dal ciclo separato');if(link?.skip_day)plan.skipDay=link.skip_day
  }
  if(plan.issue)throw Error(plan.issue)
- if(!p&&s.proposals.some(x=>x!==obsolete&&x.plan.clients.some(y=>!x.retired.includes(y.id)&&plan.clients.some(z=>y.id===z.id&&y.source.cycleId===z.source.cycleId))))throw Error('Ciclo già proposto')
+ if(!p&&s.proposals.some(x=>x!==obsolete&&x.plan.clients.some(y=>!x.excludedIds.includes(y.id)&&plan.clients.some(z=>y.id===z.id))))throw Error('Ciclo già proposto')
  const id=p?.id||input.id||crypto.randomUUID()
+ if(!p&&s.allIds.includes(id))throw Error('Identificativo già usato. Ricarica il ciclo.')
  if(!p)for(const c of plan.clients)c.cycleId='expected_'+crypto.createHash('sha256').update(JSON.stringify([id,c.id,c.source])).digest('hex').slice(0,32)
  const items=review(cs,plan,id,s.appointments,p?.version||0)
  if(input.action==='review')return {id,version:p?.version??null,start,count,group,choice:plan.choice,blocked:!!obsolete,items:items.map(({payload,...row})=>({...row,code:payload.appointment.id}))}
