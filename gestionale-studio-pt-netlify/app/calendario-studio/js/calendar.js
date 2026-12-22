@@ -194,6 +194,26 @@ const Calendar = (() => {
     return '<p class="empty-state" role="status">Avvisi orari fissi non disponibili. Riprova aggiornando il Calendario.</p>';
   }
 
+  function fixedScheduleSummary(rows) {
+    const groups = new Map();
+    for (const row of rows) {
+      // Only compare tokens within this response. Legacy responses stay separate.
+      const key = Number.isSafeInteger(row.summaryGroup) && row.summaryGroup > 0
+        ? JSON.stringify([row.date, row.time, row.summaryGroup]) : Symbol();
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(row);
+    }
+    const esc = App._escapeHtml;
+    return Array.from(groups.values(), group => {
+      const first = group[0];
+      if (group.length === 1) return fixedScheduleRow(first);
+      return `<details style="min-width:0">
+        <summary style="cursor:pointer;min-height:44px;box-sizing:border-box;padding:12px;background:#fff3e4;color:#602604;border:1px solid #bd5b16;border-radius:6px;overflow-wrap:anywhere"><strong>${esc(first.time)} · ${esc(first.names.join(', '))}</strong> · ${group.length} variazioni</summary>
+        <div style="display:grid;gap:6px;margin-top:6px">${group.map(row => fixedScheduleRow(row)).join('')}</div>
+      </details>`;
+    }).join('');
+  }
+
   function fixedScheduleRow(row, grid = false) {
     const esc = App._escapeHtml;
     const next = row.destination;
@@ -335,7 +355,7 @@ const Calendar = (() => {
         <div class="card-header"><h2 class="card-title">Variazioni rispetto agli orari fissi</h2></div>
         ${[today, fmt(tomorrow)].map(date => {
           const rows = warnings.filter(row => row.date === date);
-          return rows.length ? `<h3>${date === today ? 'Oggi' : 'Domani'}</h3>${rows.map(row => fixedScheduleRow(row)).join('')}` : '';
+          return rows.length ? `<h3>${date === today ? 'Oggi' : 'Domani'}</h3>${fixedScheduleSummary(rows)}` : '';
         }).join('')}
       </section>` : fixedScheduleStatus(warningRange)}
       <div class="card dashboard-agenda">
@@ -548,7 +568,7 @@ const Calendar = (() => {
         <div class="day-sidebar">
           ${warnings.length ? `<section class="card fixed-schedule-summary" aria-label="Variazioni rispetto agli orari fissi">
             <div class="card-header"><h3 class="card-title">Variazioni orari fissi</h3></div>
-            ${warnings.map(row => fixedScheduleRow(row)).join('')}
+            ${fixedScheduleSummary(warnings)}
           </section>` : ''}
           <div class="card">
             <div class="card-header"><h4 class="card-title">Saturazione sala</h4></div>

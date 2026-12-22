@@ -89,23 +89,36 @@ async function readVariations(db, actor, { firstDay, lastDay }) {
       const selection = chosen.get(key);
       if (priority) {
         if (!selection?.moved) chosen.set(key, { moved: true, rows: [] });
-        chosen.get(key).rows.push({ original, named, change, chainId: entry.entity_id });
+        chosen.get(key).rows.push({ original, named, participant: id, change, chainId: entry.entity_id });
       } else if (!selection?.moved) {
-        chosen.set(key, { moved: false, rows: [{ original, named, change }] });
+        chosen.set(key, { moved: false, rows: [{ original, named, participant: id, change }] });
       }
     }
   }
 
   const groups = new Map();
-  for (const { original, named, change, chainId } of [...chosen.values()].flatMap(item => item.rows)) {
+  const identities = new Map();
+  for (const { original, named, participant, change, chainId } of [...chosen.values()].flatMap(item => item.rows)) {
     const { date, operator_id: operatorId } = original;
     const start = time(original.start_time);
     const key = JSON.stringify([date, start, operatorId, change.kind, change.destination, chainId]);
     const group = groups.get(key) ?? { date, time: start, operatorId, names: [], ...change };
     group.names.push(named);
+    if (!identities.has(group)) identities.set(group, []);
+    identities.get(group).push([participant, idsOf(original).sort()]);
     groups.set(key, group);
   }
-  return [...groups.values()].map(group => ({ ...group, names: group.names.sort() }))
+  // Local ordinals avoid leaking IDs or introducing a persistent client token.
+  const tokens = new Map();
+  return [...groups.values()].map(group => {
+    const members = identities.get(group);
+    members.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+    const valid = members.every(([id, team]) => team.includes(id) &&
+      team.every(value => typeof value === 'string' && value.trim()));
+    const key = valid ? JSON.stringify([group.date, group.time, members]) : Symbol();
+    if (!tokens.has(key)) tokens.set(key, tokens.size + 1);
+    return { ...group, names: group.names.sort(), summaryGroup: tokens.get(key) };
+  })
     .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
 }
 
