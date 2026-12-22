@@ -84,14 +84,35 @@
  host.hidden=true;if(manual)manual.hidden=false;return;}
    host.hidden=false;
    if(p.plan.serviceId==='pt12'&&needsReprogramming(p)&&App.canManageStudioData()&&Services.getClient(clientId)?.packageTypes?.includes('PT 1:1')){
- host.innerHTML='<strong>Rinnovo di coppia senza sedute attive</strong><p>Separa solo questo profilo. Lo storico resta disponibile e il secondo profilo richiede una decisione distinta.</p><label>Decorrenza <input type="date" required></label> <label><input type="checkbox"> Escludi il 6 gennaio 2027 solo per questo ciclo</label> <button type="button" class="btn">Verifica separazione</button><p role="status"></p>'
- const btn=host.querySelector('button'),msg=host.querySelector('[role=status]'),[date,check]=host.querySelectorAll('input')
+ host.innerHTML='<section style="padding:16px;border:1px solid #becfe1;border-radius:14px;background:#f3f8fc"><strong>Rinnovo di coppia senza sedute attive</strong><p>La separazione riguarda solo questo profilo. Lo storico e il secondo profilo restano invariati.</p><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><label>Decorrenza <input style="padding:8px;border:1px solid #aebed0;border-radius:8px" type="date" required></label><button type="button" class="btn" disabled>Verifica separazione</button></div><div data-exception style="margin-top:12px"></div><p role="status" style="color:#275475"></p></section>'
+ const btn=host.querySelector('button'),msg=host.querySelector('[role=status]'),date=host.querySelector('input'),panel=host.querySelector('[data-exception]')
+ let seq=0,checkedDate='',check=null
+ async function refresh(){
+   const token=++seq,start=date.value
+   checkedDate='';check=null;panel.replaceChildren();btn.disabled=true
+   msg.textContent=start?'Verifica in corso…':'Scegli la decorrenza per verificare le eccezioni.'
+   if(!start)return
+   try{
+     const status=await api({action:'exceptionStatus',id:p.id,version:p.version,client:clientId,start})
+     if(token!==seq||!current()||!date.isConnected||date.value!==start)return
+     if(typeof status?.allowed!=='boolean')throw Error()
+     if(status.allowed){
+       panel.innerHTML='<label style="display:flex;align-items:center;gap:10px;padding:12px;border-radius:10px;background:#d9f4e9;color:#164e42;cursor:pointer"><input type="checkbox" style="width:18px;height:18px;accent-color:#036952"> Escludi il 6 gennaio 2027 solo per questo ciclo</label>'
+       check=panel.querySelector('input')
+       msg.textContent='Se selezioni la casella, la seduta passa alla prima fascia utile in coda.'
+     }else msg.textContent='Nessuna esclusione autorizzata per questa decorrenza. Si applicano gli orari abituali.'
+     checkedDate=start;btn.disabled=false
+   }catch(e){if(token===seq&&current())msg.textContent='Verifica non riuscita. Riapri il pacchetto prima di procedere.'}
+ }
+ date.oninput=refresh
+ date.onchange=()=>{if(!date.disabled&&date.value!==checkedDate&&!btn.disabled)refresh()}
+ refresh()
  btn.onclick=async()=>{
- if(!current()||!date.value)return
- if(!date.disabled){date.disabled=check.disabled=true;btn.textContent='Conferma separazione individuale';msg.textContent='Dal '+date.value+(check.checked?' · 6 gennaio escluso':' · nessuna esclusione')+' · nessuna prenotazione';return}
+ if(!current()||!date.value||date.value!==checkedDate||btn.disabled)return
+ if(!date.disabled){date.disabled=true;if(check)check.disabled=true;btn.textContent='Conferma separazione individuale';msg.textContent='Dal '+date.value+(check?.checked?' · 6 gennaio escluso':' · nessuna esclusione')+' · nessuna prenotazione';return}
  btn.disabled=true
- try{await api({action:'split',id:p.id,version:p.version,client:clientId,start:date.value,exclude:check.checked,accept:true});if(current())await attachPackage(clientId)}
- catch(e){msg.textContent=e.message;btn.disabled=false;date.disabled=check.disabled=false;btn.textContent='Verifica separazione'}
+ try{await api({action:'split',id:p.id,version:p.version,client:clientId,start:date.value,exclude:check?.checked===true,accept:true});if(current())await attachPackage(clientId)}
+ catch(e){date.disabled=false;btn.textContent='Verifica separazione';await refresh();msg.textContent=e.message}
  };return}
    if(p.retired?.length){host.textContent='Storico condiviso protetto · verificare il ciclo residuo';return}
    host.innerHTML=`<p>PT assegnato: ${esc(assignedLabel(p))}</p><strong>${needsReprogramming(p)?'Rinnovo da riprogrammare':p.plan.issue?'Rinnovo da completare':p.state==='confirmed'?'Rinnovo confermato':'Rinnovo previsto — da confermare'}</strong><p>${p.plan.issue?esc(p.plan.issue):`${Number(p.booked)||0} lezioni prenotate per il prossimo pacchetto.`}</p><button class="btn-primary" type="button">${needsReprogramming(p)?'Riprogramma rinnovo':p.plan.issue?'Completa rinnovo':'Apri rinnovo previsto'}</button>`;

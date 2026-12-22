@@ -33,12 +33,11 @@ function packageSlots(c,date){
  if(notes.split('[NEACEA-PACKAGE-LEDGER-V1]').length!==2||notes.split('[/NEACEA-PACKAGE-LEDGER-V1]').length!==2)stop('registro pacchetto assente o ambiguo');
  const current=ledger(c).cycles.filter(z=>!z.closedAt);
  if(current.length!==1||!current[0].id)stop('pacchetto non univoco');
- const duration=current[0].sessionDurationMin;
- if(!Number.isInteger(duration)||duration<15||duration>240||duration%15)stop('indica la durata unica del pacchetto');
+ const duration=60;
  const raw=JSON.parse(notes.split('[NEACEA-SCHEDULE-V1]')[1].split('[/NEACEA-SCHEDULE-V1]')[0]);
  if(!raw.cycle||raw.cycle.cycleId!==current[0].id||raw.cycle.start!==current[0].startDate)stop('orari di un altro pacchetto');
  const list=weekly.at(c,date);
- if(!Array.isArray(list)||list.some(x=>'duration' in x&&x.duration!==duration))stop('orari o durata discordanti');
+ if(!Array.isArray(list))stop('orari mancanti');
  return list.map(({day,time})=>({day,time,duration}));
 }
 function strictPlan(cs,start,count){

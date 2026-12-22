@@ -117,7 +117,7 @@ exports.createHandler=(source,{ownerOnly=false,enforceCalendarRevision=true}={})
   }
   if(input.operation==='expected_renewals'){
    if(source!=='calendar'||actor.role!=='owner')return reply(403,{error:'Rinnovi riservati alla Direzione'});
-   return reply(200,await require('./expected-renewals').createService({db,approverId:process.env.RENEWAL_APPROVER_ID,scope:input.payload?.action==="split"?JSON.parse(process.env.RENEWAL_EXCEPTION_SCOPE||"null"):null}).handle(actor.id,input.payload||{}));
+   return reply(200,await require('./expected-renewals').createService({db,approverId:process.env.RENEWAL_APPROVER_ID,scope:["split","exceptionStatus"].includes(input.payload?.action)?JSON.parse(process.env.RENEWAL_EXCEPTION_SCOPE||"null"):null}).handle(actor.id,input.payload||{}));
   }
   if(input.operation==='save_pair_client'){
    if(source!=='calendar'||actor.role!=='owner')return reply(403,{error:'Associazione riservata alla Direzione'});

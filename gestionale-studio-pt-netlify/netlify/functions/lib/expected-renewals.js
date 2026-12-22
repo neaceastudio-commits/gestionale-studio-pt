@@ -38,12 +38,12 @@ function packageSlots(c,date){
  if(notes.split('[NEACEA-PACKAGE-LEDGER-V1]').length!==2||notes.split('[/NEACEA-PACKAGE-LEDGER-V1]').length!==2)stop('registro pacchetto assente o ambiguo');
  const current=ledger(c).cycles.filter(z=>!z.closedAt);
  if(current.length!==1||!current[0].id)stop('pacchetto non univoco');
- const duration=current[0].sessionDurationMin;
- if(!Number.isInteger(duration)||duration<15||duration>240||duration%15)stop('indica la durata unica del pacchetto');
+ const duration=c.legacyRenewalDuration ? current[0].sessionDurationMin : 60;
+ if(!Number.isInteger(duration)||duration<15||duration>240||duration%15)stop('proposta precedente da verificare');
  const raw=JSON.parse(notes.split('[NEACEA-SCHEDULE-V1]')[1].split('[/NEACEA-SCHEDULE-V1]')[0]);
  if(!raw.cycle||raw.cycle.cycleId!==current[0].id||raw.cycle.start!==current[0].startDate)stop('orari di un altro pacchetto');
  const list=weekly.at(c,date);
- if(!Array.isArray(list)||list.some(x=>'duration' in x&&x.duration!==duration))stop('orari o durata discordanti');
+ if(!Array.isArray(list)||c.legacyRenewalDuration&&list.some(x=>'duration' in x&&x.duration!==duration))stop('orari o durata discordanti');
  return list.map(({day,time})=>({day,time,duration}));
 }
 function strictPlan(cs,start,count){
@@ -93,6 +93,7 @@ function selected(plan,date){
 
 }
 function validatePlan(p,cs,rows){
+ if(p.plan.fixedMinutes!==60)cs=cs.map(c=>({...c,legacyRenewalDuration:true}));
  const plan=p.plan;
  if(p.client_ids.length!==cs.length||new Set(p.client_ids).size!==cs.length||plan.issue||plan.clients.length!==cs.length||plan.serviceId!==(cs.length===2?'pt12':'pt11')||new Set(plan.clients.map(c=>c.id)).size!==cs.length)stop('proposta incompleta');
  for(const spec of plan.clients){
@@ -117,7 +118,7 @@ function infer(clients,appointments,day=today()) {
  let slots=[],windows=[],issue='',notice='';
  try{slots=strictPlan(clients,plus(last>=day?last:plus(day,-1),1),Number(primary.sessions_total));windows=periods(clients,plus(last>=day?last:plus(day,-1),1),slots);}
  catch(e){issue=e.message;}
- return {serviceId:sid,startDate:plus(last>=day?last:plus(day,-1),1),slots,periods:windows,issue,notice,
+ return {fixedMinutes:60,serviceId:sid,startDate:plus(last>=day?last:plus(day,-1),1),slots,periods:windows,issue,notice,
   clients:histories.map(({c,ctx})=>({id:c.id,source:{cycleId:ctx.id,start:ctx.start},cycleId:'expected_'+crypto.randomUUID().replaceAll('-',''),sessions:Number(c.sessions_total),amount:Number(c.importo)||0}))};
 }
 function appointmentsFor(p,existing=[],day=today(),group,agenda=[]) {
@@ -190,6 +191,18 @@ function createService({db,approverId,scope}) {
   return {results};
  }
  async function handle(actor,input){
+ if(input.action==='exceptionStatus'){
+   const denied={allowed:false}
+   if(!approverId||actor!==approverId||!scope||scope.actor!==actor||scope.client!==input.client||
+      scope.id!==input.id||scope.version!==input.version||input.start!=='2026-12-23'||input.start<today())return denied
+   const state=await snapshot(),c=state.clients.find(x=>x.id===input.client),p=state.proposals.find(x=>x.id===input.id)
+   if(!c||!p||p.state!=='confirmed'||p.plan.serviceId!=='pt12'||!p.client_ids.includes(c.id)||
+      p.retired.includes(c.id)||p.version!==input.version)return denied
+   const source=key(packages.context(c,[]))
+   if(scope.source!==source)return denied
+   const result=await db('rpc/direction_split',{method:'POST',body:{actor_id_in:actor,old_id:p.id,who:c.id,source_id:source,ver:p.version,begins:null,excluded:'2027-01-06'}})
+   return {allowed:result===p.id}
+ }
  if(input.action==='split'){
  if(!approverId||actor!==approverId)stop('Solo Direzione')
  const state=await snapshot(),c=state.clients.find(x=>x.id===input.client),p=state.proposals.find(x=>x.id===input.id)
@@ -220,7 +233,7 @@ function createService({db,approverId,scope}) {
   if(input.action==='edit'){
    const slots=strictPlan(group,input.startDate,Number(input.clients?.[0]?.sessions));
    if(input.slots&&shape(slots)!==shape(input.slots))stop('orari modificati');
-   const next={...p,plan:{...p.plan,startDate:input.startDate,slots,periods:periods(group,input.startDate,slots),issue:'',clients:p.plan.clients.map(c=>({...c,sessions:Number(input.clients?.find(x=>x.id===c.id)?.sessions),amount:Number(input.clients?.find(x=>x.id===c.id)?.amount)}))}};
+   const next={...p,plan:{...p.plan,fixedMinutes:60,startDate:input.startDate,slots,periods:periods(group,input.startDate,slots),issue:'',clients:p.plan.clients.map(c=>({...c,sessions:Number(input.clients?.find(x=>x.id===c.id)?.sessions),amount:Number(input.clients?.find(x=>x.id===c.id)?.amount)}))}};
    if(s.appointments.some(a=>a.notes?.includes(tag(p))&&['fatto','noshow'].includes(a.status))&&next.plan.startDate!==p.plan.startDate)throw Error('La decorrenza resta invariata dopo la prima lezione svolta');
    validatePlan(next,group,s.appointments);
    return rpc(actor,"edit",{id:p.id,version:input.version,plan:next.plan,appointments:appointmentsFor(next,s.appointments.filter(a=>a.notes?.includes(tag(p))),today(),group,s.appointments)});

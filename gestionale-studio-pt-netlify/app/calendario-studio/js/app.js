@@ -1810,16 +1810,6 @@ const App = {
     return '';
   },
 
-  async _registerDuration(id){
-    if(!App.guardStudioManagement())return
-    const c=Services.getClient(id),cycle=PackageLedger.currentCycle(c)
-    const minutes=Number(document.getElementById('package-duration').value)
-    if(!cycle?.id||!Number.isInteger(minutes)||minutes<15||minutes>240||minutes%15)return UI.showToast('Verifica ciclo e durata','error')
-    const result=await CalendarAudit.call('expected_renewals',{action:'duration',id,cycle:cycle.id,version:c.serverUpdatedAt,minutes,start:document.getElementById('pkg-renew-start')?.value||cycle.startDate})
-    if(result.minutes!==minutes)return UI.showToast(result.error||'Durata non salvata','error')
-    await SupabaseSync.pullAll()
-    App.openPackageOverview(id)
-  },
   _renewChoice(){
     const b=document.getElementById('renew-slots')
     const picked=Array.from(b.querySelectorAll('input:checked'),x=>Number(x.value))
@@ -2287,7 +2277,6 @@ const App = {
           </button>
         </div>`}
 
-        ${!isArchived&&!App.isPortalPtMode()&&PackageLedger.currentCycle(client)?.id&&!PackageLedger.currentCycle(client).sessionDurationMin?`<div class="package-panel"><label>Durata unica del pacchetto in minuti <input id="package-duration" type="number" step="15" min="15" max="240" required></label><button type="button" onclick="App._registerDuration('${client.id}')">Registra durata</button></div>`:''}
         ${!isArchived && !App.isPortalPtMode() || expectedAppointments.length ? `<div class="package-panel" id="pkg-expected-renewal" data-client-id="${App._escapeHtml(client.id)}">${expectedAppointments.length ? `<strong>${expectedAppointments.length} lezioni del prossimo rinnovo</strong><p>Queste prenotazioni riservano il posto e restano separate dal pacchetto corrente fino all’attivazione.</p>${App.isPortalPtMode() ? '' : `<button class="btn-primary" onclick="ExpectedRenewals.forClient('${client.id}')">Apri rinnovo previsto</button>`}` : 'Verifica del rinnovo in corso…'}</div>` : ''}
         ${metrics.sessionAdjustment ? `<p class="package-lessons-only">Rettifica della Direzione: ${metrics.sessionAdjustment} lezione chiusa nel residuo. La rettifica non registra presenze né compensi PT.</p>` : ''}
         <div class="package-overview-kpis package-lessons-only">
