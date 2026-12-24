@@ -6,9 +6,9 @@ async function fixture(pair=false,confirmed=false){
  const f=await open(pair);await f.seed(pair);
  await f.db.exec(fs.readFileSync(path.resolve(__dirname,'../supabase/migrations/20261111091927_calendar_package_suspension.sql'),'utf8'));
  if(!process.env.REPRODUCE_BEFORE_FIX)await f.db.exec(fs.readFileSync(migration,'utf8'));
- const clients=await f.all('clients');
- let p={id:crypto.randomUUID(),plan:{serviceId:pair?'pt12':'pt11',startDate:'2099-11-05',slots:[{day:1,time:'17:00',operatorId:'pt',duration:60},{day:3,time:'17:00',operatorId:'pt',duration:60},{day:4,time:'17:00',operatorId:'pt',duration:60}],clients:clients.map(c=>({id:c.id,source:{cycleId:'cycle-'+c.id,start:'2099-10-01'},cycleId:'next-'+c.id,sessions:4,amount:100})),issue:''}};
- p=await f.rpc('calendar_expected_renewal',['owner','create',JSON.stringify({...p,appointments:renewals.appointmentsFor(p),clients:clients.map(c=>({id:c.id,expectedUpdatedAt:c.updated_at}))})]);
+ const clients=await require('./helpers/calendar-recovery-db.cjs').seedRenewalSchedule(f,[1,3,4]);
+ let p={id:crypto.randomUUID(),plan:{fixedMinutes:60,serviceId:pair?'pt12':'pt11',startDate:'2099-11-05',slots:[{day:1,time:'17:00',operatorId:'pt',duration:60},{day:3,time:'17:00',operatorId:'pt',duration:60},{day:4,time:'17:00',operatorId:'pt',duration:60}],clients:clients.map(c=>({id:c.id,source:{cycleId:'cycle-'+c.id,start:'2099-10-01'},cycleId:'next-'+c.id,sessions:4,amount:100})),issue:''}};
+ p=await f.rpc('calendar_expected_renewal',['owner','create',JSON.stringify({...p,appointments:renewals.appointmentsFor(p,[],undefined,clients),clients:clients.map(c=>({id:c.id,expectedUpdatedAt:c.updated_at}))})]);
  if(confirmed)p=await f.rpc('calendar_expected_renewal',['owner','confirm',JSON.stringify({id:p.id,version:p.version})]);
  return {...f,p,align:(actor='owner',role='owner')=>f.rpc('calendar_align_renewal',[actor,role,p.id]),maintain:()=>f.rpc('calendar_maintain_package',['owner',p.id])};
 }
@@ -134,13 +134,13 @@ test('sequence migration supports the actual production guard and restores an em
   assert.match(def,/if p_action='edit' and p.state='confirmed' then/);
   assert.match(def,/state='pending' where id=p.id/);
   await f.db.exec(fs.readFileSync(path.resolve(__dirname,'../supabase/migrations/20261116164805_calendar_restore_empty_renewal.sql'),'utf8'));
-  const clients=await f.all('clients');let p={id:crypto.randomUUID(),plan:{serviceId:'pt11',startDate:'2099-12-01',slots:[{day:1,time:'17:00',operatorId:'pt',duration:60}],clients:[{id:'a',source:{cycleId:'cycle-a',start:'2099-10-01'},cycleId:'successor-a',sessions:4,amount:100}],issue:''}};
-  p=await f.rpc('calendar_expected_renewal',['owner','create',JSON.stringify({...p,appointments:renewals.appointmentsFor(p),clients:clients.map(c=>({id:c.id,expectedUpdatedAt:c.updated_at}))})]);
+  const clients=await require('./helpers/calendar-recovery-db.cjs').seedRenewalSchedule(f,[1]);let p={id:crypto.randomUUID(),plan:{fixedMinutes:60,serviceId:'pt11',startDate:'2099-12-01',slots:[{day:1,time:'17:00',operatorId:'pt',duration:60}],clients:[{id:'a',source:{cycleId:'cycle-a',start:'2099-10-01'},cycleId:'successor-a',sessions:4,amount:100}],issue:''}};
+  p=await f.rpc('calendar_expected_renewal',['owner','create',JSON.stringify({...p,appointments:renewals.appointmentsFor(p,[],undefined,clients),clients:clients.map(c=>({id:c.id,expectedUpdatedAt:c.updated_at}))})]);
   p=await f.rpc('calendar_expected_renewal',['owner','confirm',JSON.stringify({id:p.id,version:p.version})]);
   for(const a of (await f.all('appointments')).filter(a=>a.notes.includes('[RINNOVO-PREVISTO ')))await f.write({...a,status:'annullato'},a);
   const before=await f.all('appointments');
   await assert.rejects(f.rpc('calendar_expected_renewal',['owner','activate',JSON.stringify({id:p.id,version:p.version,clients:[]})]),/Riprogramma/);
-  const result=await f.rpc('calendar_restore_empty_renewal',['owner',JSON.stringify({id:p.id,version:p.version,appointments:renewals.appointmentsFor(p)})]);
+  const result=await f.rpc('calendar_restore_empty_renewal',['owner',JSON.stringify({id:p.id,version:p.version,appointments:renewals.appointmentsFor(p,[],undefined,clients)})]);
   assert.equal(result.state,'confirmed');const after=await f.all('appointments');assert.equal(after.length,before.length+4);
   for(const a of before)assert.deepEqual(after.find(x=>x.id===a.id),a);
   assert.deepEqual(await f.all('clients'),clients);

@@ -186,7 +186,10 @@ function infer(clients,appointments,day=today()) {
 }
 function appointmentsFor(p,existing=[],day=today(),group,agenda=[]) {
  if(!group)stop('verifica del quadro necessaria');
- validatePlan({...p,client_ids:p.client_ids||group.map(c=>c.id)},group,existing);
+ // Only pending, unperformed bookings can be replaced by an explicit edit.
+ // Validate the previous plan in handle and the resulting dates below.
+ const proposal={...p,client_ids:p.client_ids||group.map(c=>c.id)};
+ validatePlan(proposal,group,p.state==='pending'?existing.filter(a=>a.status!=='prenotato'):existing);
  const plan=p.plan;
  if(plan.issue)return [];
  if(!/^\d{4}-\d{2}-\d{2}$/.test(plan.startDate)||!Array.isArray(plan.slots)||!plan.slots.length||plan.slots.length>7)throw Error('Completa la decorrenza e i giorni della proposta');
@@ -206,6 +209,7 @@ function appointmentsFor(p,existing=[],day=today(),group,agenda=[]) {
   result.push({id:reusable.shift()?.id||'expected_'+crypto.randomUUID().replaceAll('-',''),service_id:plan.serviceId,client_ids:plan.clients.map(c=>c.id),operator_id:slot.operatorId,date,start_time:slot.time,duration_min:Number(slot.duration),buffer_min:0,status:'prenotato',notes});
  }
  if(result.length!==count)throw Error('Non sono disponibili abbastanza date nel periodo della proposta');
+ validatePlan(proposal,group,result);
  return result;
 }
 function activationClients(p,clients,appointments) {
@@ -219,10 +223,44 @@ function activationClients(p,clients,appointments) {
   const used=appointments.filter(a=>a.status!=='annullato'&&(session.status(a,c.id)==='fatto'||p.plan.serviceId==='pt12'&&session.status(a,c.id)==='noshow')).length;
   l.cycles.push({id:spec.cycleId,source:'renewal',sessionDurationMin:selectedSlots[0].duration,legacy:false,startDate:p.plan.startDate,createdAt:now,closedAt:'',sessionsTotal:spec.sessions,amount:spec.amount,openingPaidAmount:0,payments:[],frequency:selectedSlots.length+'x settimana',days:selectedSlots.map(s=>DAYS[s.day]),time:selectedSlots[0].time,operatorId:selectedSlots[0].operatorId,note:'Rinnovo previsto confermato dalla Direzione'});l.updatedAt=now;l.createdAt||=now;
   const currentSchedule=JSON.parse(c.notes.split('[NEACEA-SCHEDULE-V1]')[1].split('[/NEACEA-SCHEDULE-V1]')[0]);
-  const nextSchedule={version:1,cycle:{cycleId:spec.cycleId,start:p.plan.startDate},patterns:[{from:p.plan.startDate,slots:selectedSlots.map(({day,time})=>({day,time}))},...currentSchedule.patterns.filter(z=>z.from>p.plan.startDate)]};
+  const nextSchedule={version:1,cycle:{cycleId:spec.cycleId,start:p.plan.startDate},patterns:[{from:p.plan.startDate,slots:selectedSlots.map(({day,time,duration})=>({day,time,duration}))},...currentSchedule.patterns.filter(z=>z.from>p.plan.startDate)]};
   const clean=String(c.notes||'').replace(/\[NEACEA-PACKAGE-LEDGER-V1\][\s\S]*?\[\/NEACEA-PACKAGE-LEDGER-V1\]/g,'').replace(/\[CICLO-PACCHETTO\s+[^\]]+\]/g,'').trim();
   return {id:c.id,expectedUpdatedAt:c.updated_at,patch:{id:c.id,notes:weekly.strip(clean)+'\n[NEACEA-SCHEDULE-V1]'+JSON.stringify(nextSchedule)+'[/NEACEA-SCHEDULE-V1]\n[NEACEA-PACKAGE-LEDGER-V1]\n'+JSON.stringify(l)+'\n[/NEACEA-PACKAGE-LEDGER-V1]',sessions_total:spec.sessions,sessions_remaining:Math.max(0,spec.sessions-used),package_start:p.plan.startDate,data_conferma:p.plan.startDate,package_frequency:selectedSlots.length+'x settimana',giorni_settimana:selectedSlots.map(s=>DAYS[s.day]),importo:spec.amount,stato_pagamento:'Da pagare'}};
  });
+}
+// Review only. A reserved date can differ from the recurring template.
+// Never infer a new pattern, generate sessions, or grant activation here.
+function reviewConfirmed(snapshot,input){
+ const p=snapshot.proposals.find(x=>x.id===input.id);
+ if(!p||p.state!=='confirmed'||p.version==null||p.version!==input.version)
+  throw Error('Rinnovo cambiato o non disponibile. Riapri la proposta.');
+ if(p.recoveryFor||p.retired.length||p.plan.individual||p.client_ids.some(id=>snapshot.issues[id]))
+  throw Error('Verifica separata richiesta per questo ciclo.');
+ const group=p.client_ids.map(id=>snapshot.clients.find(c=>c.id===id));
+ if(!group.every(active)||!['pt11','pt12'].includes(p.plan.serviceId))
+  throw Error('Verifica i partecipanti del rinnovo.');
+ const rows=snapshot.appointments.filter(a=>a.status!=='annullato'&&a.notes?.includes(tag(p)));
+ const booked=rows.filter(a=>a.status==='prenotato');
+ const messages=['Prenotazioni collegate: '+booked.length+'.'];
+ if(!rows.length)messages.push('Nessuna seduta valida collegata.');
+ if(group.some(c=>c.sessions_remaining!==0))messages.push('Verifica il saldo del ciclo precedente.');
+ const day=today();
+ if(group.some(c=>snapshot.appointments.some(a=>a.status==='prenotato'&&a.date>=day&&
+   a.client_ids?.includes(c.id)&&packages.inCycle(a,packages.context(c,[])))))
+  messages.push('Il ciclo precedente ha ancora prenotazioni aperte.');
+ if(group.some(c=>!weekly.patterns(c).length))messages.push('Orari abituali assenti o da verificare.');
+ const exceptions=[];
+ for(const a of booked){
+  exact(a.date);
+  const t=String(a.start_time||'').slice(0,5);
+  const match=selected(p.plan,a.date)?.some(slot=>slot.day===new Date(a.date).getUTCDay()&&
+   slot.time===t&&slot.duration===a.duration_min&&slot.operatorId===a.operator_id&&
+   (!p.plan.choice||p.plan.choice.includes(slot.day)));
+  if(!match||a.date<p.plan.startDate)exceptions.push(a.date.split('-').reverse().join('/')+' '+t);
+ }
+ if(exceptions.length)messages.push('Fuori schema: '+exceptions.sort().join(', ')+'. Le date restano in agenda.');
+ messages.push('Sola verifica. Nessuna attivazione o modifica.');
+ return {message:messages.join(' ')};
 }
 function createService({db,approverId,scope}) {
  const rpc=(actor,action,payload)=>db('rpc/calendar_expected_renewal',{method:'POST',body:{p_actor_id:actor,p_action:action,p_payload:payload}});
@@ -266,6 +304,7 @@ function createService({db,approverId,scope}) {
   return {results};
  }
  async function handle(actor,input){
+  if(input.action==='verify')return reviewConfirmed(await snapshot(),input);
  if(input.action==='exceptionStatus'){
    const denied={allowed:false}
    if(!approverId||actor!==approverId||!scope||scope.actor!==actor||scope.client!==input.client||
