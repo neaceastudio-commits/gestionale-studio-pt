@@ -202,3 +202,30 @@
  .studio .topbar .calendar-create{font-size:12px}
  .studio .card-header .agenda-shortcut{font-size:12px;padding:6px}
 }
+
+/* Agenda: leggibilità e comandi compatti */
+.studio .appt-row .appt-start{font-size:16px}
+.studio .appt-row .appt-clients,.studio .calendar-day-entry strong{font-size:15px}
+.studio .appt-row .appt-op,.studio .calendar-entry-info>span:not(.status-pill){font-size:14px}
+.studio .appt-row.appt-now{background:#fff1c8;box-shadow:inset 5px 0 #ac7100}
+.studio .appt-now .appt-start::after{background:#704500;color:white;border-radius:5px;padding:3px 0;margin-top:3px;text-align:center;font-size:11px;white-space:nowrap}
+.studio .cal-event .event-time,.studio .cal-event .event-client{font-size:13px;font-weight:700;line-height:1.15}
+.studio .cal-event .event-op{font-size:12px;line-height:1.15;opacity:1;color:#34495e}
+.studio .week-event .week-event-time,.studio .week-event .week-event-client{font-size:13px}
+@media(max-width:1100px){
+ .studio .topbar:has(.calendar-wordmark){gap:4px;padding-block:6px}
+ .studio:has(:is(#view-day,#view-week).active .view-header .btn-primary) .topbar .calendar-create{display:none}
+ .studio:has(:is(#view-day,#view-week).active .view-header .btn-primary) .topbar .calendar-wordmark{padding-right:0}
+ .studio .calendar-wordmark:has([data-report-slot]){gap:4px}
+ .studio .topbar .calendar-create{padding-inline:7px;min-height:42px}
+}
+@media(max-width:410px){
+ .studio .calendar-wordmark:has([data-report-slot]) .topbar-brand{display:none}
+}
+.studio .cal-event{padding:3px 6px;line-height:1.05;container-type:inline-size}
+.studio .cal-event .event-time{float:left;margin-right:6px;opacity:1}
+.studio .cal-event .event-client{clear:both;margin-top:1px}
+.studio .cal-event .event-circuit{margin-top:0;line-height:1.1}
+@container(max-width:160px){
+ .studio .cal-event .event-time,.studio .cal-event .event-client,.studio .cal-event .event-svc{font-size:11px}
+}

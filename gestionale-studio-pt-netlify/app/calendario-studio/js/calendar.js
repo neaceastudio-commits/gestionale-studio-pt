@@ -548,7 +548,7 @@ const Calendar = (() => {
           <button class="act-btn primary" aria-label="Giorno successivo" onclick="Calendar.nextDay()">›</button>
           <button class="act-btn primary" onclick="Calendar.goToday()">Oggi</button>
         </div>
-        <button class="btn-primary" onclick="App.openNewAppointment('${dateStr}')">+ Nuovo</button>
+        <button class="btn-primary" onclick="App.openNewAppointment('${dateStr}')">+ Appuntamento</button>
       </div>
       ${agendaLegend(agenda)}
       ${fixedScheduleStatus(warningRange)}
@@ -645,7 +645,7 @@ const Calendar = (() => {
           <button class="act-btn primary" aria-label="Settimana successiva" onclick="Calendar.nextWeek()">›</button>
           <button class="act-btn primary" onclick="Calendar.goToday()">Oggi</button>
         </div>
-        <button class="btn-primary" onclick="App.openNewAppointment()">+ Nuovo</button>
+        <button class="btn-primary" onclick="App.openNewAppointment()">+ Appuntamento</button>
       </div>
       ${agendaLegend(agenda)}
       ${fixedScheduleStatus(warningRange)}
