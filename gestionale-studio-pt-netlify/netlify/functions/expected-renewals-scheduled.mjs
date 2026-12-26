@@ -74,5 +74,13 @@ export async function inspect(run){
  if(failures||blocked)throw Error(blocked?'RINNOVI_ZERO_UTILI':'RINNOVI_GUASTO');
  return Response.json(summary,{status:review?207:200});
 }
-export default async () => inspect(()=>renewals.createService({db:auth.db}).run());
+// Disabled in this release. Activation requires a reviewed database migration.
+const reserveRelease = process.env.I011_SCHEMA_APPROVED === 'rpc-20261226-v1';
+export default async () => {
+ if (reserveRelease && process.env.I011_RESERVE_NEXT === '1') {
+  const {default: runReserve} = await import('./lib/i011-reserve.mjs');
+  return runReserve();
+ }
+ return inspect(()=>renewals.createService({db:auth.db}).run());
+};
 
