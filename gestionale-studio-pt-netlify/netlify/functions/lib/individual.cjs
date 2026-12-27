@@ -5,7 +5,14 @@ function review(cs,plan,id,existing=[],version=0){
   const hash=crypto.createHash('sha256').update(JSON.stringify([id,plan.slots.map(s=>[s.day,s.time,s.duration,s.operatorId]),(plan.periods||[]).map(z=>[z.from,z.slots.map(s=>[s.day,s.time,s.duration,s.operatorId])]),...(plan.choice?[plan.choice]:[]),plan.startDate,plan.clients.map(c=>[c.sessions,c.amount]),cs.map(c=>[c.id,c.updated_at]),a.date,a.start_time,a.duration_min,a.operator_id,a.service_id])).digest('hex')
   a.id='hold_'+hash
   a.notes+='\n[APPROVAZIONE-NOTIFICA-RICHIESTA]'
-  const held=existing.find(x=>x.id===a.id)
+  // The original reservation key included the price and quantity. Recognise an
+  // unchanged booking by proposal, participants, service and exact slot as well.
+  const held=existing.find(x=>x.id===a.id)||existing.find(x=>
+    x.status==='prenotato'&&x.notes?.includes('[RINNOVO-PREVISTO '+id+']')&&
+    x.service_id===a.service_id&&x.operator_id===a.operator_id&&x.duration_min===a.duration_min&&
+    x.date===a.date&&x.start_time.slice(0,5)===a.start_time&&
+    JSON.stringify(x.client_ids)===JSON.stringify(a.client_ids));
+  if(held)a.id=held.id
   if(held&&(held.status!=='prenotato'||held.date!==a.date||held.start_time.slice(0,5)!==a.start_time))throw Error('Riserva da verificare')
   return {date:a.date,time:a.start_time,minutes:a.duration_min,pt:a.operator_id,service:a.service_id,held:!!held,
    payload:{id,version,plan:{...plan,individual:true},clients:cs.map(c=>({id:c.id,expectedUpdatedAt:c.updated_at})),appointment:a}}

@@ -69,7 +69,7 @@
   if(p.plan.individual)return '<p>Attivazione e messaggi richiedono approvazioni separate.</p>';
   const blockers=State.getAppointments().filter(a=>a.status==='prenotato'&&a.date>=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome'}).format(new Date())&&!String(a.notes||'').includes('[RINNOVO-PREVISTO ')&&p.client_ids.some(id=>a.clientIds?.includes(id)&&Services.appointmentInCurrentPackageCycle(a,Services.getClient(id))));
   const detail=blockers.length?'<p role="alert">Il pacchetto precedente ha ancora queste lezioni aperte:</p>'+blockers.map(a=>`<p><button class="btn" onclick="App.openDetail('${esc(a.id)}')">${esc(a.date)} · ${esc(a.startTime)} · ${esc((a.clientIds||[]).map(id=>Services.clientFullName(id)).join(' + '))} · Prenotato</button></p>`).join(''):'';
-  if(needsReprogramming(p))return detail+`<p>Le prenotazioni del rinnovo sono state annullate. Imposta le nuove date e conferma di nuovo il rinnovo. Il recupero resta nel pacchetto corrente.</p><button class="btn-primary" data-action="edit" data-id="${esc(p.id)}">Riprogramma rinnovo</button>`;
+  if(needsReprogramming(p))return detail+`<p>Le prenotazioni del rinnovo sono state annullate. Imposta le nuove date. Il rinnovo resta confermato. Il recupero resta nel pacchetto corrente.</p><button class="btn-primary" data-action="edit" data-id="${esc(p.id)}">Riprogramma rinnovo</button>`;
   if(activationCandidate(p)&&!blockers.length)return detail+`<div class="expected-advance"><strong>Ciclo precedente esaurito</strong><p>Controlla le date per trasferire le sedute nel ciclo corrente.</p><button class="btn-primary" type="button" data-action="verify" data-id="${esc(p.id)}">Verifica per attivare</button><p role="status" tabindex="-1" data-review></p><button hidden class="btn-primary" type="button" data-action="activate" data-id="${esc(p.id)}">Attiva pacchetto</button></div>`;
   return detail+`<button class="btn-primary" type="button" data-action="verify" data-id="${esc(p.id)}">Verifica rinnovo</button><p role="status" data-review></p>`;
  }
@@ -80,7 +80,7 @@
      ${unresolved.map(a=>`<div><button type="button" class="btn" data-unresolved="${esc(a.id)}">${esc(a.names.join(' + '))} · ${fmt(a.date)} · ${esc(a.time)}</button></div>`).join('')}</details>`;
  }
  const section=p=>p.retired?.length||p.plan.issue?'Verifica dati':awaitingDates(p)||needsReprogramming(p)?'Da programmare':p.state==='pending'?'Da confermare':activationCandidate(p)?'Da verificare':'Confermati in attesa';
- const editable=p=>p.state==='pending'&&!p.plan.individual&&!p.retired?.length&&!p.recoveryFor;
+ const editable=p=>['pending','confirmed'].includes(p.state)&&!p.retired?.length&&!p.recoveryFor;
  const norm=t=>t.toLocaleLowerCase('it-IT').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
  function row(p,i){
    const plan=p.plan, pending=p.state==='pending',waiting=awaitingDates(p),key=section(p);
@@ -90,7 +90,7 @@
    const tone=key==='Verifica dati'?'error':key==='Da programmare'?'schedule':pending?'pending':key==='Da verificare'?'review':'held';
    const label=plan.serviceId==='pt12'?'PT 1:2':'PT 1:1';
    const prices=plan.clients.map((c,j)=>`<div>${plan.clients.length>1?esc(p.names[j])+' · ':''}<strong>${esc(c.sessions)} lezioni</strong> · ${Number.isFinite(c.amount)&&c.amount>=0?money.format(Number(c.amount)):'Importo da verificare'}</div>`).join('');
-   const why=special?'Riserva individuale protetta':p.retired?.length||p.recoveryFor?'Ciclo protetto':!pending?'Rinnovo già confermato':'';
+   const why=canEdit?'':'Storico di un ciclo separato';
    const slots=[{from:plan.startDate,slots:plan.slots},...(plan.periods||[])].filter(w=>w.slots?.length)
     .map((w,j)=>(j?'Dal '+fmt(w.from)+' · ':'')+w.slots.map(s=>days[s.day]+' '+esc(s.time)+' ('+esc(s.duration)+' min)').join(', ')).join('<br>');
    return `<section class="expected-card rn-row">
@@ -115,7 +115,7 @@
        ${activationDetails(p)}
        ${pending?`<div class="expected-actions">
          ${!waiting?`<button type="button" class="btn-primary" data-action="confirm" data-id="${id}" ${plan.issue||special&&p.booked!==plan.clients[0].sessions?'disabled':''}>Conferma rinnovo</button>`:''}
-         ${special?`<button type="button" class="btn" data-action="edit" data-id="${id}">${waiting?'Esamina disponibilità':'Verifica riserve'}</button>`:`<button type="button" class="btn" data-action="decline" data-id="${id}">Non rinnova</button>`}
+         ${special?`<button type="button" class="btn" data-action="review" data-id="${id}">${waiting?'Esamina disponibilità':'Verifica riserve'}</button>`:`<button type="button" class="btn" data-action="decline" data-id="${id}">Non rinnova</button>`}
        </div>`:''}
      </div></section>`;
  }
@@ -163,7 +163,7 @@
    if(clientFilter)b.querySelector('#rn-reset').onclick=()=>open();
    b.querySelectorAll('[data-unresolved]').forEach(btn=>btn.onclick=()=>App.openDetail(btn.dataset.unresolved));
    b.querySelector('#expected-refresh').onclick=()=>open(true,clientFilter);
-   b.querySelectorAll('[data-action]').forEach(btn=>btn.onclick=()=>btn.dataset.action==='verify'?verifyRenewal(btn):btn.dataset.action==='edit'?edit(btn.dataset.id):act(btn.dataset.action,btn.dataset.id));
+   b.querySelectorAll('[data-action]').forEach(btn=>btn.onclick=()=>btn.dataset.action==='verify'?verifyRenewal(btn):btn.dataset.action==='review'?review(proposals.find(p=>p.id===btn.dataset.id).client_ids[0]):btn.dataset.action==='edit'?edit(btn.dataset.id):act(btn.dataset.action,btn.dataset.id));
  }
 
 
@@ -204,11 +204,12 @@
  }
  function edit(id){
   const p=proposals.find(p=>p.id===id),b=document.getElementById('expected-renewals-body');
-  if(p.plan.individual)return window.ExpectedRenewals.review(p.client_ids[0]);
+
   if(!editable(p))return UI.showToast('Questa proposta è protetta. Lezioni e prezzo restano invariati.','error');
   const previousScroll=b.scrollTop;
   b.innerHTML=`<div class="rn-editor"><h4 tabindex="-1">Modifica lezioni e prezzo</h4>
    <p>${esc(p.names.join(' + '))} · PT assegnato: ${esc(assignedLabel(p))}</p>
+   ${p.state==='confirmed'?'<p><strong>Rinnovo confermato</strong> · La conferma resta valida dopo la modifica.</p>':''}
    <form id="expected-edit">
    <label>Decorrenza <input name="startDate" type="date" value="${esc(p.plan.startDate)}" required ${p.performed?'readonly':''}></label>
    ${p.plan.clients.length===2?'<p>Stesso numero di lezioni per entrambi, prezzo separato per persona.</p>':''}
@@ -244,15 +245,22 @@
     if(group.some((_,i)=>Number(f.elements['sessions'+i].value)!==count))throw Error('Numero sedute discordante')
     const same=f.elements.startDate.value===p.plan.startDate&&p.plan.clients.every(c=>c.sessions===count);
     const changed=p.plan.clients.some((c,i)=>Number(f.elements['amount'+i].value)!==c.amount);
-    const preserve=same&&(changed||p.scheduled?.length===count);
+    const held=p.scheduled||[];
+    const special=p.plan.individual&&p.state==='pending';
+    const keep=special&&(!held.length||f.elements.startDate.value===p.plan.startDate&&count>=held.length);
+    const preserve=keep||same&&(changed||held.length===count);
     let rows;
     if(preserve){
-     if(p.scheduled?.length!==count)throw Error('Copertura incompleta. Verifica le prenotazioni prima di modificare il prezzo.');
-     rows=p.scheduled;
+     rows=held;
      note.textContent=changed?'Cambia solo il prezzo. Le prenotazioni restano invariate. Nessun incasso automatico.':'Modifica il prezzo per conservare le date. Se cambi lezioni o decorrenza, le date saranno ricalcolate.';
      if(changed&&group.some(c=>!c?.notes?.includes('[NEACEA-PACKAGE-LEDGER-V1]')))note.textContent+=' Registro precedente assente. Alla conferma il sistema controlla ciclo, date e saldo prima di attivare il pacchetto.';
      if(changed)submit.textContent='Salva solo il prezzo';
+     if(keep){
+      note.textContent=held.length?'Le '+held.length+' riserve restano in agenda. Posti ancora da scegliere: '+(count-held.length)+'.':'Nessuna prenotazione. Salvi le condizioni e scegli le date in «Esamina disponibilità».';
+      submit.textContent=same&&changed?'Salva solo il prezzo':'Salva condizioni';
+     }
     }else{
+     if(special&&count>held.length)throw Error('Per aggiungere lezioni mantieni la decorrenza e usa «Esamina disponibilità» per le nuove date.');
      rows=RenewalPolicy.plan(group,f.elements.startDate.value,count,p.plan.choice).rows;
      note.textContent='Il salvataggio ricalcola tutte le date future secondo gli orari abituali. Controlla anche le eccezioni. Nessun incasso automatico.';
     }
@@ -261,7 +269,9 @@
      line.textContent=(i+1)+'.  '+fmt(r.date)+' · '+r.time+' · '+r.duration+' min';
      return line;
     }))
-    submit.disabled=preserve&&!changed;return !submit.disabled
+    if(!preserve&&p.state==='confirmed')note.textContent+=' Le nuove date sostituiscono le precedenti e restano confermate.';
+    if(!rows.length)out.textContent='Nessuna data riservata';
+    submit.disabled=preserve&&same&&!changed;return !submit.disabled
    }catch(e){out.textContent=e.message;return false}
   }
   f.oninput=review;review()
@@ -327,9 +337,15 @@
  catch(e){date.disabled=false;btn.textContent='Verifica passaggio';await refresh();msg.textContent=e.message}
  };return}
    if(p.retired?.length){host.textContent='Storico condiviso protetto · verificare il ciclo residuo';return}
+   function addEdit(){
+    if(!editable(p))return;
+    const change=document.createElement('button');change.type='button';change.className='btn';change.textContent='Modifica lezioni e prezzo';
+    change.onclick=async()=>{await open(false,clientId);if(proposals.some(x=>x.id===p.id&&editable(x))&&document.querySelector('#expected-renewals-body .rn-edit'))edit(p.id)};
+    host.append(change);
+   }
    if(awaitingDates(p)){
     host.innerHTML=`<strong>In attesa delle date</strong><p>Nessuna delle ${Number(p.plan.clients[0].sessions)} sedute è riservata.</p><button type="button" class="btn">Esamina disponibilità</button>`;
-    host.querySelector('button').onclick=()=>review(clientId);return
+    host.querySelector('button').onclick=()=>review(clientId);addEdit();return
    }
    host.innerHTML=`<p>PT assegnato: ${esc(assignedLabel(p))}</p><strong>${needsReprogramming(p)?'Rinnovo da riprogrammare':p.plan.issue?'Rinnovo da completare':activationCandidate(p)?'Confermato · verifica per attivare':p.state==='confirmed'?'Rinnovo confermato':'Rinnovo previsto — da confermare'}</strong><p>${p.plan.issue?esc(p.plan.issue):`${Number(p.booked)||0} lezioni prenotate per il prossimo pacchetto.`}</p><button class="btn-primary" type="button">${needsReprogramming(p)?'Riprogramma rinnovo':p.plan.issue?'Completa rinnovo':'Apri rinnovo previsto'}</button>`;
    const action=host.querySelector('button');
@@ -337,6 +353,7 @@
     action.textContent='Verifica riserve';
     action.onclick=()=>review(clientId);
    }else action.onclick=()=>open(false,clientId,true);
+   addEdit();
   }catch(e){
    if(!current())return;
    host.hidden=false;host.innerHTML=`<p role="alert">Verifica rinnovo non riuscita: ${esc(e.message)}</p><button class="btn" type="button">Riprova verifica rinnovo</button>`;

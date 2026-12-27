@@ -68,8 +68,39 @@ test('confirmed button dispatches verify once and never confirms',async()=>{
   }}};
  vm.runInNewContext(fs.readFileSync(__dirname+'/../app/calendario-studio/js/expected-renewals.js','utf8'),context);
  await context.window.ExpectedRenewals.open();
- button.dataset.action=body.innerHTML.match(/data-action="([^"]+)"/)[1];
+ assert.match(body.innerHTML,/data-action="edit"/);
+ button.dataset.action=body.innerHTML.match(/data-action="(verify)"/)[1];
  await Promise.all([button.onclick(),button.onclick()]);
  assert.deepEqual(actions,['list','verify']);assert.match(output.textContent,/Fuori schema/);
  assert.equal(button.disabled,false);
+});
+
+for(const pair of [false,true])test('confirmed '+(pair?'pair':'single')+' keeps every booking on price edit',async()=>{
+ const {data,proposal}=fixture(pair);
+ const db=async(t,o)=>t==='rpc/calendar_expected_renewal'?o.body:structuredClone(data[t]);
+ const service=createService({db,approverId:'owner'});
+ const clients=proposal.plan.clients.map(({id,sessions},i)=>({id,sessions,amount:250+i}));
+ const result=await service.handle('owner',{action:'edit',id:'p',version:2,startDate:proposal.plan.startDate,clients});
+ assert.equal(result.p_action,'edit');
+ assert.equal(result.p_payload.keepDates,true);
+ assert.equal(result.p_payload.version,2);
+ assert.equal('appointments' in result.p_payload,false);
+ assert.deepEqual(result.p_payload.plan.clients.map(c=>c.amount),clients.map(c=>c.amount));
+});
+for(const allowed of [false,true])test('individual reservation with no dates, designated approver '+allowed,async()=>{
+ const {data,proposal}=fixture();
+ data.appointments=[];proposal.state='pending';proposal.plan.individual=true;
+ proposal.plan.clients[0].sessions=12;proposal.plan.clients[0].amount=240;
+ let writes=0;
+ const db=async(t,o)=>{if(t==='rpc/calendar_expected_renewal'){writes++;return o.body.p_payload}return structuredClone(data[t])};
+ const service=createService({db,approverId:'owner'});
+ const request={action:'edit',id:'p',version:2,startDate:proposal.plan.startDate,clients:[{id:'a',sessions:10,amount:250}]};
+ if(!allowed){
+  await assert.rejects(service.handle('other',request),/protetta/);
+  assert.equal(writes,0);return;
+ }
+ const result=await service.handle('owner',request);
+ assert.equal(writes,1);assert.equal(result.keepDates,true);assert.equal(result.termsOnly,true);
+ assert.equal('appointments' in result,false);assert.equal(result.plan.individual,true);
+ assert.deepEqual(result.plan.clients,[{...proposal.plan.clients[0],sessions:10,amount:250}]);
 });
