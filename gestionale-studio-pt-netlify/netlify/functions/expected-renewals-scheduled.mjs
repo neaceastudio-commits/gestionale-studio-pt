@@ -58,18 +58,25 @@ export async function inspect(run){
  let results;
  try{({results}=await run());if(!Array.isArray(results))throw Error()}
  catch{throw Error('RINNOVI_LETTURA')}
- let previews=0, review=0, failures=0;
+ let covered=0, previews=0, review=0, failures=0;
  const reasons={};
  for(const r of results){
    if(r&&!Object.hasOwn(r,'error')&&Array.isArray(r.preview)&&r.preview.length&&Array.from(r.preview).every(valid)){previews++;continue}
+   if(r?.id && !Object.hasOwn(r,'preview') && !Object.hasOwn(r,'error')){
+    if(r.reservation==='covered'){covered++;continue}
+    if(['review','conflict'].includes(r.reservation)){
+     const reason=r.reservation==='review'?'verifica_riserve':'conflitto_riserve'
+     reasons[reason]=(reasons[reason]||0)+1;review++;continue
+    }
+   }
    const known=checks.get(r?.error);
    const code=known||(!r?.error?'formato':Array.isArray(r.clients)?'guasto_ciclo':r.id?'guasto_validazione':'guasto_anteprima');
    reasons[code]=(reasons[code]||0)+1;
    if(!known||known==='registro_illeggibile'||known==='ciclo_1'||known==='ciclo_2'||Object.hasOwn(r,'preview'))failures++;
    else review++;
  }
- const summary={previews,review,failures,reasons};
- const blocked=results.length>0&&previews===0;
+ const summary={previews,covered,review,failures,reasons};
+ const blocked=results.length>0&&previews===0&&covered===0;
  if(review||failures)console.warn('RINNOVI_DIAGNOSI',{...summary,blocked});
  if(failures||blocked)throw Error(blocked?'RINNOVI_ZERO_UTILI':'RINNOVI_GUASTO');
  return Response.json(summary,{status:review?207:200});
