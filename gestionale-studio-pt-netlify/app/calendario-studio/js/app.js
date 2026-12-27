@@ -18,6 +18,7 @@ const UI = {
   showToast(msg, type = 'info') {
     const t = document.createElement('div');
     t.className = `toast toast-${type}`;
+    t.setAttribute('role',type==='error'?'alert':'status');
     t.textContent = msg;
     document.getElementById('toast-area').appendChild(t);
     setTimeout(() => t.classList.add('visible'), 10);
@@ -321,16 +322,6 @@ const App = {
           ${App._buildOperatorSection(curSvcId, appt?.operatorId||null, appt?.date||defaultDate, appt?.startTime||defaultStartTime||'09:00', appt?.durationMin||svc?.durationMin||60, apptId || null)}
         </div>
 
-        ${App.isPortalPtMode() ? '' : `<div id="operator-overlap-override" class="operator-overlap-override" hidden>
-          <label class="operator-overlap-toggle">
-            <input id="appt-force-operator-overlap" type="checkbox"
-                   ${Services.hasForcedPt11Overlap(appt) ? 'checked' : ''}
-                   onchange="App._onSlotChange()">
-            <span><strong>Forza doppio PT 1:1</strong> — richiesta specifica cliente autorizzata da PT/gestionale</span>
-          </label>
-          <div id="operator-overlap-copy" class="operator-overlap-copy"></div>
-        </div>`}
-
         <div id="slot-validation" class="slot-validation" style="margin-bottom:8px"></div>
 
         <div class="form-group">
@@ -463,6 +454,7 @@ const App = {
     const opsHtml = `<option value="">— nessuno / scegli —</option>` + ops.map(op => {
       let icon = '';
       if (!op.hasRole)    icon = ' 🚫 ruolo mancante';
+      else if (op.secondIndividual) icon = ' · 2ª individuale possibile';
       else if (!op.available) icon = ` ⚠ occupato ${[...new Set(op.conflicts.map(c=>c.startTime))].join(', ')}`;
       else                icon = ' ✓';
       return `<option value="${op.id}"
@@ -548,27 +540,7 @@ const App = {
       notes: App._appointmentNotes(),
     };
 
-    const baseValidation = Services.canBookAppointment(tmpAppt);
-    const overrideBox = document.getElementById('operator-overlap-override');
-    const overrideInput = document.getElementById('appt-force-operator-overlap');
-    const overrideCopy = document.getElementById('operator-overlap-copy');
-    const overrideEligible = !window.CalendarFlex?.enabled && !App.isPortalPtMode() && baseValidation.operatorOverrideEligible;
-
-    if (overrideBox) overrideBox.hidden = !overrideEligible;
-    if (!overrideEligible && overrideInput) overrideInput.checked = false;
-    if (overrideCopy) {
-      const conflicts = (baseValidation.operatorConflicts || [])
-        .map(a => (a.clientIds || []).map(Services.clientConflictLabel).join(', ') || 'nessun cliente')
-        .join(' · ');
-      overrideCopy.textContent = overrideEligible
-        ? `Eccezione consentita: massimo due PT 1:1 contemporanei. Già presente: ${conflicts}.`
-        : '';
-    }
-
-    const forceRequested = overrideEligible && !!overrideInput?.checked;
-    const validation = forceRequested
-      ? Services.canBookAppointment(tmpAppt, { allowOperatorOverlap: true })
-      : baseValidation;
+    const validation = Services.canBookAppointment(tmpAppt);
     const validEl = document.getElementById('slot-validation');
     if (validEl) {
       if (validation.ok && validation.warnings?.length) {
@@ -583,9 +555,7 @@ const App = {
         } else if (svc?.isValuation && !svc?.room) {
           roomInfo = ' · Nessuna sala occupata';
         }
-        validEl.innerHTML = forceRequested
-          ? `<div class="val-forced">⚠ Doppio PT 1:1 pronto per la forzatura${roomInfo}. Al salvataggio sarà richiesta conferma.</div>`
-          : `<div class="val-ok">✓ Slot disponibile${roomInfo}</div>`;
+        validEl.innerHTML = `<div class="val-ok">✓ Slot disponibile${roomInfo}</div>`;
       } else {
         validEl.innerHTML = `<div class="val-error">⚠ ${validation.errors.join(' · ')}</div>`;
       }
@@ -623,16 +593,7 @@ const App = {
     return String(notes || '').replaceAll('[FORZA-PT11]', '[STORICO-FORZA-PT11]');
   },
 
-  _buildForcedAudit(validation, apptData) {
-    const when = new Date().toLocaleString('it-IT', {
-      day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
-    });
-    const otherClients = (validation.operatorConflicts || [])
-      .flatMap(a => a.clientIds || [])
-      .map(Services.clientConflictLabel)
-      .join(', ') || 'cliente non indicato';
-    return `[FORZA-PT11] ${when} · Doppio PT 1:1 autorizzato da PT/gestionale · ${Services.operatorFullName(apptData.operatorId)} · sovrapposto a ${otherClients}`;
-  },
+
 
   _withPtAudit(notes, action) {
     const current = String(notes || '').trim();
@@ -896,6 +857,9 @@ const App = {
     notes = App._withPtAudit(notes, before ? 'appuntamento modificato' : 'appuntamento creato');
     apptData.notes = PTSessionModel.withStatus({...apptData,notes},status).notes;
     const sameSlot = before &&
+      before.status !== 'annullato' &&
+      Number(before.bufferMin || 0) === Number(apptData.bufferMin || 0) &&
+      !!PTSessionModel.provisional(before) === !!PTSessionModel.provisional(apptData) &&
       before.serviceId === svcId &&
       before.date === date &&
       before.startTime === time &&
@@ -905,39 +869,22 @@ const App = {
 
     const draft = { ...apptData, id: apptId || null };
     const baseValidation = Services.canBookAppointment(draft);
-    const forceRequested = !window.CalendarFlex?.enabled && !!document.getElementById('appt-force-operator-overlap')?.checked;
-    const forceApproved = forceRequested && baseValidation.operatorOverrideEligible;
     const continuingAuthorizedOverlap = !!(
       sameSlot &&
       before &&
       Services.hasForcedPt11Overlap(before) &&
       baseValidation.operatorConflicts?.length
     );
-    const validation = (sameSlot && (!baseValidation.operatorConflicts?.length || continuingAuthorizedOverlap))
-      ? { ok: true, errors: [], operatorConflicts: baseValidation.operatorConflicts || [] }
-      : Services.canBookAppointment(draft, { allowOperatorOverlap: forceApproved });
+    const validation = sameSlot ? {ok:true} : baseValidation;
     if (!validation.ok) {
       UI.showToast(validation.errors[0], 'error');
       const ve = document.getElementById('slot-validation');
       if (ve) ve.innerHTML = `<div class="val-error">⚠ ${validation.errors.join(' · ')} <button class="mini-link" onclick="App._openCurrentAppointmentConflict()">Panoramica</button></div>`;
-      App._openConflictOverview({ ...apptData, id: apptId || null }, validation.errors);
+      // Mantieni aperta la bozza. Panoramica solo su richiesta.
       return;
     }
 
-    const authorizingOverlap = forceApproved && !continuingAuthorizedOverlap;
-    if (authorizingOverlap) {
-      const otherClients = (baseValidation.operatorConflicts || [])
-        .flatMap(a => a.clientIds || [])
-        .map(Services.clientConflictLabel)
-        .join(', ');
-      const confirmed = confirm(
-        `ATTENZIONE: ${Services.operatorFullName(opId)} avrà due clienti PT 1:1 contemporaneamente (${otherClients} + ${clientIds.map(Services.clientConflictLabel).join(', ')}).\n\nConfermi la forzatura richiesta da PT/gestionale?`
-      );
-      if (!confirmed) return;
-      notes = App._archiveForcedAudit(notes).trim();
-      const auditLine = App._buildForcedAudit(baseValidation, apptData);
-      notes = notes ? `${notes}\n${auditLine}` : auditLine;
-    } else if (continuingAuthorizedOverlap) {
+    if (continuingAuthorizedOverlap) {
       const preservedLines = App._forcedAuditLines(before.notes);
       const missingLines = preservedLines.filter(line => !notes.includes(line));
       if (missingLines.length) notes = [notes.trim(), ...missingLines].filter(Boolean).join('\n');
@@ -967,6 +914,44 @@ const App = {
   },
 
   // ── MODAL DETTAGLIO ──────────────────────────────────
+  _agendaPerson(id, locked=false, fallback=null) {
+    const name=App._escapeHtml(fallback || Services.clientFullName(id) || 'Cliente');
+    if(locked || !Services.getClient(id) || !App.canManagePackage(id))return name;
+    return `<button type="button" class="agenda-person" data-person="${App._escapeHtml(id)}" aria-label="Apri scheda di ${name}" onclick="event.stopPropagation();App._agendaOpen(this.dataset.person)">${name}</button>`;
+  },
+  _agendaOpen(id) {
+    if(!Services.getClient(id) || !App.canManagePackage(id))return;
+    if(App.isSummaryCalendar())return App.withCalendarHistory(()=>App._agendaOpen(id));
+    App.openPackageOverview(id);
+  },
+  _agendaCycle(a) {
+    if(!a || a.status==='annullato'||!['pt11','pt12'].includes(a.serviceId))return '';
+    if(a.readOnly)return /^expected_[a-f0-9]{32}$/.test(a.id)?'Da rinnovo':'';
+    const pending=PTSessionModel.renewal(a);
+    if(pending)return pending;
+    const ids=a.clientIds||[];
+    try {
+      if(!/^expected_[a-f0-9]{32}$/.test(a.id) && !/Rinnovo pacchetto da \d{4}-\d\d-\d\d/i.test(a.notes||'') &&
+        !ids.some(id=>/^expected_[a-f0-9]{32}$/.test(PTSessionModel.read(a)?.participants?.[id]?.cycleId)))return '';
+      if(!App.isSummaryCalendar() && ids.length && ids.every(id=>App.canManagePackage(id)&&Services.getClient(id)&&Services.appointmentInCurrentPackageCycle(a,Services.getClient(id))))return 'Ciclo corrente';
+    } catch { /* Origine senza attribuire uno stato al ciclo. */ }
+    return 'Da rinnovo';
+  },
+  _agendaNotes(a) {
+    const status=App._agendaCycle(a);
+    const help={'Da rinnovo':'Seduta creata da un rinnovo. Controlla il ciclo nella scheda cliente.',
+     'Ciclo corrente':'Seduta già nel ciclo corrente. Qui non serve confermare di nuovo.',
+     'Rinnovo da confermare':'Data riservata. La proposta è ancora da confermare.',
+     'Rinnovo confermato':'Proposta accettata. La seduta è ancora separata dal ciclo corrente.'};
+    const notice=help[status]?`<p class="agenda-explain"><b>${status}</b><br>${help[status]}</p>`:'';
+    const clean=PTSessionModel.strip(a.notes).replace(/\\r\\n|\\n|\r\n?/g,'\n')
+      .replace(/\[(?:CICLO-PACCHETTO(?:-ID)?|RINNOVO-(?:PREVISTO|CONFERMATO)|RECUPERO-DA) [^\]\n]*\]/g,'')
+      .replaceAll('[ORARIO-PROVVISORIO]','Orario da confermare')
+      .split('\n').map(s=>s.trim()).filter(s=>s&&!/^\[PT-AUDIT\]/.test(s)&&
+       !(notice&&/^(?:Rinnovo previsto — da confermare|Rinnovo confermato — in attesa di decorrenza|Rinnovo pacchetto da \d{4}-\d\d-\d\d)$/.test(s))).join('\n');
+    const notes=clean?`<div class="detail-section detail-section-full detail-notes"><div class="detail-label">Note</div><div class="detail-value" style="white-space:pre-wrap;overflow-wrap:anywhere">${App._escapeHtml(clean)}</div></div>`:'';
+    return notice+(/\[RECUPERO-DA /.test(a.notes||'')?'<p>Seduta di recupero</p>':'')+notes;
+  },
   _renderDetailModal(appt) {
     const svc     = Services.getService(appt.serviceId);
     const op      = Services.getOperator(appt.operatorId);
@@ -989,7 +974,7 @@ const App = {
             ${appt.clientIds.map(id => {
               const c = Services.getClient(id);
               return `<div class="participant-row">
-                <span>${c?`${c.nome} ${c.cognome}`:id}</span>
+                <span>${App._agendaPerson(id,appt.readOnly)}</span>
                 ${canEdit ? `<button class="btn-icon-sm" onclick="App._removeParticipant('${appt.id}','${id}')">✕</button>` : ''}
               </div>`;
             }).join('')}
@@ -1008,7 +993,7 @@ const App = {
     } else {
       bodyHtml = `<div class="detail-section">
         <div class="detail-label">Cliente</div>
-        <div class="detail-value">${appt.clientIds.map(id=>Services.clientFullName(id)).join(', ')}</div>
+        <div class="detail-value">${appt.clientIds.map(id=>App._agendaPerson(id,appt.readOnly)).join(', ')}</div>
       </div>`;
     }
 
@@ -1044,7 +1029,7 @@ const App = {
           </div>
         </div>
         ${PTPairSessions.detail(appt)}
-        ${PTSessionModel.strip(appt.notes)?`<div class="detail-section detail-section-full detail-notes"><div class="detail-label">Note</div><div class="detail-value">${PTPairSessions.escape(PTSessionModel.strip(appt.notes))}</div></div>`:''}
+        ${App._agendaNotes(appt)}
       </div>
       <div class="modal-footer">
         ${!canEdit ? '<span class="form-hint">Modalità PT: appuntamento in sola lettura.</span>' : ''}
@@ -1062,13 +1047,18 @@ const App = {
     window.AppleOperativo?.mount(appt, document.querySelector('.appt-detail-body'));
   },
 
-  _addParticipant(apptId) {
+  async _addParticipant(apptId) {
     const sel = document.getElementById('add-part-select');
     if (!sel?.value) return;
     const before = State.getAppointments().find(a => a.id === apptId);
     if (!App.guardPortalEdit('appointment', before) || !App.guardPortalEdit('client', sel.value)) return;
     const result = Services.addCircuitParticipant(apptId, sel.value);
     if (result?.ok === false) { UI.showToast(result.error, 'error'); return; }
+    if (!result?.draft || sel.disabled) return;
+    sel.disabled = true;
+    try {
+      if (!await App._persistAppointment(result.draft, before)) return;
+    } finally { sel.disabled = false; }
     UI.showToast('Partecipante aggiunto', 'success');
     Calendar.render();
     const appt = State.getAppointments().find(a => a.id === apptId);
@@ -1123,7 +1113,12 @@ const App = {
     if (warnings.length) {
       const warning = document.createElement('p');
       warning.className = 'form-warning';
-      warning.textContent = `⚠ Sovrapposizione in agenda: ${automatic ? 'il recupero' : 'l’appuntamento'} è stato inserito comunque. Verifica gli appuntamenti dello stesso orario.`;
+      const secondIndividual = warnings.length === 1 && warnings[0] === 'operator_overlap' &&
+        recovery.serviceId === 'pt11' && Services.getAvailableOperatorsForSlot('pt11', recovery.date,
+          recovery.startTime, recovery.durationMin, recovery.bufferMin, recovery.id)
+          .some(op => op.id === recovery.operatorId && op.secondIndividual);
+      warning.textContent = secondIndividual ? 'Due PT individuali con lo stesso trainer. Prenotazioni separate.' :
+        `⚠ Sovrapposizione in agenda: ${automatic ? 'il recupero' : 'l’appuntamento'} è stato inserito comunque. Verifica gli appuntamenti dello stesso orario.`;
       notice.appendChild(warning);
     }
     const open = document.createElement('button');open.className = 'btn';open.textContent = automatic ? 'Apri recupero' : 'Apri appuntamento';
@@ -2257,6 +2252,7 @@ const App = {
         <div class="calendar-help-actions"><button class="neacea-help-trigger" type="button" data-neacea-help="package" aria-haspopup="dialog"><span aria-hidden="true">?</span> Aiuto</button><button class="modal-close" onclick="UI.closeModal()">✕</button></div>
       </div>
       <div class="modal-body package-overview">
+        ${App.canManageStudioData()?`<div class="agenda-links"><button class="btn" type="button" data-client="${App._escapeHtml(clientId)}" onclick="App.openEditClient(this.dataset.client)">Anagrafica</button><button type="button" class="btn" data-client="${App._escapeHtml(clientId)}" onclick="ExpectedRenewals.open(false,this.dataset.client)">Rinnovi del cliente</button></div>`:''}
         <div class="package-overview-head">
           <div>
             <div class="eyebrow">Pacchetto acquistato</div>

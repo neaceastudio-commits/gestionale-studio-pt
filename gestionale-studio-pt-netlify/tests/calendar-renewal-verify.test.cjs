@@ -34,7 +34,10 @@ for(const pair of [false,true])test('review only, flexible '+(pair?'pair':'singl
  const [a,b]=await Promise.all([call(),call()]);
  assert.deepEqual(a,b);assert.equal(reads.length,8);
  assert.match(a.message,/collegate: 2/);assert.match(a.message,/Orari abituali/);
- assert.match(a.message,/01\/01\/2099 10:00/);assert.doesNotMatch(a.message,/0[234]\/01\/2099/);
+ const [warnings,bookings]=a.message.split('In agenda · ');
+ assert.match(warnings,/Fuori schema: 01\/01\/2099 10:00/);assert.doesNotMatch(warnings,/0[234]\/01\/2099/);
+ assert.match(bookings,/01\/01\/2099 10:00, 03\/01\/2099 10:00/);
+ assert.doesNotMatch(a.message,/0[24]\/01\/2099/);assert.match(a.message,/Nessuna attivazione/);
  assert.deepEqual(data,before);
 });
 
@@ -55,7 +58,7 @@ test('show previous cycle and missing reservations without generating dates',asy
 });
 
 test('confirmed button dispatches verify once and never confirms',async()=>{
- const {service}=fixture(),actions=[],output={},button={dataset:{id:'p'},closest:()=>({querySelector:()=>output})};
+ const {service}=fixture(),actions=[],output={},button={dataset:{id:'p'},closest:()=>({querySelector:s=>s==='[data-review]'?output:null})};
  const body={querySelector:()=>({}),querySelectorAll:s=>s==='[data-action]'?[button]:[]};
  const context={window:{},App:{guardStudioManagement:()=>true},UI:{openModal(){}},
   Services:{getClient:()=>({})},State:{getAppointments:()=>[]},document:{getElementById:()=>body},

@@ -1,3 +1,4 @@
+const relay=require('./lib/feedback-neacea.cjs')
 const {connectLambda,getStore}=require('@netlify/blobs'),{gestisci,decisioni}=require('./lib/segnalazioni-schema.cjs'),{createHash}=require('node:crypto')
 const hash=x=>createHash('sha256').update(x).digest('hex')
 const sites={'https://dashboard-pt.neacea.com':'Dashboard','https://cruscotto-pt.neacea.com':'Cruscotto','https://preventivi.neacea.com':'Preventivi','https://acquisizione.neacea.com':'Acquisizione','https://pt.neacea.com':'PT','https://calendario.neacea.com':'Calendario','https://coaching.neacea.com':'Coaching','https://nutrizione.neacea.com':'Suite'}
@@ -47,7 +48,7 @@ async function auth(app,t,nuova){
  return {mittente:mittente||(actor.role==='owner'?'Direzione':null),id:hash('studio:'+actor.role+':'+actor.id),ruolo:'pt',owner:actor.role==='owner'}
 
 }
-async function handle(e,open,verify=auth){
+async function handle(e,open,verify=auth,io){
  const origin=e.headers.origin
  let app=Object.hasOwn(sites,origin)?sites[origin]:null
  const headers={'Cache-Control':'private, no-store','Content-Type':'application/json','Vary':'Origin','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization'}
@@ -68,12 +69,15 @@ async function handle(e,open,verify=auth){
  const s=open(),prefix='v1/'+u.id+'/'+app+'/'
  if(b.op==='nuova'){
  const rows=[];gestisci({...u,app,attivo:true},b,rows)
- const row=rows[0];check(!admin&&row&&/^[a-f0-9-]{36}$/.test(b.chiave))
+ const row=rows[0];check(!admin&&row&&typeof b.vista==='string'&&/^[a-f0-9-]{36}$/.test(b.chiave))
  const key=prefix+b.chiave
  if(u.mittente)row.mittente=u.mittente
  row.id=hash(key).slice(0,12)
+ row.neacea=1
  const {modified}=await s.setJSON(key,row,{onlyIfNew:true})
- if(!modified)check((await s.get(key,{type:'json'}))?.id===row.id)
+ const stored=modified?row:await s.get(key,{type:'json',consistency:'strong'})
+ check(stored?.id===row.id)
+ if(stored.neacea===1)await relay.saved(s,key,stored,io).catch(()=>{})
  return reply(200,row.id)
  }
  if(b.op==='lista'){
@@ -91,9 +95,19 @@ async function handle(e,open,verify=auth){
  if(admin)for(const item of list)if(!item.mittente)item.mittente=nomi.get(item.ref.split("/")[1])||null
  list.sort((a,b)=>b.storia[0].quando-a.storia[0].quando)
  const start=Number.isSafeInteger(b.start)&&b.start>=0?b.start:0
- return reply(200,{items:list.slice(start,start+15),more:list.length>start+15})
+ const items=list.slice(start,start+15)
+ await Promise.all(items.map(async item=>{
+  if(admin)item.inoltro=await relay.status(s,item)
+  delete item.neacea
+ }))
+ return reply(200,{items,more:list.length>start+15})
  }
- check(admin&&b.op==='valuta'&&/^v1\/[a-f0-9]{64}\/(Atleta|PT|Suite|Coaching|Calendario|Dashboard|Cruscotto|Preventivi|Acquisizione|Gestionale)\/[a-f0-9-]{36}$/.test(b.ref))
+ check(admin&&['valuta','riprova_neacea'].includes(b.op)&&typeof b.ref==='string'&&/^v1\/[a-f0-9]{64}\/(Atleta|PT|Suite|Coaching|Calendario|Dashboard|Cruscotto|Preventivi|Acquisizione|Gestionale)\/[a-f0-9-]{36}$/.test(b.ref))
+ if(b.op==='riprova_neacea'){
+  const original=await s.get(b.ref,{type:'json',consistency:'strong'})
+  check(original?.id===b.id&&b.id===hash(b.ref).slice(0,12)&&original.neacea===1)
+  return reply(200,await relay.deliver(s,b.ref,original,io,true))
+ }
  const {data,etag}=await s.getWithMetadata(b.ref,{type:'json'})
  check(etag&&data.id===b.id&&data.storia.length===b.versione&&decisioni.includes(b.stato)&&typeof b.bozza==='string'&&b.bozza.trim()&&b.bozza.length<=1000)
  data.storia.push({quando:Date.now(),stato:b.stato,bozza:b.bozza.trim()})

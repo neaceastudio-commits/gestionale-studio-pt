@@ -41,21 +41,7 @@ const Calendar = (() => {
   }
 
   // Display only. The package ledger must still count sessions after activation.
-  function calendarRenewalLabel(appt) {
-    if (appt.status === 'annullato') return '';
-    const pending = PTSessionModel.renewal(appt);
-    if (pending) return pending;
-    if (!['pt11','pt12'].includes(appt.serviceId)) return '';
-    // Shared slots expose only scheduling fields, never client notes.
-    if (/^expected_[a-f0-9]{32}$/.test(appt.id)) return 'Rinnovo';
-    if (appt.readOnly) return '';
-    if (/Rinnovo pacchetto da \d{4}-\d{2}-\d{2}/i.test(appt.notes || '')) return 'Rinnovo';
-    try {
-      const participants = PTSessionModel.read(appt)?.participants || {};
-      return (appt.clientIds || []).some(id => /^expected_[a-f0-9]{32}$/.test(participants[id]?.cycleId))
-        ? 'Rinnovo' : '';
-    } catch { return ''; }
-  }
+  function calendarRenewalLabel(appt) {return App._agendaCycle(appt);}
 
   function renewalBadge(appt, allowEdit = true) {
     const label = calendarRenewalLabel(appt);
@@ -382,7 +368,7 @@ const Calendar = (() => {
                   </div>
                   <div class="appt-info">
                     <div class="appt-service" style="color:${svc?.color}">${svc?.label || 'Appuntamento'}</div>
-                    <div class="appt-clients">${a.clientIds.map(id => fullName(findClient(id), id || '-')).join(', ')}</div>
+                    <div class="appt-clients">${a.clientIds.map(id => App._agendaPerson(id,!!preview||a.readOnly,fullName(findClient(id), id || '-'))).join(', ')}</div>
                   </div>
                   <div class="appt-op">${a.readOnly ? App._escapeHtml(fullName(operators.get(a.operatorId), a.operatorId ? 'Operatore' : 'Da assegnare')) : fullName(operators.get(a.operatorId), '-')}</div>
                   <div class="appt-status">
@@ -442,11 +428,11 @@ const Calendar = (() => {
       const status = PTSessionModel.provisional(appointment)
         ? 'Orario da confermare'
         : PTSessionModel.statusLabel(appointment, CONFIG.STATUS);
-      const tag = appointment.readOnly ? 'div' : 'button';
-      const action = appointment.readOnly ? '' : `type="button" data-day-appointment="${escape(appointment.id)}"`;
+      const tag = 'div';
+      const action = appointment.readOnly ? '' : `data-day-appointment="${escape(appointment.id)}"`;
       return { time: appointment.startTime, markup: `<${tag} class="calendar-day-entry ${agendaEntryClass(appointment, agenda)}" ${action}>
-        <span class="calendar-entry-time"><strong>${escape(appointment.startTime.slice(0, 5))}</strong><small>${Number(appointment.durationMin)} min</small></span>
-        <span class="calendar-entry-info"><strong>${escape(clients || service?.label || 'Appuntamento')}</strong>
+        <span class="calendar-entry-time">${appointment.readOnly?escape(appointment.startTime.slice(0,5)):`<button type="button" class="agenda-time" aria-label="Dettaglio delle ${escape(appointment.startTime.slice(0,5))}">${escape(appointment.startTime.slice(0,5))}</button>`}<small>${Number(appointment.durationMin)} min</small></span>
+        <span class="calendar-entry-info"><strong>${clients?appointment.clientIds.map(id=>App._agendaPerson(id,appointment.readOnly)).join(', '):escape(service?.label||'Appuntamento')}</strong>
           ${clients && service?.label ? `<span>${escape(service.label)}</span>` : ''}
           <span>${appointment.readOnly ? agendaOperator(appointment) : escape(Services.operatorFullName(appointment.operatorId))}</span>
           ${agendaBadge(appointment, agenda)}
@@ -502,7 +488,7 @@ const Calendar = (() => {
              ${a.readOnly ? '' : `onclick="App.openDetail('${a.id}')"`}>
           <div class="event-time">${escape(a.startTime)}</div>
           <div class="event-svc" style="color:${svc?.color}">${svc?.label || 'Appuntamento'}</div>
-          <div class="event-client">${a.clientIds.map(id => Services.clientFullName(id)).join(', ')}</div>
+          <div class="event-client">${a.clientIds.map(id=>App._agendaPerson(id,a.readOnly)).join(', ')}</div>
           <div class="event-op">${a.readOnly ? agendaOperator(a) : Services.operatorFullName(a.operatorId)}</div>
           ${agendaBadge(a, agenda)}
           ${a.readOnly ? renewalBadge(a, false) : renewalBadge(a) + (PTSessionModel.provisional(a) ? '<span class="status-pill">Da confermare</span>' : forcedOverlapBadge(a, true))}
@@ -570,10 +556,10 @@ const Calendar = (() => {
             <div class="card-header"><h3 class="card-title">Variazioni orari fissi</h3></div>
             ${fixedScheduleSummary(warnings)}
           </section>` : ''}
-          <div class="card">
-            <div class="card-header"><h4 class="card-title">Saturazione sala</h4></div>
+          <details class="card">
+            <summary class="card-header" style="cursor:pointer">Saturazione sala</summary>
             <div class="sat-list">${satHtml}</div>
-          </div>
+          </details>
         </div>
       </div>
     `;
@@ -623,7 +609,7 @@ const Calendar = (() => {
                        ${a.readOnly ? '' : `onclick="App.openDetail('${a.id}')"`}>
                     <span class="week-event-time">${a.readOnly ? App._escapeHtml(a.startTime) : a.startTime}</span>
                     <span class="week-event-svc" style="color:${svc?.color}">${svc?.label || 'Appuntamento'}</span>
-                    <span class="week-event-client">${a.clientIds.map(id => Services.clientFullName(id)).join(', ')}</span>
+                    <span class="week-event-client">${a.clientIds.map(id=>App._agendaPerson(id,a.readOnly)).join(', ')}</span>
                     ${a.readOnly ? `<span class="week-event-client">${agendaOperator(a)}</span>` : ''}
                     ${agendaBadge(a, agenda)}
                     ${a.readOnly ? renewalBadge(a, false) : renewalBadge(a) + (PTSessionModel.provisional(a) ? '<span class="status-pill">Da confermare</span>' : forcedOverlapBadge(a, true))}

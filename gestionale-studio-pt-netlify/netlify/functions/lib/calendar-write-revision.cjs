@@ -1,3 +1,3 @@
 'use strict';
 
-module.exports = '20261128-atomic-pt-transfer-v1';
+module.exports = '20261227-agenda-rinnovi-v1';

@@ -296,6 +296,14 @@ const Services = (() => {
     return svc.requiredRoles.some(r => roles.includes(r));
   }
 
+  // Ogni elemento interseca già la proposta. Se due di loro si intersecano,
+  // in quella frazione della fascia il trainer avrebbe tre sedute.
+  function canShareTrainer(serviceId, conflicts) {
+    return serviceId === 'pt11' && conflicts.length > 0 &&
+      conflicts.every((a, i) => a.serviceId === 'pt11' &&
+        !conflicts.slice(i + 1).some(b => overlaps(a, b, false)));
+  }
+
   function getAvailableOperatorsForSlot(serviceId, date, startTime, durationMin, bufferMin, excludeId = null) {
     const svc = getService(serviceId);
     const tmp = { serviceId, date, startTime, durationMin, bufferMin };
@@ -309,13 +317,14 @@ const Services = (() => {
         a.date === date &&
         overlaps(tmp, a, false)
       );
-      return { ...op, hasRole, available: conflicts.length === 0, conflicts };
+      const secondIndividual = canShareTrainer(serviceId, conflicts);
+      return { ...op, hasRole, available: conflicts.length === 0 || secondIndividual, secondIndividual, conflicts };
     });
   }
 
   function autoAssignOperator(serviceId, date, startTime, durationMin, bufferMin, excludeId = null) {
     const ops = getAvailableOperatorsForSlot(serviceId, date, startTime, durationMin, bufferMin, excludeId);
-    const best = ops.find(o => o.hasRole && o.available);
+    const best = ops.find(o => o.hasRole && o.available && !o.secondIndividual);
     return best ? best.id : null;
   }
 
@@ -396,10 +405,11 @@ const Services = (() => {
       const op = getOperator(appt.operatorId);
       if (op && !opHasRole(op, svc)) errors.push('Operatore senza ruolo compatibile');
       operatorConflicts = appts.filter(a => a.operatorId === appt.operatorId && overlaps(appt, a, false));
-      operatorOverrideEligible = appt.serviceId === 'pt11' &&
-        operatorConflicts.length === 1 &&
-        operatorConflicts.every(a => a.serviceId === 'pt11');
-      if (operatorConflicts.length && !(options.allowOperatorOverlap && operatorOverrideEligible)) {
+      if (canShareTrainer(appt.serviceId, operatorConflicts)) {
+        warnings.push('Due PT individuali con lo stesso trainer. Le prenotazioni restano separate.');
+      } else if (operatorConflicts.length && (svc?.room === 'pt' || operatorConflicts.some(a => getService(a.serviceId)?.room === 'pt'))) {
+        errors.push('Trainer non disponibile per questa combinazione di sedute.');
+      } else if (operatorConflicts.length) {
         const conflictSummary = operatorConflicts.map(operatorConflict => {
           const conflictClients = (operatorConflict.clientIds || []).map(clientConflictLabel).join(', ') || 'nessun cliente';
           return `${String(operatorConflict.startTime || '').slice(0, 5)} con ${conflictClients}`;
@@ -411,7 +421,11 @@ const Services = (() => {
     const clientConflictId = (appt.clientIds || []).find(cid =>
       appts.some(a => (a.clientIds || []).includes(cid) && overlaps(appt, a, false))
     );
-    if (clientConflictId) warnings.push(`${clientFullName(clientConflictId)} ha gia un appuntamento alle ${String(appt.startTime || '').slice(0, 5)}`);
+    if (clientConflictId) {
+      const involvingPt = svc?.room === 'pt' || appts.some(a => getService(a.serviceId)?.room === 'pt' &&
+        (a.clientIds || []).some(id => appt.clientIds.includes(id)) && overlaps(appt, a, false));
+      (involvingPt ? errors : warnings).push(`${clientFullName(clientConflictId)} ha gia un appuntamento alle ${String(appt.startTime || '').slice(0, 5)}`);
+    }
 
     const incompatibleClient = (appt.clientIds || []).map(getClient).find(c =>
       c && svc && !svc.isBlock && !clientCanUseService(c, appt.serviceId)
@@ -447,7 +461,7 @@ const Services = (() => {
       const current = getRoomLoadAt(appt.date, appt.startTime, appt.durationMin, svc.room, appt.id);
       const add = appointmentRoomLoad(appt);
       const max = getRoomMax(svc.room);
-      if (current + add > max) warnings.push(`${CONFIG.ROOMS[svc.room]?.label || 'Sala'} piena`);
+      if (current + add > max) (svc.room === 'pt' ? errors : warnings).push(`${CONFIG.ROOMS[svc.room]?.label || 'Sala'} piena`);
     }
 
     if (flex) {
@@ -497,8 +511,9 @@ const Services = (() => {
     if (!appt || !svc?.isGroup) return { ok: false, error: 'Appuntamento non valido' };
     if (appt.clientIds.includes(clientId)) return { ok: false, error: 'Cliente gia presente' };
     if (appt.clientIds.length >= svc.maxClients) return { ok: false, error: 'Circuit al completo' };
-    updateAppointment(apptId, { clientIds: [...appt.clientIds, clientId] });
-    return { ok: true };
+    const draft = { ...appt, clientIds: [...appt.clientIds, clientId] };
+    const validation = canBookAppointment(draft);
+    return validation.ok ? { ok: true, draft } : { ok: false, error: validation.errors[0] };
   }
 
   function removeCircuitParticipant(apptId, clientId) {

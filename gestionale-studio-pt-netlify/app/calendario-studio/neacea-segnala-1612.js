@@ -210,6 +210,29 @@ function monta(host,app,post,direzione=false){
  const {items:xs,more}=await post({op:'lista',start})
  if(n!==epoch)return
  if(!xs.length)add(list,'small','Nessuna segnalazione.')
+ const cards=[];
+ let apply=()=>{};
+ if(direzione && xs.length){
+   const filters=add(list,'div','');
+   const choice=(title,values)=>{
+     const select=add(filters,'select','');
+     select.setAttribute('aria-label',title);
+     add(select,'option',title).value='';
+     for(const v of new Set(values))add(select,'option',v==='Suite'?'Nutrizione':v).value=v;
+     select.onchange=()=>apply();return select;
+   };
+   const source=choice('Tutte le app in pagina',xs.map(x=>x.app));
+   const state=choice('Tutti gli stati in pagina',xs.map(x=>x.storia.at(-1).stato));
+   const count=add(filters,'small','');count.setAttribute('role','status');
+   apply=()=>{
+     for(const {a,x} of cards)a.hidden=!!((source.value&&source.value!==x.app)||(state.value&&state.value!==x.storia.at(-1).stato));
+     count.textContent=cards.filter(row=>!row.a.hidden).length+' di '+xs.length+' in questa pagina';
+   };
+ }
+ if(direzione){
+   const studio=add(list,'small','La Dashboard Studio ha una casella separata. ');
+   const link=add(studio,'a','Apri Studio ↗');link.href='https://studio.neacea.com/';link.target='_blank';link.rel='noopener noreferrer';
+ }
  for(const x of xs){
  const a=add(list,'article','')
  const data=t=>new Date(t).toLocaleString('it-IT',{timeZone:'Europe/Rome',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})
@@ -219,6 +242,43 @@ function monta(host,app,post,direzione=false){
  add(a,'div',tipo+' · '+x.storia.at(-1).stato).style.cssText='font-size:14px;font-weight:650;margin-top:8px;color:#186256'
  add(a,'p',x.testo)
  if(tipi.slice(0,2).includes(x.tipo)&&valida(x.foto))disegna(a,x.foto)
+ cards.push({a,x});
+ if(direzione){
+   const label=value=>new Map([['accettato','Accettato da OpenBot'],['attesa','Consegna in attesa'],['configurazione','Configurazione da verificare'],['precedente','Precedente al collegamento']]).get(value)||'Consegna non verificata';
+   const readout=add(a,'div','');
+   readout.style.cssText='margin:10px 0;padding:10px 12px;border-radius:12px;background:#eef5f5;color:#103d3c;overflow-wrap:anywhere';
+   const status=add(readout,'strong','');status.setAttribute('role','status');
+   const extra=add(readout,'small','');
+   const retry=add(readout,'button','Riprova inoltro');retry.type='button';
+   retry.setAttribute('aria-label','Riprova inoltro '+x.id);
+   function update(code){
+    status.textContent=label(code)+' · Rif. '+x.id;
+    extra.textContent=code==='accettato'?'La lavorazione si segue nello storico.':code==='precedente'?'Nessun invio retroattivo.':code==='configurazione'?'Verifica prima il collegamento.':'La segnalazione è salvata. Puoi riprovare senza creare una nuova copia.';
+    retry.hidden=!['attesa','configurazione','indisponibile'].includes(code);
+    retry.style.display=retry.hidden?'none':'inline-block';
+   }
+   update(x.inoltro);
+   retry.onclick=async()=>{
+    if(retry.disabled||retry.hidden||n!==epoch)return;
+    retry.disabled=true;status.textContent='Verifica della consegna…';
+    try{
+     const code=await post({op:'riprova_neacea',ref:x.ref,id:x.id});
+     if(n===epoch)update(code);
+    }catch{if(n===epoch)update('indisponibile')}
+    finally{retry.disabled=false}
+   };
+   const box=add(a,'details','');add(box,'summary','Prepara dettagli per NEACEA');
+   add(box,'small','Solo app, schermata, categoria, tema e riferimento passano a NEACEA. La bozza resta privata. Evita dati personali.');
+   const draft=add(box,'textarea','');draft.setAttribute('aria-label','Sintesi per NEACEA');
+   const ref=/^[a-f0-9-]{8,40}$/i.test(x.id)?' #'+x.id:'';
+   draft.value=['Segnalazione'+ref+' · '+tipo,x.app+' · '+(viste[x.app]?.[x.vista]||'Feedback')+' · '+x.storia.at(-1).stato,'Cosa succede: ','Risultato atteso: '].join('\n');
+   const copy=add(box,'button','Copia sintesi');copy.type='button';
+   const result=add(box,'small','');result.setAttribute('role','status');
+   copy.onclick=async()=>{
+      try{await navigator.clipboard.writeText(draft.value);result.textContent='Copiata. Incolla la sintesi nella chat NEACEA.'}
+      catch{draft.focus();draft.select();result.textContent='Testo selezionato. Usa Copia e incolla nella chat NEACEA.'}
+   };
+ }
  const info=add(a,'details','')
  add(info,'summary',direzione?'Gestisci e vedi storico':'Storico')
  for(const h of x.storia){
@@ -233,6 +293,7 @@ function monta(host,app,post,direzione=false){
  f.onsubmit=e=>{e.preventDefault();salva(btn,{op:'valuta',id:x.id,ref:x.ref,versione:x.storia.length,stato:s.value,bozza:b.value})}
  }
  }
+ apply();
  if(start){add(list,'button','Più recenti').onclick=()=>{start=Math.max(0,start-15);mostra()}}
  if(more)add(list,'button','Precedenti').onclick=()=>{start+=15;mostra()}
  }catch{if(n===epoch)out.textContent='Storico non disponibile.'}
@@ -321,8 +382,8 @@ async function verifyOwner(t){
 }
 if(app==='Calendario'){
  const msg=document.getElementById('messages-tab')
- owner=document.createElement('button');owner.type='button';owner.textContent='Segnalazioni';owner.hidden=true;owner.style.display='none';owner.className='neacea-help-trigger';owner.setAttribute('aria-label','Segnalazioni');owner.onclick=()=>show(true)
- msg.after(owner)
+ owner=document.createElement('button');owner.type='button';owner.textContent='Feedback ricevuti';owner.id='calendar-inbox';owner.hidden=true;owner.style.display='none';owner.className='topbar-btn';owner.setAttribute('aria-label','Feedback ricevuti');owner.onclick=()=>show(true)
+ ;(document.querySelector('#expected-renewals-button')||msg).after(owner)
 }
 function update(){
  const v=posizione(app),t=v&&session()

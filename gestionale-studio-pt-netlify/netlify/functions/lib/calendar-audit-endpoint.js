@@ -181,6 +181,13 @@ exports.createHandler=(source,{ownerOnly=false,enforceCalendarRevision=true}={})
   // JSON null is not SQL NULL: omit the absent optimistic-lock snapshot on create.
   if(input.operation==='save' && payload.expected===null)delete payload.expected;
   const result=await db('rpc/calendar_audit_write',{method:'POST',body:{p_actor_id:actor.id,p_actor_role:actor.role,p_source:source,p_request_id:crypto.randomUUID(),p_operation:input.operation,p_payload:payload}});
+  if(input.operation==='save'&&source==='calendar'&&actor.role==='owner'&&actor.id===process.env.RENEWAL_APPROVER_ID&&
+     payload.expected?.status==='prenotato'&&payload.expected.id===result?.appointment?.id&&result?.appointment?.service_id==='pt11'){
+   try{
+    const service=require('./expected-renewals').createService({db,approverId:process.env.RENEWAL_APPROVER_ID});
+    return reply(200,await service.afterLesson(actor.id,result));
+   }catch{return reply(200,{...result,renewalState:'review',warnings:[...(Array.isArray(result.warnings)?result.warnings:[]),'Seduta salvata. Verifica il rinnovo.']})}
+  }
   return reply(200,result);
  }catch(error){return reply(error.status===403?403:409,{error:error.message||'Salvataggio non eseguito'})}
 };

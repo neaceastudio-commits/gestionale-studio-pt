@@ -12,9 +12,9 @@
   <link rel="stylesheet" href="css/pt-availability-overview.css?v=20261013stable">
   <link rel="stylesheet" href="css/apple-calendar.css?v=1">
   <link rel="stylesheet" href="css/calendar-audit-view.css?v=1">
-  <link rel="stylesheet" href="css/calendar-agent.css?v=20261130-gestione-v2">
+  <link rel="stylesheet" href="css/calendar-agent.css?v=2712-ai&unico=2712r1">
 <link rel="stylesheet" href="css/pt-trainer-payments.css?v=20261009">
-<link rel="stylesheet" href="css/expected-renewals.css?v=1">
+<link rel="stylesheet" href="css/expected-renewals.css?v=rin27&ux=2712a&unico=2712r1">
 <link rel="stylesheet" href="css/client-journey.css?v=4">
 <link rel="stylesheet" href="css/package-schedule.css?v=20261112&patch=join">
 <link rel="stylesheet" href="css/birthdays.css?v=20261127">
@@ -52,7 +52,6 @@
         <button id="calendar-agent-button" type="button" class="topbar-btn" hidden>Agente AI</button>
         <button id="expected-renewals-button" hidden class="topbar-btn" onclick="ExpectedRenewals.open()">Rinnovi previsti</button>
         <span id="topbar-clock"></span>
-        <button class="topbar-btn apple-calendar-topbar" onclick="App.openAppleCalendar()">Apple Calendar</button>
       </div>
     </div>
     <button class="topbar-btn primary calendar-create" type="button" onclick="App.openNewAppointment()">+ Appuntamento</button>
@@ -102,9 +101,31 @@
 <dialog id="calendar-agent-dialog" aria-labelledby="calendar-agent-title">
   <header>
     <h2 id="calendar-agent-title">Agente AI del Calendario</h2>
-    <button id="calendar-agent-close" type="button" class="modal-close" aria-label="Chiudi la chat">×</button>
+    <button id="calendar-agent-close" type="button" class="modal-close" aria-label="Chiudi agente">×</button>
   </header>
   <p id="calendar-agent-environment" hidden><strong>Anteprima · dati fittizi</strong> <a href="https://calendario.neacea.com/" target="_blank" rel="noopener noreferrer">Apri il Calendario ufficiale</a></p>
+  <nav class="cal-modes" aria-label="Funzioni dell’agente">
+    <button id="ca-work" type="button" aria-controls="ca-panel" aria-pressed="true">Da controllare</button>
+    <button id="ca-talk" type="button" aria-controls="ca-chat" aria-pressed="false">Conversazione</button>
+  </nav>
+  <div id="ca-panel">
+    <div class="ca-head">
+      <div><small>DIREZIONE · SOLA LETTURA</small><h3>Da dove iniziamo?</h3></div>
+      <label>Giorno PT<input id="ca-day" type="date" required></label>
+    </div>
+    <form id="ca-search">
+      <input id="ca-query" aria-label="Domanda sui controlli" maxlength="160" placeholder="Quali rinnovi sono senza date?" autocomplete="off">
+      <button type="submit">Verifica</button>
+    </form>
+    <div id="ca-short" aria-label="Controlli rapidi">
+      <button type="button">Riepilogo</button><button type="button">Agenda PT</button>
+      <button type="button">Rinnovi</button><button type="button">Feedback</button>
+    </div>
+    <p id="ca-status" role="status"></p>
+    <div id="ca-results"></div>
+  </div>
+  <div id="ca-chat" hidden>
+
   <div id="calendar-agent-messages" role="log" aria-label="Conversazione"></div>
   <section id="calendar-agent-review" aria-labelledby="calendar-agent-review-title" hidden>
     <h3 id="calendar-agent-review-title">Riepilogo proposta</h3>
@@ -117,6 +138,12 @@
     <p id="calendar-agent-style-sample" hidden><span class="calendar-agent-style-number"></span></p>
   </section>
   <form id="calendar-agent-form">
+    <details class="agenda-guide"><summary>Cosa posso fare qui?</summary>
+      <p>Chiedi un conteggio o prepara lo spostamento di una seduta. Controlla il riepilogo prima di confermare. Per un guasto usa Feedback e suggerimenti.</p>
+      <div class="agenda-links"><button class="btn" type="button" onclick="this.closest('dialog').close();document.querySelector('[data-view=clients]').click()">Clienti</button>
+      <button class="btn" type="button" onclick="this.closest('dialog').close();ExpectedRenewals.open()">Rinnovi previsti</button>
+      <button class="btn" type="button" onclick="document.getElementById('calendar-agent-message').value='Quanti clienti ci sono nel Calendario?';document.getElementById('calendar-agent-message').focus()">Prepara una domanda</button></div>
+    </details>
     <label for="calendar-agent-message">Messaggio</label>
     <textarea id="calendar-agent-message" rows="2" maxlength="1200" placeholder="Quanti clienti ci sono nel Calendario?" required></textarea>
     <div class="calendar-agent-actions">
@@ -125,6 +152,7 @@
     </div>
     <p id="calendar-agent-status" role="status"></p>
   </form>
+  </div>
 </dialog>
 
 <!-- ── SCRIPTS ──────────────────────────────────── -->
@@ -137,21 +165,21 @@
 <script src="js/config.js?v=29"></script>
 <script src="js/calendar-flex.js?v=20261021-save-timeout"></script>
 <script src="js/state.js?v=30&packages=20261119"></script>
-<script src="js/supabase.js?pt-transfer=20261128&v=20261111-package-suspension-v1&patch=20261116-cycle-sequence&startup=20261119&packages=20261119&birthdays=20261127&pt-format=20261206"></script>
+<script src="js/supabase.js?pt-transfer=20261128&v=20261111-package-suspension-v1&patch=20261116-cycle-sequence&startup=20261119&packages=20261119&birthdays=20261127&pt-format=20261206&ux=2712a&unico=2712r1"></script>
 <script src="js/package-ledger.js?v=20261120-legacy-cycle"></script>
 <script src="js/shared-finance.js?v=20261030a"></script>
 <script src="js/pt-session-model.js?v=20261013forecast"></script>
 <script src="js/pt-hours-report.js?v=20261013r"></script>
-<script src="js/services.js?v=20261013fix&recovery=20261106&startup=20261119&studio-agenda=20261207&i061=20261218"></script>
+<script src="js/services.js?v=20261013fix&recovery=20261106&startup=20261119&studio-agenda=20261207&i061=20261218&unico=2712r1"></script>
 <script src="js/birthdays.js?v=20261127"></script>
-<script src="js/calendar.js?ui=2512&orari=1512&studio-ui=1&birthdays=20261127&v=20261116-renewal-edit&startup=20261119&packages=20261119&agenda=20261207&responsive=20261207&studio-agenda=20261207&fixed-schedule=20261209&pt-view=1312b&renewals=1612"></script>
+<script src="js/calendar.js?ui=2512&orari=1512&studio-ui=1&birthdays=20261127&v=20261116-renewal-edit&startup=20261119&packages=20261119&agenda=20261207&responsive=20261207&studio-agenda=20261207&fixed-schedule=20261209&pt-view=1312b&renewals=1612&ux=2712a&unico=2712r1"></script>
 <script src="js/calendar-client-directory.js?v=20261130"></script>
-<script src="js/clients.js?sales=1&groups=20261206&sequence=20261116&v=20261112-pair-reactivation&startup=20261119&packages=20261119&history=20261130&agenda=20261207&consent-registry=20261211"></script>
+<script src="js/clients.js?sales=1&groups=20261206&sequence=20261116&v=20261112-pair-reactivation&startup=20261119&packages=20261119&history=20261130&agenda=20261207&consent-registry=20261211&ux=2712a&unico=2712r1"></script>
 <script src="js/operators.js?birthdays=20261127&v=31&responsive=20261207"></script>
 <script src="js/sheets.js?v=30"></script>
 <script src="js/calendar-audit-view.js?orari=1512&v=20261012a"></script>
-<script src="js/calendar-audit.js?pt-transfer=20261128&v=20261111-package-suspension-v1&finance=20261030&startup=20261119&studio=20261124&agent=20261130&studio-agenda=20261207&fixed-schedule=20261209&pt-view=1312b"></script>
-<script src="js/calendar-agent.js?orari=1512&v=20261130-gestione-v2"></script>
+<script src="js/calendar-audit.js?pt-transfer=20261128&v=20261111-package-suspension-v1&finance=20261030&startup=20261119&studio=20261124&agent=20261130&studio-agenda=20261207&fixed-schedule=20261209&pt-view=1312b&unico=2712r1"></script>
+<script src="js/calendar-agent.js?v=2712-fb&unico=2712r1"></script>
 <script src="js/pt-session-correction.js?v=1"></script>
 <script src="js/pt-trainer-payments.js?v=20261013audit"></script>
 <script src="js/pt-pair-sessions.js?v=20261111-solo-recovery&patch=20261112-join&i061=20261218"></script>
@@ -161,8 +189,8 @@
 <script src="js/package-schedule.js?v=20261112&pt-format=20261206"></script>
 <script src="js/client-reactivation.js?v=20261112&pt-format=20261206"></script>
 <script src="js/renewal-policy.js"></script>
-<script src="js/app.js?quadro=62&orari=1512&pt-transfer=20261128&birthdays=20261127&v=20261116-cycle-sequence&patch=20261117-messages&startup=20261119&packages=20261119&lessons=20261120&studio=20261124&pt-format=20261206&handoff=20261207&responsive=20261207&studio-agenda=20261207&help=20261210"></script>
-<script src="js/expected-renewals.js?v=verifica63"></script>
+<script src="js/app.js?quadro=62&orari=1512&pt-transfer=20261128&birthdays=20261127&v=20261116-cycle-sequence&patch=20261117-messages&startup=20261119&packages=20261119&lessons=20261120&studio=20261124&pt-format=20261206&handoff=20261207&responsive=20261207&studio-agenda=20261207&help=20261210&ux=2712a&unico=2712r1"></script>
+<script src="js/expected-renewals.js?v=rin27&ux=2712a&unico=2712r1"></script>
 <script src="js/whatsapp-agenda.js?v=1"></script>
 <script src="js/apple-calendar.js?v=20261012a"></script>
 <script src="js/apple-operativo.js?v=1"></script>
@@ -201,5 +229,5 @@
   });
 </script>
 <script src="js/whatsapp-messages-launcher.js?v=1"></script>
-<script defer src="/neacea-segnala-1612.js?v=2512"></script></body>
+<script defer src="/neacea-segnala-1612.js?v=2512&ux=2712fb&unico=2712r1"></script></body>
 </html>

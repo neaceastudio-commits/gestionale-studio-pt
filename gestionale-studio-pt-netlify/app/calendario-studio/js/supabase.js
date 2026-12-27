@@ -574,6 +574,7 @@ const SupabaseSync = (() => {
     State.saveAppointments([...State.getAppointments().filter(a => !changed.has(a.id)), ...changed.values()]);
     const clients = new Map(result.clients.map(c => [c.id, clientFromDb(c)]));
     State.saveClients(State.getClients().map(c => clients.get(c.id) || c));
+    if(result.renewalState==='activated' && typeof UI!=='undefined')UI.showToast('Rinnovo attivato. Le sedute sono nel ciclo corrente.','success');
     return { appointment: saved, recovery, planningWarnings: result.planning_warnings || result.warnings || [], clients: [...clients.values()] };
   }
 
@@ -870,5 +871,5 @@ const SupabaseSync = (() => {
 
   async function pushLocalSnapshot() { return {success:false,error:'Sincronizzazione locale disabilitata'}; }
 
-  return { joinPairSessions, reactivatePair, savePackageSchedule, regeneratePtSchedule, clientWriteRevision: '20261128-atomic-pt-transfer-v1', pullAll, pullDashboard, pullClientHistory, dashboardSnapshot: () => dashboard, pullClientJourney, pairRenewalPatch, renewPtPair, planPairSolo, correctPtSessions, saveClientEdit, saveClientAssignment, saveClientGroup, archiveClient, reactivateClient, saveAppointmentAtomic, pushAppointment, pushClient, confirmClientPackageCycle, updateClientPackageFinance, pushOperator, pushLocalSnapshot, deleteAppointment, ensurePackageAppointments, pullOperatorAvailability, pushOperatorAvailability };
+  return { joinPairSessions, reactivatePair, savePackageSchedule, regeneratePtSchedule, clientWriteRevision: '20261227-agenda-rinnovi-v1', pullAll, pullDashboard, pullClientHistory, dashboardSnapshot: () => dashboard, pullClientJourney, pairRenewalPatch, renewPtPair, planPairSolo, correctPtSessions, saveClientEdit, saveClientAssignment, saveClientGroup, archiveClient, reactivateClient, saveAppointmentAtomic, pushAppointment, pushClient, confirmClientPackageCycle, updateClientPackageFinance, pushOperator, pushLocalSnapshot, deleteAppointment, ensurePackageAppointments, pullOperatorAvailability, pushOperatorAvailability };
 })();

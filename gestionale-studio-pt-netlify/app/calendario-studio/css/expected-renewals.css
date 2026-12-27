@@ -1,2 +1,23 @@
 .expected-card{border:1px solid #d6e0eb;border-radius:12px;padding:16px;margin:16px 0;background:#f5f9fd}.expected-actions{display:flex;gap:8px;flex-wrap:wrap}#expected-renewals-body label{display:block;margin:8px 0}#expected-renewals-body input:not([type=checkbox]),#expected-renewals-body select{max-width:100%;padding:8px;border:1px solid #b9c8d9;border-radius:6px}#expected-renewals-body fieldset{border:1px solid #d6e0eb;border-radius:8px;margin:12px 0}#expected-status{color:#a32424}#expected-renewals-body{overflow-wrap:anywhere}
 #expected-renewals-button[hidden]{display:none}
+
+#expected-renewals-body .expected-advance{border-inline-start:4px solid #006950;padding:10px 12px;background:#fff;margin-top:12px}
+#expected-renewals-body button{min-height:44px;max-width:100%;white-space:normal;touch-action:manipulation}
+#expected-renewals-body button:focus-visible,#expected-renewals-body [data-review]:focus{outline:3px solid #25638b;outline-offset:3px}
+#expected-renewals-body button[hidden]{display:none}
+#expected-renewals-body .expected-advance [data-action=activate]{background:#006950;color:white}
+#expected-renewals-body .expected-card p{margin-block:7px;line-height:1.42}
+
+button.agenda-person,button.agenda-time{appearance:none;display:inline;background:transparent;color:inherit;border:0;border-radius:3px;padding:0;margin:0;font:inherit;font-weight:650;cursor:pointer;text-align:inherit;white-space:normal;overflow-wrap:anywhere;line-height:inherit;touch-action:manipulation}
+button.agenda-person{text-decoration:underline;text-decoration-color:currentColor;text-decoration-thickness:1px;text-underline-offset:3px}
+button.agenda-person:hover,button.agenda-time:hover{color:#075b54;background:#e4f6ee}
+.agenda-person:focus-visible,.agenda-time:focus-visible,.agenda-links button:focus-visible{outline:2px solid #0967ac;outline-offset:2px}
+.agenda-links{display:flex;flex-wrap:wrap;gap:7px;margin:6px 0 14px}
+.agenda-links [aria-pressed=true]{color:white;background:#103d3c}
+#expected-renewals-body .expected-card[hidden]{display:none}
+.agenda-explain{border-left:3px solid #198074;padding:10px 12px;color:#123e39;background:#ebf8f3;border-radius:4px;line-height:1.55}
+.agenda-guide summary{cursor:pointer;padding:8px 0}
+#calendar-inbox{white-space:normal;align-items:center}
+#calendar-inbox[hidden]{display:none!important}
+.calendar-day-entry .agenda-person,.calendar-day-entry .agenda-time,.detail-value .agenda-person{min-height:44px}
+@media (max-width:720px){.week-event .agenda-person{min-height:36px}}

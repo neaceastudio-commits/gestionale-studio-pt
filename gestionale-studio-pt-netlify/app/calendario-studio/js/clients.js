@@ -169,6 +169,12 @@ const Clients = (() => {
     return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   }
 
+  function clientDisplay(client) {
+    const name = [client.nome, client.cognome].filter(Boolean).join(' ');
+    return typeof App !== 'undefined' && typeof App._agendaPerson === 'function'
+      ? App._agendaPerson(client.id, false, name) : escapeHtml(name);
+  }
+
   function clientArgument(clientId) {
     return `decodeURIComponent('${encodeURIComponent(String(clientId)).replace(/'/g, '%27')}')`;
   }
@@ -212,7 +218,7 @@ const Clients = (() => {
       return `<section class="package-alert-category" aria-label="${label}">
         <div class="package-alert-category-header"><h4>${label}</h4><small>${alertClientCount(clients.length)}</small></div>
         <ul class="package-alert-category-clients" role="list">
-          ${clients.map(({ client, alerts }) => `<li><strong class="package-alert-client">${escapeHtml(`${client.nome} ${client.cognome}`)}</strong><div class="package-alert-tags">${alerts.map(alert => alertButton(client, alert)).join('')}</div></li>`).join('')}
+          ${clients.map(({ client, alerts }) => `<li><strong class="package-alert-client">${clientDisplay(client)}</strong><div class="package-alert-tags">${alerts.map(alert => alertButton(client, alert)).join('')}</div></li>`).join('')}
         </ul>
       </section>`;
     }).join('');
@@ -418,7 +424,7 @@ const Clients = (() => {
     return items.map(({ client, metrics }) => `
       <div class="package-alert-row" onclick="Calendar.switchView('clients')">
         <div>
-          <div class="package-alert-name">${escapeHtml(`${client.nome} ${client.cognome}`)}</div>
+          <div class="package-alert-name">${clientDisplay(client)}</div>
           <div class="package-alert-meta">
             Ciclo: ${metrics.completed}/${metrics.total || '—'} fatte · ${metrics.remaining} residue · ${metrics.lifetimeCompleted} complessive
           </div>
@@ -512,7 +518,7 @@ const Clients = (() => {
                   <div class="op-name-cell">
                     <span class="op-avatar" style="background:${svcColor}">${escapeHtml((String(c.nome || '').charAt(0) + String(c.cognome || '').charAt(0)).toLocaleUpperCase('it-IT'))}</span>
                     <div>
-                      <div data-client-name style="font-weight:600">${c.nome} ${c.cognome}</div>
+                      <div data-client-name style="font-weight:600">${clientDisplay(c)}</div>
                       ${showingHistory?'':`<a class="btn-ghost btn-sm" onclick="event.stopPropagation()" href="https://pt.neacea.com/integratori/#sale=p%3A${encodeURIComponent(c.id)}" target="_blank" rel="noopener noreferrer">Integratori</a>`}
                     </div>
                   </div>
