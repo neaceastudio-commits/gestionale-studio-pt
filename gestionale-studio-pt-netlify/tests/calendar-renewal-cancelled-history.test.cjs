@@ -5,8 +5,8 @@ for(const pair of [false,true])test(`activation preserves cancelled ${pair?'pair
  const f=await open(pair);try{
   await f.seed(pair);await f.db.exec(migration('20261116174042_calendar_cycle_recovery_sequence.sql'));
   if(!process.env.REPRODUCE_BEFORE_FIX)await f.db.exec(migration('20261116181624_calendar_preserve_cancelled_renewal_history.sql'));
-  const cs=await f.all('clients');let p={id:crypto.randomUUID(),plan:{serviceId:pair?'pt12':'pt11',startDate:'2099-12-01',slots:[{day:1,time:'17:00',operatorId:'pt',duration:60}],clients:cs.map(c=>({id:c.id,source:{cycleId:'cycle-'+c.id,start:'2099-10-01'},cycleId:'next-'+c.id,sessions:4,amount:100})),issue:''}};
-  p=await f.rpc('calendar_expected_renewal',['owner','create',JSON.stringify({...p,appointments:renewal.appointmentsFor(p),clients:cs.map(c=>({id:c.id,expectedUpdatedAt:c.updated_at}))})]);
+  const cs=await require('./helpers/calendar-recovery-db.cjs').seedRenewalSchedule(f,[1]);let p={id:crypto.randomUUID(),plan:{fixedMinutes:60,serviceId:pair?'pt12':'pt11',startDate:'2099-12-01',slots:[{day:1,time:'17:00',operatorId:'pt',duration:60}],clients:cs.map(c=>({id:c.id,source:{cycleId:'cycle-'+c.id,start:'2099-10-01'},cycleId:'next-'+c.id,sessions:4,amount:100})),issue:''}};
+  p=await f.rpc('calendar_expected_renewal',['owner','create',JSON.stringify({...p,appointments:renewal.appointmentsFor(p,[],undefined,cs),clients:cs.map(c=>({id:c.id,expectedUpdatedAt:c.updated_at}))})]);
   p=await f.rpc('calendar_expected_renewal',['owner','confirm',JSON.stringify({id:p.id,version:p.version})]);
   const next=(await f.all('appointments')).filter(a=>a.notes.includes('[RINNOVO-PREVISTO '))[0];await f.recover(next);
   for(const a of (await f.all('appointments')).filter(a=>['source','tail'].includes(a.id)))await f.write({...a,status:'annullato'},a);

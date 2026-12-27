@@ -29,6 +29,7 @@ if(origin&&!/^https:\/\/(?:[a-f0-9]+--)?new-calendar-neacea\.netlify\.app$/.test
  await page.route('**/*',async route=>{const req=route.request(),u=new URL(req.url());
   if(u.hostname.startsWith('fonts.'))return route.fulfill({body:''});
   if(u.pathname.endsWith('calendar-private-data'))return require('./helpers/calendar-private-route.cjs').fulfill(route,f);
+  if(u.pathname.endsWith('calendar-agent-readonly')&&u.searchParams.get('view')==='appearance')return route.fulfill({json:{theme:{}}});
   if(u.pathname.endsWith('calendar-runtime'))return route.fulfill({json:{CALENDAR_FLEX_MODE:true}});
   if(u.pathname.endsWith('apple-caldav-link'))return route.fulfill({json:{eligible:false}});
   if(u.pathname.endsWith('whatsapp-agenda')||u.pathname.endsWith('calendar-client-finance'))return route.fulfill({status:403,json:{error:'disabled'}});
@@ -52,7 +53,10 @@ if(origin&&!/^https:\/\/(?:[a-f0-9]+--)?new-calendar-neacea\.netlify\.app$/.test
  await save();await page.locator('#calendar-recovery-notice').waitFor({state:'visible'});
  assert.equal((await f.all('appointments')).filter(a=>a.id.startsWith('recovery_')).length,1);
  await page.locator('#calendar-recovery-notice').getByRole('button',{name:'Chiudi',exact:true}).click();
- await page.evaluate(()=>UI.closeModal());await page.getByRole('button',{name:'Rinnovi previsti',exact:true}).click();
+ await page.evaluate(()=>UI.closeModal());
+ const more = page.getByRole('button',{name:'Altro',exact:true});
+ if (await more.isVisible()) await more.click();
+ await page.getByRole('button',{name:'Rinnovi previsti',exact:true}).click();
  await page.getByText(/4 prenotate/).waitFor();
  for(const row of history)assert.deepEqual((await f.all('appointments')).find(a=>a.id===row.id),row);
  assert.deepEqual(await f.all('clients'),balances);

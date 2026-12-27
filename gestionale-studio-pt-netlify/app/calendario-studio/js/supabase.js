@@ -64,6 +64,7 @@ const SupabaseSync = (() => {
       serverUpdatedAt: r.updated_at || null,
       clientGroup: ['regular','occasional'].includes(r.client_group) ? r.client_group : null,
       ptPartnerId: r.pt_partner_id || null,
+      orarioPreferito: r.orario_preferito || '',
       packageTypes: Array.isArray(r.package_types) ? r.package_types : [],
       packageFrequency: r.package_frequency || r.sessioni_pref || '',
       sessionsTotal: r.sessions_total || 0,
@@ -132,6 +133,7 @@ const SupabaseSync = (() => {
       nome: r.nome || '',
       cognome: r.cognome || '',
       email: r.email || '',
+      nascita: r.nascita || null,
       roles: Array.isArray(r.roles) ? r.roles : [],
       color: r.color || '#2563EB',
       active: r.active !== false,
@@ -463,6 +465,26 @@ const SupabaseSync = (() => {
     return {appointments,clients,warnings:result.warnings||[],requestId:result.requestId};
   }
 
+  async function regeneratePtSchedule(plan, preview) {
+    const result = await CalendarAudit.call('regenerate_pt_schedule', { ...plan, preview });
+    if (result?.error) return result;
+    if (result?.requestId !== plan.requestId || result.preview !== preview ||
+      !/^[0-9a-f]{32}$/.test(result.previewToken || '') || (!preview && result.previewToken !== plan.previewToken) ||
+      !Array.isArray(result.appointments) || !result.appointments.length ||
+      !Array.isArray(result.replaced) || !Array.isArray(result.warnings) || !result.balances ||
+      result.appointments.some(row => row.status !== 'prenotato' || !row.id || !row.client_ids?.includes(plan.clientId)) ||
+      result.replaced.some(row => row.status !== (preview ? 'prenotato' : 'annullato') || !row.id)) {
+      return {error:'Conferma incompleta: ricarica il Calendario prima di riprovare.'};
+    }
+    const appointments = result.appointments.map(appointmentFromDb);
+    const replaced = result.replaced.map(appointmentFromDb);
+    if (!preview) {
+      const updated = new Map([...appointments, ...replaced].map(row => [row.id, row]));
+      State.saveAppointments([...State.getAppointments().filter(row => !updated.has(row.id)), ...updated.values()]);
+    }
+    return { ...result, appointments, replaced };
+  }
+
   async function joinPairSessions(plan, preview) {
     const expectedAppointments=plan.expectedAppointments.map(a=>{const row=appointmentToDb(a);delete row.updated_at;return row;});
     const result=await CalendarAudit.call('join_pair_sessions',{requestId:plan.requestId,clients:plan.clients,expectedAppointments,preview});
@@ -552,6 +574,7 @@ const SupabaseSync = (() => {
     State.saveAppointments([...State.getAppointments().filter(a => !changed.has(a.id)), ...changed.values()]);
     const clients = new Map(result.clients.map(c => [c.id, clientFromDb(c)]));
     State.saveClients(State.getClients().map(c => clients.get(c.id) || c));
+    if(result.renewalState==='activated' && typeof UI!=='undefined')UI.showToast('Rinnovo attivato. Le sedute sono nel ciclo corrente.','success');
     return { appointment: saved, recovery, planningWarnings: result.planning_warnings || result.warnings || [], clients: [...clients.values()] };
   }
 
@@ -778,6 +801,7 @@ const SupabaseSync = (() => {
         nome: operator.nome || '',
         cognome: operator.cognome || '',
         email: operator.email || '',
+        nascita: operator.nascita || null,
         roles: Array.isArray(operator.roles) ? operator.roles : [],
         color: operator.color || '#2563EB',
         active: operator.active !== false,
@@ -847,5 +871,5 @@ const SupabaseSync = (() => {
 
   async function pushLocalSnapshot() { return {success:false,error:'Sincronizzazione locale disabilitata'}; }
 
-  return { joinPairSessions, reactivatePair, savePackageSchedule, clientWriteRevision: '20261111-package-suspension-v1', pullAll, pullDashboard, pullClientHistory, dashboardSnapshot: () => dashboard, pullClientJourney, pairRenewalPatch, renewPtPair, planPairSolo, correctPtSessions, saveClientEdit, saveClientAssignment, saveClientGroup, archiveClient, reactivateClient, saveAppointmentAtomic, pushAppointment, pushClient, confirmClientPackageCycle, updateClientPackageFinance, pushOperator, pushLocalSnapshot, deleteAppointment, ensurePackageAppointments, pullOperatorAvailability, pushOperatorAvailability };
+  return { joinPairSessions, reactivatePair, savePackageSchedule, regeneratePtSchedule, clientWriteRevision: '20261227-agenda-rinnovi-v1', pullAll, pullDashboard, pullClientHistory, dashboardSnapshot: () => dashboard, pullClientJourney, pairRenewalPatch, renewPtPair, planPairSolo, correctPtSessions, saveClientEdit, saveClientAssignment, saveClientGroup, archiveClient, reactivateClient, saveAppointmentAtomic, pushAppointment, pushClient, confirmClientPackageCycle, updateClientPackageFinance, pushOperator, pushLocalSnapshot, deleteAppointment, ensurePackageAppointments, pullOperatorAvailability, pushOperatorAvailability };
 })();

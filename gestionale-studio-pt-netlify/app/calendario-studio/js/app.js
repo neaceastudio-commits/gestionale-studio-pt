@@ -18,6 +18,7 @@ const UI = {
   showToast(msg, type = 'info') {
     const t = document.createElement('div');
     t.className = `toast toast-${type}`;
+    t.setAttribute('role',type==='error'?'alert':'status');
     t.textContent = msg;
     document.getElementById('toast-area').appendChild(t);
     setTimeout(() => t.classList.add('visible'), 10);
@@ -278,7 +279,7 @@ const App = {
           <h3>${isEdit?'Modifica Appuntamento':'Nuovo Appuntamento'}</h3>
           ${isEdit?`<p class="modal-subtitle">${appt.date} · ${appt.startTime}</p>`:''}
         </div>
-        <button class="modal-close" onclick="UI.closeModal()">✕</button>
+        <div class="calendar-help-actions"><button class="neacea-help-trigger" type="button" data-neacea-help="appointment" aria-haspopup="dialog"><span aria-hidden="true">?</span> Aiuto</button><button class="modal-close" onclick="UI.closeModal()">✕</button></div>
       </div>
       <div class="modal-body">
         <input type="hidden" id="appt-id" value="${apptId || ''}">
@@ -320,16 +321,6 @@ const App = {
         <div id="operator-section">
           ${App._buildOperatorSection(curSvcId, appt?.operatorId||null, appt?.date||defaultDate, appt?.startTime||defaultStartTime||'09:00', appt?.durationMin||svc?.durationMin||60, apptId || null)}
         </div>
-
-        ${App.isPortalPtMode() ? '' : `<div id="operator-overlap-override" class="operator-overlap-override" hidden>
-          <label class="operator-overlap-toggle">
-            <input id="appt-force-operator-overlap" type="checkbox"
-                   ${Services.hasForcedPt11Overlap(appt) ? 'checked' : ''}
-                   onchange="App._onSlotChange()">
-            <span><strong>Forza doppio PT 1:1</strong> — richiesta specifica cliente autorizzata da PT/gestionale</span>
-          </label>
-          <div id="operator-overlap-copy" class="operator-overlap-copy"></div>
-        </div>`}
 
         <div id="slot-validation" class="slot-validation" style="margin-bottom:8px"></div>
 
@@ -463,6 +454,7 @@ const App = {
     const opsHtml = `<option value="">— nessuno / scegli —</option>` + ops.map(op => {
       let icon = '';
       if (!op.hasRole)    icon = ' 🚫 ruolo mancante';
+      else if (op.secondIndividual) icon = ' · 2ª individuale possibile';
       else if (!op.available) icon = ` ⚠ occupato ${[...new Set(op.conflicts.map(c=>c.startTime))].join(', ')}`;
       else                icon = ' ✓';
       return `<option value="${op.id}"
@@ -548,27 +540,7 @@ const App = {
       notes: App._appointmentNotes(),
     };
 
-    const baseValidation = Services.canBookAppointment(tmpAppt);
-    const overrideBox = document.getElementById('operator-overlap-override');
-    const overrideInput = document.getElementById('appt-force-operator-overlap');
-    const overrideCopy = document.getElementById('operator-overlap-copy');
-    const overrideEligible = !window.CalendarFlex?.enabled && !App.isPortalPtMode() && baseValidation.operatorOverrideEligible;
-
-    if (overrideBox) overrideBox.hidden = !overrideEligible;
-    if (!overrideEligible && overrideInput) overrideInput.checked = false;
-    if (overrideCopy) {
-      const conflicts = (baseValidation.operatorConflicts || [])
-        .map(a => (a.clientIds || []).map(Services.clientConflictLabel).join(', ') || 'nessun cliente')
-        .join(' · ');
-      overrideCopy.textContent = overrideEligible
-        ? `Eccezione consentita: massimo due PT 1:1 contemporanei. Già presente: ${conflicts}.`
-        : '';
-    }
-
-    const forceRequested = overrideEligible && !!overrideInput?.checked;
-    const validation = forceRequested
-      ? Services.canBookAppointment(tmpAppt, { allowOperatorOverlap: true })
-      : baseValidation;
+    const validation = Services.canBookAppointment(tmpAppt);
     const validEl = document.getElementById('slot-validation');
     if (validEl) {
       if (validation.ok && validation.warnings?.length) {
@@ -583,9 +555,7 @@ const App = {
         } else if (svc?.isValuation && !svc?.room) {
           roomInfo = ' · Nessuna sala occupata';
         }
-        validEl.innerHTML = forceRequested
-          ? `<div class="val-forced">⚠ Doppio PT 1:1 pronto per la forzatura${roomInfo}. Al salvataggio sarà richiesta conferma.</div>`
-          : `<div class="val-ok">✓ Slot disponibile${roomInfo}</div>`;
+        validEl.innerHTML = `<div class="val-ok">✓ Slot disponibile${roomInfo}</div>`;
       } else {
         validEl.innerHTML = `<div class="val-error">⚠ ${validation.errors.join(' · ')}</div>`;
       }
@@ -623,16 +593,7 @@ const App = {
     return String(notes || '').replaceAll('[FORZA-PT11]', '[STORICO-FORZA-PT11]');
   },
 
-  _buildForcedAudit(validation, apptData) {
-    const when = new Date().toLocaleString('it-IT', {
-      day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
-    });
-    const otherClients = (validation.operatorConflicts || [])
-      .flatMap(a => a.clientIds || [])
-      .map(Services.clientConflictLabel)
-      .join(', ') || 'cliente non indicato';
-    return `[FORZA-PT11] ${when} · Doppio PT 1:1 autorizzato da PT/gestionale · ${Services.operatorFullName(apptData.operatorId)} · sovrapposto a ${otherClients}`;
-  },
+
 
   _withPtAudit(notes, action) {
     const current = String(notes || '').trim();
@@ -896,6 +857,9 @@ const App = {
     notes = App._withPtAudit(notes, before ? 'appuntamento modificato' : 'appuntamento creato');
     apptData.notes = PTSessionModel.withStatus({...apptData,notes},status).notes;
     const sameSlot = before &&
+      before.status !== 'annullato' &&
+      Number(before.bufferMin || 0) === Number(apptData.bufferMin || 0) &&
+      !!PTSessionModel.provisional(before) === !!PTSessionModel.provisional(apptData) &&
       before.serviceId === svcId &&
       before.date === date &&
       before.startTime === time &&
@@ -905,39 +869,22 @@ const App = {
 
     const draft = { ...apptData, id: apptId || null };
     const baseValidation = Services.canBookAppointment(draft);
-    const forceRequested = !window.CalendarFlex?.enabled && !!document.getElementById('appt-force-operator-overlap')?.checked;
-    const forceApproved = forceRequested && baseValidation.operatorOverrideEligible;
     const continuingAuthorizedOverlap = !!(
       sameSlot &&
       before &&
       Services.hasForcedPt11Overlap(before) &&
       baseValidation.operatorConflicts?.length
     );
-    const validation = (sameSlot && (!baseValidation.operatorConflicts?.length || continuingAuthorizedOverlap))
-      ? { ok: true, errors: [], operatorConflicts: baseValidation.operatorConflicts || [] }
-      : Services.canBookAppointment(draft, { allowOperatorOverlap: forceApproved });
+    const validation = sameSlot ? {ok:true} : baseValidation;
     if (!validation.ok) {
       UI.showToast(validation.errors[0], 'error');
       const ve = document.getElementById('slot-validation');
       if (ve) ve.innerHTML = `<div class="val-error">⚠ ${validation.errors.join(' · ')} <button class="mini-link" onclick="App._openCurrentAppointmentConflict()">Panoramica</button></div>`;
-      App._openConflictOverview({ ...apptData, id: apptId || null }, validation.errors);
+      // Mantieni aperta la bozza. Panoramica solo su richiesta.
       return;
     }
 
-    const authorizingOverlap = forceApproved && !continuingAuthorizedOverlap;
-    if (authorizingOverlap) {
-      const otherClients = (baseValidation.operatorConflicts || [])
-        .flatMap(a => a.clientIds || [])
-        .map(Services.clientConflictLabel)
-        .join(', ');
-      const confirmed = confirm(
-        `ATTENZIONE: ${Services.operatorFullName(opId)} avrà due clienti PT 1:1 contemporaneamente (${otherClients} + ${clientIds.map(Services.clientConflictLabel).join(', ')}).\n\nConfermi la forzatura richiesta da PT/gestionale?`
-      );
-      if (!confirmed) return;
-      notes = App._archiveForcedAudit(notes).trim();
-      const auditLine = App._buildForcedAudit(baseValidation, apptData);
-      notes = notes ? `${notes}\n${auditLine}` : auditLine;
-    } else if (continuingAuthorizedOverlap) {
+    if (continuingAuthorizedOverlap) {
       const preservedLines = App._forcedAuditLines(before.notes);
       const missingLines = preservedLines.filter(line => !notes.includes(line));
       if (missingLines.length) notes = [notes.trim(), ...missingLines].filter(Boolean).join('\n');
@@ -957,15 +904,54 @@ const App = {
       form.dataset.calendarDraftId = form.dataset.calendarDraftId || State.genId('a');
     }
     const draftToSave = { ...before, ...apptData, id: apptId || form.dataset.calendarDraftId };
+    const origine = {date:before?.date,startTime:before?.startTime};
     const saved = await App._persistAppointment(draftToSave, before);
     if (!saved) return;
-    UI.showToast(apptId ? 'Appuntamento aggiornato' : 'Appuntamento creato', 'success');
+    UI.showToast(apptId ? testoSpostamento(origine,saved,'Appuntamento aggiornato') : 'Appuntamento creato', 'success');
     if (document.getElementById('appt-service') === form) UI.closeModal();
     Calendar.render();
     if (CONFIG.SHEETS.enabled) Sheets.pushAppointment(saved);
   },
 
   // ── MODAL DETTAGLIO ──────────────────────────────────
+  _agendaPerson(id, locked=false, fallback=null) {
+    const name=App._escapeHtml(fallback || Services.clientFullName(id) || 'Cliente');
+    if(locked || !Services.getClient(id) || !App.canManagePackage(id))return name;
+    return `<button type="button" class="agenda-person" data-person="${App._escapeHtml(id)}" aria-label="Apri scheda di ${name}" onclick="event.stopPropagation();App._agendaOpen(this.dataset.person)">${name}</button>`;
+  },
+  _agendaOpen(id) {
+    if(!Services.getClient(id) || !App.canManagePackage(id))return;
+    if(App.isSummaryCalendar())return App.withCalendarHistory(()=>App._agendaOpen(id));
+    App.openPackageOverview(id);
+  },
+  _agendaCycle(a) {
+    if(!a || a.status==='annullato'||!['pt11','pt12'].includes(a.serviceId))return '';
+    if(a.readOnly)return /^expected_[a-f0-9]{32}$/.test(a.id)?'Da rinnovo':'';
+    const pending=PTSessionModel.renewal(a);
+    if(pending)return pending;
+    const ids=a.clientIds||[];
+    try {
+      if(!/^expected_[a-f0-9]{32}$/.test(a.id) && !/Rinnovo pacchetto da \d{4}-\d\d-\d\d/i.test(a.notes||'') &&
+        !ids.some(id=>/^expected_[a-f0-9]{32}$/.test(PTSessionModel.read(a)?.participants?.[id]?.cycleId)))return '';
+      if(!App.isSummaryCalendar() && ids.length && ids.every(id=>App.canManagePackage(id)&&Services.getClient(id)&&Services.appointmentInCurrentPackageCycle(a,Services.getClient(id))))return 'Ciclo corrente';
+    } catch { /* Origine senza attribuire uno stato al ciclo. */ }
+    return 'Da rinnovo';
+  },
+  _agendaNotes(a) {
+    const status=App._agendaCycle(a);
+    const help={'Da rinnovo':'Seduta creata da un rinnovo. Controlla il ciclo nella scheda cliente.',
+     'Ciclo corrente':'Seduta già nel ciclo corrente. Qui non serve confermare di nuovo.',
+     'Rinnovo da confermare':'Data riservata. La proposta è ancora da confermare.',
+     'Rinnovo confermato':'Proposta accettata. La seduta è ancora separata dal ciclo corrente.'};
+    const notice=help[status]?`<p class="agenda-explain"><b>${status}</b><br>${help[status]}</p>`:'';
+    const clean=PTSessionModel.strip(a.notes).replace(/\\r\\n|\\n|\r\n?/g,'\n')
+      .replace(/\[(?:CICLO-PACCHETTO(?:-ID)?|RINNOVO-(?:PREVISTO|CONFERMATO)|RECUPERO-DA) [^\]\n]*\]/g,'')
+      .replaceAll('[ORARIO-PROVVISORIO]','Orario da confermare')
+      .split('\n').map(s=>s.trim()).filter(s=>s&&!/^\[PT-AUDIT\]/.test(s)&&
+       !(notice&&/^(?:Rinnovo previsto — da confermare|Rinnovo confermato — in attesa di decorrenza|Rinnovo pacchetto da \d{4}-\d\d-\d\d)$/.test(s))).join('\n');
+    const notes=clean?`<div class="detail-section detail-section-full detail-notes"><div class="detail-label">Note</div><div class="detail-value" style="white-space:pre-wrap;overflow-wrap:anywhere">${App._escapeHtml(clean)}</div></div>`:'';
+    return notice+(/\[RECUPERO-DA /.test(a.notes||'')?'<p>Seduta di recupero</p>':'')+notes;
+  },
   _renderDetailModal(appt) {
     const svc     = Services.getService(appt.serviceId);
     const op      = Services.getOperator(appt.operatorId);
@@ -988,7 +974,7 @@ const App = {
             ${appt.clientIds.map(id => {
               const c = Services.getClient(id);
               return `<div class="participant-row">
-                <span>${c?`${c.nome} ${c.cognome}`:id}</span>
+                <span>${App._agendaPerson(id,appt.readOnly)}</span>
                 ${canEdit ? `<button class="btn-icon-sm" onclick="App._removeParticipant('${appt.id}','${id}')">✕</button>` : ''}
               </div>`;
             }).join('')}
@@ -1007,7 +993,7 @@ const App = {
     } else {
       bodyHtml = `<div class="detail-section">
         <div class="detail-label">Cliente</div>
-        <div class="detail-value">${appt.clientIds.map(id=>Services.clientFullName(id)).join(', ')}</div>
+        <div class="detail-value">${appt.clientIds.map(id=>App._agendaPerson(id,appt.readOnly)).join(', ')}</div>
       </div>`;
     }
 
@@ -1021,7 +1007,7 @@ const App = {
           <h3>${svc?.label} ${roomTag}</h3>
           <p class="modal-subtitle">${appt.date} · ${appt.startTime} · ${appt.durationMin}min</p>
         </div>
-        <button class="modal-close" onclick="UI.closeModal()">✕</button>
+        <div class="calendar-help-actions"><button class="neacea-help-trigger" type="button" data-neacea-help="appointment" aria-haspopup="dialog"><span aria-hidden="true">?</span> Aiuto</button><button class="modal-close" onclick="UI.closeModal()">✕</button></div>
       </div>
       <div class="modal-body appt-detail-body">
         ${forcedOverlap ? `
@@ -1043,7 +1029,7 @@ const App = {
           </div>
         </div>
         ${PTPairSessions.detail(appt)}
-        ${PTSessionModel.strip(appt.notes)?`<div class="detail-section detail-section-full detail-notes"><div class="detail-label">Note</div><div class="detail-value">${PTPairSessions.escape(PTSessionModel.strip(appt.notes))}</div></div>`:''}
+        ${App._agendaNotes(appt)}
       </div>
       <div class="modal-footer">
         ${!canEdit ? '<span class="form-hint">Modalità PT: appuntamento in sola lettura.</span>' : ''}
@@ -1061,13 +1047,18 @@ const App = {
     window.AppleOperativo?.mount(appt, document.querySelector('.appt-detail-body'));
   },
 
-  _addParticipant(apptId) {
+  async _addParticipant(apptId) {
     const sel = document.getElementById('add-part-select');
     if (!sel?.value) return;
     const before = State.getAppointments().find(a => a.id === apptId);
     if (!App.guardPortalEdit('appointment', before) || !App.guardPortalEdit('client', sel.value)) return;
     const result = Services.addCircuitParticipant(apptId, sel.value);
     if (result?.ok === false) { UI.showToast(result.error, 'error'); return; }
+    if (!result?.draft || sel.disabled) return;
+    sel.disabled = true;
+    try {
+      if (!await App._persistAppointment(result.draft, before)) return;
+    } finally { sel.disabled = false; }
     UI.showToast('Partecipante aggiunto', 'success');
     Calendar.render();
     const appt = State.getAppointments().find(a => a.id === apptId);
@@ -1122,7 +1113,12 @@ const App = {
     if (warnings.length) {
       const warning = document.createElement('p');
       warning.className = 'form-warning';
-      warning.textContent = `⚠ Sovrapposizione in agenda: ${automatic ? 'il recupero' : 'l’appuntamento'} è stato inserito comunque. Verifica gli appuntamenti dello stesso orario.`;
+      const secondIndividual = warnings.length === 1 && warnings[0] === 'operator_overlap' &&
+        recovery.serviceId === 'pt11' && Services.getAvailableOperatorsForSlot('pt11', recovery.date,
+          recovery.startTime, recovery.durationMin, recovery.bufferMin, recovery.id)
+          .some(op => op.id === recovery.operatorId && op.secondIndividual);
+      warning.textContent = secondIndividual ? 'Due PT individuali con lo stesso trainer. Prenotazioni separate.' :
+        `⚠ Sovrapposizione in agenda: ${automatic ? 'il recupero' : 'l’appuntamento'} è stato inserito comunque. Verifica gli appuntamenti dello stesso orario.`;
       notice.appendChild(warning);
     }
     const open = document.createElement('button');open.className = 'btn';open.textContent = automatic ? 'Apri recupero' : 'Apri appuntamento';
@@ -1263,7 +1259,7 @@ const App = {
     const pkgCheckboxes = Object.keys(CONFIG.PACKAGE_SERVICE_MAP).map(p => {
       const svcs = CONFIG.PACKAGE_SERVICE_MAP[p].map(id => CONFIG.SERVICES[id]?.label).filter(Boolean);
       return `<label class="checkbox-label">
-        <input type="checkbox" name="pkg" value="${p}" ${curPkgs.includes(p)?'checked':''} onchange="App._onPackageChange()">
+        <input type="checkbox" name="pkg" value="${p}" ${curPkgs.includes(p)?'checked':''} onchange="App._onPackageChange(this)">
         <span>${p} <small style="color:var(--text3)">(${svcs.join(', ')})</small></span>
       </label>`;
     }).join('');
@@ -1410,7 +1406,12 @@ const App = {
     return false;
   },
 
-  _onPackageChange() {
+  _onPackageChange(changed) {
+    if (changed?.checked && ['PT 1:1', 'PT 1:2'].includes(changed.value)) {
+      const other = changed.value === 'PT 1:1' ? 'PT 1:2' : 'PT 1:1';
+      const previousFormat = document.querySelector(`input[name="pkg"][value="${other}"]`);
+      if (previousFormat) previousFormat.checked = false;
+    }
     const checked = [...document.querySelectorAll('input[name="pkg"]:checked')].map(el => el.value);
     const preview = document.getElementById('package-calendar-preview');
     if (!preview) return;
@@ -1516,7 +1517,15 @@ const App = {
       if (document.getElementById('view-clients')?.classList.contains('active')) Clients.render();
       UI.showToast(clientId ? 'Cliente aggiornato' : 'Cliente salvato', 'success');
       if (document.getElementById('view-situation')?.classList.contains('active')) ClientJourney.load();
-      if (correctSessions) PTSessionCorrection.open(confirmed.id);
+      if (correctSessions) {
+        PTSessionCorrection.open(confirmed.id);
+      } else if (currentClient && !App.isPortalPtMode() && confirmed.sessionsRemaining > 0) {
+        const previousFormat = App._packageServiceId(currentClient);
+        const currentFormat = App._packageServiceId(confirmed);
+        if (previousFormat !== currentFormat && [previousFormat, currentFormat].every(format => format === 'pt11' || format === 'pt12')) {
+          App.openPackageOverview(confirmed.id, {regenerate: true});
+        }
+      }
     } catch (error) {
       errorBox.textContent = 'Salvataggio non riuscito: ' + (error.message || error);
     } finally { App._clientSaveBusy = false; if (button?.isConnected) button.disabled = false; }
@@ -1537,31 +1546,41 @@ const App = {
   },
 
   _clientTransferPlan(clientId, fromDate) {
+    const customer = State.getClients().find(client => client.id === clientId);
+    const previousTrainerId = customer?.ptAssegnato || customer?.pt_assegnato || null;
     const appointments = State.getAppointments().filter(appt =>
       appt.date >= fromDate &&
-      !['fatto', 'annullato', 'noshow'].includes(appt.status) &&
-      Array.isArray(appt.clientIds) &&
-      appt.clientIds.includes(clientId) &&
+      appt.status === 'prenotato' &&
+      appt.clientIds?.includes(clientId) &&
       App._isPtAppointment(appt)
     );
-    return {
-      individual: appointments.filter(appt => appt.clientIds.length === 1),
-      shared: appointments.filter(appt => appt.clientIds.length > 1),
-    };
+    return appointments.filter(appt => ['pt11', 'pt12', 'circuit'].includes(appt.serviceId) &&
+      appt.clientIds.length === 1 && appt.operatorId && appt.operatorId === previousTrainerId);
   },
 
   _refreshClientTransferSummary(clientId) {
     const summary = document.getElementById('transfer-client-summary');
-    if (!summary) return;
-    const fromDate = document.getElementById('transfer-effective-date')?.value || App._dateStr(new Date());
+    const fromDate = document.getElementById('transfer-effective-date')?.value;
+    if (!summary || !fromDate) return;
     const plan = App._clientTransferPlan(clientId, fromDate);
-    summary.innerHTML = `
-      <strong>${plan.individual.length}</strong> sedute future individuali saranno assegnate al nuovo PT.
-      ${plan.shared.length
-        ? `<br><strong>${plan.shared.length}</strong> sedute condivise resteranno invariate e andranno verificate manualmente.`
-        : '<br>Nessuna seduta condivisa da verificare.'}
-      <br>Le sedute già svolte e lo storico non verranno modificati.
-    `;
+    summary.textContent = `Prenotazioni individuali del referente da verificare: ${plan.length}. Le sedute già registrate, le sostituzioni e le sedute condivise conservano il PT assegnato. Il totale effettivo è confermato dal server alla decorrenza.`;
+  },
+
+  async _readClientTransferStatus(clientId) {
+    const status = document.getElementById('transfer-client-status');
+    const button = document.getElementById('transfer-client-confirm');
+    if (!status || !button) return;
+    button.disabled = true;
+    const result = await window.CalendarAudit.call('client_transfer', { action: 'status', clientId });
+    if (!status.isConnected) return;
+    const trainer = State.getOperators().find(operator => operator.id === result.trainerId);
+    const label = trainer ? App._operatorLabel(trainer) : result.trainerId;
+    status.textContent = ({
+      pending: `Passaggio a ${label} programmato dal ${result.effectiveDate}. Fino ad allora resta il referente attuale.`,
+      failed: `Ultimo trasferimento non eseguito. ${result.error || 'Controlla il Calendario prima di programmare di nuovo.'}`,
+      applied: `Ultimo trasferimento: ${result.moved} sedute riassegnate, ${result.preserved} conservate.`
+    })[result.status] || result.error || '';
+    button.disabled = result.status === 'pending' || !!result.error && result.status !== 'failed';
   },
 
   openTransferClient(clientId) {
@@ -1583,7 +1602,7 @@ const App = {
       return;
     }
 
-    const today = App._dateStr(new Date());
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     const clientName = App._escapeHtml(`${client.nome || ''} ${client.cognome || ''}`.trim());
     const currentTrainerName = currentTrainer
       ? App._escapeHtml(App._operatorLabel(currentTrainer))
@@ -1620,9 +1639,9 @@ const App = {
                  onchange="App._refreshClientTransferSummary('${client.id}')">
         </div>
         <div id="transfer-client-summary" class="computed-field" style="line-height:1.6"></div>
+        <p id="transfer-client-status" role="status"></p>
         <div class="form-hint" style="margin-top:10px">
-          Dopo il trasferimento il cliente sarà visibile al nuovo PT e non più al precedente.
-          L'operazione resta riservata alla Direzione.
+          Dalla data scelta il nuovo PT diventa referente. Le sostituzioni, le sedute condivise e lo storico restano associati ai rispettivi appuntamenti.
         </div>
       </div>
       <div class="modal-footer">
@@ -1632,128 +1651,51 @@ const App = {
     `;
     UI.openModal(html);
     App._refreshClientTransferSummary(client.id);
+    void App._readClientTransferStatus(client.id);
   },
 
   async _transferClient(clientId) {
     if (!App.guardStudioManagement() || App._clientTransferBusy) return;
-    const clients = State.getClients();
-    const clientIndex = clients.findIndex(item => item.id === clientId);
-    const currentClient = clients[clientIndex];
-    if (clientIndex < 0 || !currentClient || currentClient.active === false) {
-      UI.showToast('Cliente non disponibile per il trasferimento', 'error');
+    const customer = State.getClients().find(item => item.id === clientId && item.active !== false);
+    const trainerId = document.getElementById('transfer-new-operator')?.value;
+    const effectiveDate = document.getElementById('transfer-effective-date')?.value;
+    const trainer = State.getOperators().find(operator => operator.id === trainerId && operator.active !== false && operator.roles?.includes('PT'));
+    const previousTrainerId = customer?.ptAssegnato || customer?.pt_assegnato || null;
+    if (!customer || !trainer || trainerId === previousTrainerId || !effectiveDate) {
+      UI.showToast('Seleziona un nuovo PT attivo e la decorrenza', 'error');
       return;
     }
-
-    const newOperatorId = document.getElementById('transfer-new-operator')?.value || '';
-    const fromDate = document.getElementById('transfer-effective-date')?.value || App._dateStr(new Date());
-    const newOperator = State.getOperators().find(operator =>
-      operator.id === newOperatorId &&
-      operator.active !== false &&
-      Array.isArray(operator.roles) &&
-      operator.roles.includes('PT')
-    );
-    if (!newOperator) {
-      UI.showToast('Seleziona un nuovo PT attivo', 'error');
-      return;
+    const newTrainer = App._operatorLabel(trainer);
+    if (!confirm(`Trasferire ${customer.nome} ${customer.cognome} a ${newTrainer} dal ${effectiveDate}?`)) return;
+    const payload = { action: 'schedule', clientId, previousTrainerId, trainerId, effectiveDate };
+    const fingerprint = JSON.stringify(payload);
+    if (App._clientTransferRequest?.fingerprint !== fingerprint) {
+      App._clientTransferRequest = { fingerprint, id: crypto.randomUUID() };
     }
-
-    const currentTrainer = App._assignedTrainer(currentClient);
-    if (currentTrainer?.id === newOperator.id) {
-      UI.showToast('Il cliente è già assegnato a questo PT', 'error');
-      return;
-    }
-
-    const plan = App._clientTransferPlan(clientId, fromDate);
-    const changes = plan.individual.map(appt => ({
-      before: appt,
-      after: { ...appt, operatorId: newOperator.id, updatedAt: Date.now() },
-    }));
-    const conflicts = changes
-      .map(change => ({
-        ...change,
-        validation: Services.canBookAppointment(change.after, { strictPackageDays: false }),
-      }))
-      .filter(change => !change.validation.ok);
-
-    if (conflicts.length) {
-      const detail = conflicts.slice(0, 10).map(change =>
-        `${App._fmtLongDate(change.after.date)} ${change.after.startTime}: ${change.validation.errors.join(' · ')}`
-      ).join('\n');
-      UI.showToast('Trasferimento non eseguito: il nuovo PT ha dei conflitti', 'error');
-      alert(`Risolvi prima questi conflitti:\n\n${detail}`);
-      return;
-    }
-
-    const oldTrainerName = currentTrainer ? App._operatorLabel(currentTrainer) : 'Non assegnato';
-    const newTrainerName = App._operatorLabel(newOperator);
-    const sharedWarning = plan.shared.length
-      ? `\n${plan.shared.length} sedute condivise resteranno con il PT attuale e dovranno essere verificate.`
-      : '';
-    const confirmed = confirm(
-      `Trasferire ${currentClient.nome} ${currentClient.cognome} da ${oldTrainerName} a ${newTrainerName} dal ${fromDate}?\n\n` +
-      `${changes.length} sedute future individuali saranno aggiornate.${sharedWarning}\n` +
-      'Le sedute già svolte e lo storico resteranno invariati.'
-    );
-    if (!confirmed) return;
-
-    const auditLine = `[TRASFERIMENTO PT ${App._dateStr(new Date())}] ${oldTrainerName} → ${newTrainerName} · decorrenza ${fromDate}`;
-    let updatedClient = {
-      ...currentClient,
-      ptAssegnato: newOperator.id,
-      pt_assegnato: newOperator.id,
-      notes: [String(currentClient.notes || '').trim(), auditLine].filter(Boolean).join('\n'),
-    };
-
-    const button = document.getElementById('transfer-client-confirm');
     App._clientTransferBusy = true;
+    const button = document.getElementById('transfer-client-confirm');
     if (button) button.disabled = true;
-    const applied = [];
     try {
-      for (const change of changes) {
-        const result = await SupabaseSync.saveAppointmentAtomic(change.after, change.before);
-        if (result?.error || !result?.appointment) throw new Error(result?.error || 'Salvataggio sedute non confermato');
-        applied.push({ before: change.before, after: result.appointment });
+      const result = await window.CalendarAudit.call('client_transfer', { ...payload, requestId: App._clientTransferRequest.id });
+      if (result.status === 'pending') {
+        App._clientTransferRequest = null;
+        UI.closeModal();
+        UI.showToast(`Trasferimento a ${newTrainer} programmato dal ${result.effectiveDate}`, 'success');
+      } else if (result.status === 'applied') {
+        App._clientTransferRequest = null;
+        await SupabaseSync.pullAll();
+        UI.closeModal();
+        Calendar.render();
+        if (document.getElementById('view-clients')?.classList.contains('active')) Clients.render();
+        UI.showToast(`Cliente trasferito a ${newTrainer} · ${result.moved} sedute aggiornate, ${result.preserved} conservate`, 'success');
+      } else {
+        UI.showToast(result.error || 'Trasferimento da verificare prima di riprovare', 'error');
       }
-      const clientResult = await SupabaseSync.saveClientAssignment(currentClient, updatedClient);
-      if (clientResult?.error || !clientResult) {
-        const error = new Error(clientResult?.error || 'Salvataggio cliente non confermato');
-        error.mayHaveSaved = clientResult?.mayHaveSaved;
-        throw error;
-      }
-      updatedClient = clientResult;
     } catch (error) {
-      // Only restore confirmed writes, with their server version. Never overwrite
-      // a later edit, or rewrite an entire client after an uncertain response.
-      const rollback = await Promise.all((error.mayHaveSaved ? [] : applied).map(change =>
-        Promise.resolve(SupabaseSync.saveAppointmentAtomic(change.before, change.after)).catch(() => ({ error: 'Connessione assente' }))
-      ));
-      try { await SupabaseSync.pullAll(); } catch (_) { /* Keep the failure visible. */ }
-      console.warn('[Trasferimento PT]', error);
-      UI.showToast('Trasferimento non confermato: ' + error.message + (rollback.some(result => result?.error) ? '. Alcune sedute richiedono verifica: ricarica il Calendario.' : '. Verifica il PT attuale prima di riprovare.'), 'error');
-      return;
+      UI.showToast(error.message || 'Trasferimento da verificare prima di riprovare', 'error');
     } finally {
       App._clientTransferBusy = false;
       if (button?.isConnected) button.disabled = false;
-    }
-
-    const changesById = new Map(applied.map(change => [change.after.id, change.after]));
-    State.saveAppointments(State.getAppointments().map(appt => changesById.get(appt.id) || appt));
-    State.saveClients(State.getClients().map(client => client.id === clientId ? updatedClient : client));
-    if (CONFIG.SHEETS.enabled) {
-      Sheets.pushClient(updatedClient);
-      changes.forEach(change => Sheets.pushAppointment(change.after));
-    }
-
-    UI.closeModal();
-    Calendar.render();
-    if (document.getElementById('view-clients')?.classList.contains('active')) Clients.render();
-    UI.showToast(`Cliente trasferito a ${newTrainerName} · ${changes.length} sedute aggiornate`, 'success');
-    if (plan.shared.length) {
-      alert(
-        `Trasferimento completato.\n\n` +
-        `${plan.shared.length} sedute condivise non sono state modificate per non spostare anche gli altri clienti. ` +
-        'Apri il Quadro pacchetto per verificarle.'
-      );
     }
   },
 
@@ -1863,93 +1805,61 @@ const App = {
     return '';
   },
 
+  _renewChoice(){
+    const b=document.getElementById('renew-slots')
+    const picked=Array.from(b.querySelectorAll('input:checked'),x=>Number(x.value))
+    return picked.length && picked.length===b.querySelectorAll('input').length ? null : picked
+  },
   _renewalPlanValidation() {
-    const frequency = String(document.getElementById('pkg-renew-frequency')?.value || '').trim();
-    const days = App._selectedRenewalDays();
-    const sessions = parseInt(document.getElementById('pkg-renew-count')?.value || '0', 10);
-    const daysPerWeek = App._frequencyMaxDaysValue(frequency);
-    const fromDate = String(document.getElementById('pkg-renew-start')?.value || '').trim();
-    const time = String(document.getElementById('pkg-renew-time')?.value || '').trim();
-
-    if (!frequency) {
-      return { ok: false, frequency, days, sessions, message: 'Seleziona la frequenza del nuovo pacchetto.' };
-    }
-    if (!Number.isInteger(sessions) || sessions <= 0) {
-      return { ok: false, frequency, days, sessions, fromDate, time, message: 'Inserisci un numero valido di sedute.' };
-    }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) {
-      return { ok: false, frequency, days, sessions, fromDate, time, message: 'Inserisci la decorrenza del nuovo ciclo.' };
-    }
-    if (!/^\d{2}:\d{2}$/.test(time)) {
-      return { ok: false, frequency, days, sessions, fromDate, time, message: 'Scegli esplicitamente l’orario delle nuove sedute.' };
-    }
-    if (!days.length) {
-      return { ok: false, frequency, days, sessions, fromDate, time, message: 'Seleziona almeno un giorno reale.' };
-    }
-    if (daysPerWeek && days.length !== daysPerWeek) {
-      return {
-        ok: false,
-        frequency,
-        days,
-        sessions,
-        fromDate,
-        time,
-        message: `${frequency} richiede esattamente ${daysPerWeek} ${daysPerWeek === 1 ? 'giorno' : 'giorni'}: ne hai selezionati ${days.length}.`,
-      };
-    }
-
-    const firstDate = App._firstRenewalPlanDate(fromDate, time, days);
-    const startsAfterBoundary = firstDate && firstDate !== fromDate;
-    const boundaryDaySelected = days.includes(App._weekdayName(fromDate));
-    const schedulingStart = App._renewalSchedulingStart(fromDate, time);
-    let startExplanation = '';
-    if (startsAfterBoundary && !boundaryDaySelected) {
-      startExplanation = ` Il ${App._fmtLongDate(fromDate)} è la decorrenza, ma non è tra i giorni selezionati.`;
-    } else if (startsAfterBoundary && schedulingStart !== fromDate) {
-      startExplanation = ` Il ${App._fmtLongDate(fromDate)} alle ${time} è già trascorso: non viene creata una lezione nel passato.`;
-    }
-    const firstLesson = firstDate
-      ? ` Prima lezione prevista: ${App._fmtLongDate(firstDate)} alle ${time}, salvo conflitti di disponibilità.`
-      : '';
-
-    if (daysPerWeek) {
-      const fullWeeks = Math.floor(sessions / daysPerWeek);
-      const extraSessions = sessions % daysPerWeek;
-      const duration = extraSessions
-        ? `${fullWeeks} ${fullWeeks === 1 ? 'settimana completa' : 'settimane complete'} + ${extraSessions} ${extraSessions === 1 ? 'seduta' : 'sedute'}`
-        : `${fullWeeks} ${fullWeeks === 1 ? 'settimana' : 'settimane'} esatte`;
-      return {
-        ok: true,
-        warning: extraSessions > 0 || startsAfterBoundary,
-        frequency,
-        days,
-        sessions,
-        fromDate,
-        time,
-        firstDate,
-        message: `${frequency} · ${days.join(', ')} · ${sessions} sedute (${duration}).${firstLesson}${startExplanation}`,
-      };
-    }
-
-    return {
-      ok: true,
-      warning: false,
-      frequency,
-      days,
-      sessions,
-      fromDate,
-      time,
-      firstDate,
-      message: `${frequency} · ${days.join(', ')} · ${sessions} sedute.${firstLesson}${startExplanation}`,
-    };
+    try {
+      const current=Services.getClient(document.getElementById('pkg-renew-start').dataset.client)
+      const fromDate=document.getElementById('pkg-renew-start').value,sessions=Number(document.getElementById('pkg-renew-count').value)
+      const cfg=document.getElementById('pkg-renew-start').dataset
+ const group=current.ptPartnerId?[current,Services.getClient(current.ptPartnerId)]:[{...current,splitStart:cfg.begins,skipDay:cfg.skip}]
+      const box=document.getElementById('renew-slots')
+      const available=RenewalPolicy.plan(group,fromDate,sessions).slots
+      const key=JSON.stringify([current.id,fromDate,available])
+      if(box.dataset.key!==key){
+        box.dataset.key=key
+        box.innerHTML='<legend style="position:absolute;clip-path:inset(50%)">Orari abituali per il rinnovo</legend>'+available.map(s=>'<label style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:12px;background:white;border:1px solid #c4d5e6;border-radius:10px;color:#183852"><input style="width:18px;height:18px;accent-color:#036952" type="checkbox" checked value="'+s.day+'"> '+['Domenica','Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato'][s.day]+' · '+s.time+'</label>').join('')
+        box.onchange=()=>App._updateRenewalPlanPreview()
+        document.getElementById('renew-all').onclick=()=>{
+          for(const input of box.querySelectorAll('input'))input.checked=true
+          App._updateRenewalPlanPreview()
+        }
+      }
+      document.getElementById('renew-picked').textContent=box.querySelectorAll('input:checked').length+' su '+available.length
+      const choice=App._renewChoice()
+      const {slots,rows}=RenewalPolicy.plan(group,fromDate,sessions,choice)
+      return {ok:true,fromDate,sessions,frequency:slots.length+' volte a settimana',days:slots.map(s=>['Domenica','Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato'][s.day]),time:rows[0].time,rows,message:rows.map(r=>r.date+' '+r.time+' · '+r.duration+' min').join(' / ')}
+    }catch(e){return {ok:false,message:e.message}}
   },
 
   _updateRenewalPlanPreview() {
     const validation = App._renewalPlanValidation();
+    const checkSlots=document.getElementById('renew-check-slots')
+    if(checkSlots)checkSlots.disabled=!validation.ok||!!PackageLedger.parseError
+    if(!validation.ok&&document.getElementById('renew-picked')&&!document.querySelector('#renew-slots input:checked'))document.getElementById('renew-picked').textContent='Nessuna fascia'
+
     const preview = document.getElementById('pkg-renew-plan-preview');
     if (preview) {
       preview.className = `package-renewal-plan-preview ${validation.ok ? (validation.warning ? 'warn' : 'ok') : 'error'}`;
       preview.textContent = validation.message;
+      if(validation.ok&&validation.rows){
+        const grid=document.createElement('div')
+        grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(182px,1fr));gap:7px'
+        for(const [i,row] of validation.rows.entries()){
+          const cell=document.createElement('div')
+          cell.style.cssText='background:white;border:1px solid #d5e0e9;border-radius:8px;padding:8px 10px;color:#152e44;font-size:14px;line-height:1.45'
+          const d=new Date(row.date+'T12:00Z').toLocaleDateString('it-IT',{weekday:'short',day:'2-digit',month:'short',timeZone:'Europe/Rome'})
+          cell.textContent=String(i+1).padStart(2,'0')+'   ·   '+d+'   ·   '+row.time
+          grid.append(cell)
+        }
+        preview.textContent=validation.rows.length+' sedute · '+[...new Set(validation.rows.map(r=>r.duration))].join(' / ')+' min'
+        const dateInput=document.getElementById('pkg-renew-start')
+ if(dateInput.dataset.skip&&dateInput.value===dateInput.dataset.begins)preview.textContent+=' · '+dateInput.dataset.skip.split('-').reverse().join('/')+' escluso solo per questo rinnovo'
+ preview.append(grid)
+      }
     }
     const submitButton = document.getElementById('pkg-renew-submit');
     if (submitButton) {
@@ -2116,6 +2026,15 @@ const App = {
       element.hidden = !showFinance;
     });
 
+    // Keep the live renewal controls and their listeners together in the active workspace.
+    const manual = document.getElementById('pkg-manual-renewal');
+    const status = document.getElementById('pkg-expected-renewal');
+    const anchor = document.getElementById('pkg-renewal-anchor');
+    if (manual && status && anchor) {
+      if (showFinance) manual.before(status);
+      else anchor.after(status);
+    }
+
     const lessonsButton = document.getElementById('pkg-workspace-lessons');
     const financeButton = document.getElementById('pkg-workspace-finance');
     lessonsButton?.classList.toggle('active', !showFinance);
@@ -2185,11 +2104,13 @@ const App = {
     return groups;
   },
 
-  openPackageOverview(clientId) {
+  openPackageOverview(clientId, {regenerate = false} = {}) {
     if (!App.guardPackageManagement(clientId)) return;
     const client = State.getClients().find(c => c.id === clientId);
     if (!client) return;
-    if (App.isSummaryCalendar()) return App._openClientHistory(client);
+    if (App.isSummaryCalendar()) return regenerate
+      ? App.withCalendarHistory(() => App.openPackageOverview(clientId, {regenerate}))
+      : App._openClientHistory(client);
 
     const isArchived = client.active === false;
     const storedArchivedStatus = String(client.statoAbbonamento || client.stato_abbonamento || '').trim();
@@ -2269,30 +2190,30 @@ const App = {
         `<option value="${value}" ${PTSessionModel.statusValue(a)===value?'selected':''}>${label}</option>`
       ).join('');
       return `
-        <tr>
-          <td>
+        <tr role="row">
+          <td role="cell" data-label="Data">
             ${!App.isPortalPtMode() && canEditRow && isCurrentCycle && a.status === 'prenotato' && a.date >= today && a.clientIds?.length === 1 ? `<input type="checkbox" name="pkg-batch-session" onchange="App._updatePackageTimeBatchSummary()" value="${a.id}" aria-label="Seleziona seduta del ${a.date} alle ${a.startTime}">` : ''}
-            <input id="pkg-date-${a.id}" class="form-input package-date-input" type="date" value="${a.date}" ${rowReadOnlyAttr}>
+            <input id="pkg-date-${a.id}" aria-label="Data della seduta" class="form-input package-date-input" type="date" value="${a.date}" ${rowReadOnlyAttr}>
           </td>
-          <td>
+          <td role="cell" data-label="Ora">
             <div class="time-edit-cell">
-              <input id="pkg-time-${a.id}" class="form-input package-time-input" type="time" value="${a.startTime}" step="900" ${rowReadOnlyAttr}>
+              <input id="pkg-time-${a.id}" aria-label="Ora della seduta" class="form-input package-time-input" type="time" value="${a.startTime}" step="900" ${rowReadOnlyAttr}>
             </div>
           </td>
-          <td><span class="role-tag">${svc?.label || a.serviceId}</span></td>
-          <td>
-            ${canEditRow ? `<select id="pkg-operator-${a.id}" class="form-input package-operator-input">
+          <td role="cell" data-label="Servizio"><span class="role-tag">${svc?.label || a.serviceId}</span></td>
+          <td role="cell" data-label="PT">
+            ${canEditRow ? `<select id="pkg-operator-${a.id}" aria-label="PT della seduta" class="form-input package-operator-input">
               <option value="">—</option>
               ${operatorOptions}
             </select>` : `<span class="text-muted">${Services.operatorFullName(a.operatorId) || '—'}</span>`}
           </td>
-          <td>
-            ${canEditRow ? `<select id="pkg-status-${a.id}" class="form-input package-status-input">
+          <td role="cell" data-label="Stato">
+            ${canEditRow ? `<select id="pkg-status-${a.id}" aria-label="Stato della seduta" class="form-input package-status-input">
               ${statusOptions}
             </select>` : `<span class="status-pill status-${a.status}">${PTSessionModel.statusLabel(a,CONFIG.STATUS)}</span>`}
           </td>
-          <td><span class="role-tag package-lesson-cycle">${cycleLabel}</span>${a.status==='prenotato'&&a.date<today?'<p role="alert">Esito da verificare · nessuna presenza attribuita</p>':''}${canInclude ? `<button class="btn" onclick="App._includeAppointmentInPackage('${a.id}','${client.id}')">Includi nel ciclo</button>` : ''}</td>
-          <td>
+          <td role="cell" data-label="Ciclo"><span class="role-tag package-lesson-cycle">${cycleLabel}</span>${a.status==='prenotato'&&a.date<today?'<p role="alert">Esito da verificare · nessuna presenza attribuita</p>':''}${canInclude ? `<button class="btn" onclick="App._includeAppointmentInPackage('${a.id}','${client.id}')">Includi nel ciclo</button>` : ''}</td>
+          <td role="cell">
             ${!canEditRow ? '<span class="client-history-readonly">Solo lettura</span>' : `<div class="package-row-actions">
               <button class="btn" title="Salva soltanto questa seduta" onclick="App._updatePackageAppointmentRow('${a.id}')">Salva seduta</button>
               <button class="btn-icon-sm" title="Modifica completa" onclick="UI.closeModal();App._renderAppointmentModal('${a.id}','${a.date}')">✏️</button>
@@ -2303,9 +2224,9 @@ const App = {
     };
     const lessonTable = (rows, section, label) => rows.length ? `
       <div class="package-lesson-table">
-        <table class="package-timeline-table" aria-label="${App._escapeHtml(label)}">
-          <thead><tr><th>Data</th><th>Ora</th><th>Servizio</th><th>PT</th><th>Stato</th><th>Ciclo</th><th>Azioni</th></tr></thead>
-          <tbody>${rows.map(a => lessonRow(a, section)).join('')}</tbody>
+        <table class="package-timeline-table calendar-responsive-table" role="table" aria-label="${App._escapeHtml(label)}">
+          <thead role="rowgroup"><tr role="row"><th role="columnheader">Data</th><th role="columnheader">Ora</th><th role="columnheader">Servizio</th><th role="columnheader">PT</th><th role="columnheader">Stato</th><th role="columnheader">Ciclo</th><th role="columnheader">Azioni</th></tr></thead>
+          <tbody role="rowgroup">${rows.map(a => lessonRow(a, section)).join('')}</tbody>
         </table>
       </div>` : '<p class="package-lesson-empty">Nessuna seduta registrata.</p>';
     const lessonGroup = (key, label) => `
@@ -2328,9 +2249,10 @@ const App = {
           <h3>Quadro pacchetto</h3>
           <p class="modal-subtitle">${client.nome} ${client.cognome}${isArchived ? ` · Storico: ${archivedStatus}` : ''}</p>
         </div>
-        <button class="modal-close" onclick="UI.closeModal()">✕</button>
+        <div class="calendar-help-actions"><button class="neacea-help-trigger" type="button" data-neacea-help="package" aria-haspopup="dialog"><span aria-hidden="true">?</span> Aiuto</button><button class="modal-close" onclick="UI.closeModal()">✕</button></div>
       </div>
       <div class="modal-body package-overview">
+        ${App.canManageStudioData()?`<div class="agenda-links"><button class="btn" type="button" data-client="${App._escapeHtml(clientId)}" onclick="App.openEditClient(this.dataset.client)">Anagrafica</button><button type="button" class="btn" data-client="${App._escapeHtml(clientId)}" onclick="ExpectedRenewals.open(false,this.dataset.client)">Rinnovi del cliente</button></div>`:''}
         <div class="package-overview-head">
           <div>
             <div class="eyebrow">Pacchetto acquistato</div>
@@ -2360,7 +2282,7 @@ const App = {
           </button>
         </div>`}
 
-        ${!isArchived && !App.isPortalPtMode() || expectedAppointments.length ? `<div class="package-panel" id="pkg-expected-renewal" data-client-id="${App._escapeHtml(client.id)}">${expectedAppointments.length ? `<strong>${expectedAppointments.length} lezioni del prossimo rinnovo</strong><p>Queste prenotazioni riservano il posto e restano separate dal pacchetto corrente fino all’attivazione.</p>${App.isPortalPtMode() ? '' : `<button class="btn-primary" onclick="ExpectedRenewals.forClient('${client.id}')">Apri rinnovo previsto</button>`}` : 'Verifica del rinnovo in corso…'}</div>` : ''}
+        ${!isArchived && !App.isPortalPtMode() || expectedAppointments.length ? `<template id="pkg-renewal-anchor"></template><div class="package-panel" id="pkg-expected-renewal" data-client-id="${App._escapeHtml(client.id)}">${expectedAppointments.length ? `<strong>${expectedAppointments.length} lezioni del prossimo rinnovo</strong><p>Queste prenotazioni riservano il posto e restano separate dal pacchetto corrente fino all’attivazione.</p>${App.isPortalPtMode() ? '' : `<button class="btn-primary" onclick="ExpectedRenewals.forClient('${client.id}')">Apri rinnovo previsto</button>`}` : 'Verifica del rinnovo in corso…'}</div>` : ''}
         ${metrics.sessionAdjustment ? `<p class="package-lessons-only">Rettifica della Direzione: ${metrics.sessionAdjustment} lezione chiusa nel residuo. La rettifica non registra presenze né compensi PT.</p>` : ''}
         <div class="package-overview-kpis package-lessons-only">
           <div class="${hasTotal ? '' : 'warn'}"><span>Acquistate nel ciclo</span><strong>${hasTotal ? metrics.total : 'Da impostare'}</strong></div>
@@ -2502,48 +2424,30 @@ const App = {
           <div class="package-section-heading">
             <div>
               <h4>Apri un nuovo rinnovo</h4>
-              <p>Il ciclo attuale viene chiuso nello storico. Frequenza, giorni, orario, PT e pagamento qui sotto saranno applicati soltanto al nuovo ciclo.</p>
+              <p>Controlla le fasce e le date prima di riservare le singole sedute. Il pacchetto in corso resta attivo.</p>
             </div>
             <span class="package-renewal-lock">Solo Direzione</span>
           </div>
           <div class="package-renewal-plan-box">
-            <div class="package-renewal-plan-fields">
-              <div class="form-group">
-                <label>Nuova frequenza *</label>
-                <select id="pkg-renew-frequency" class="form-input" data-current-days-per-week="${parsedCurrentFrequency || ''}" data-current-sessions="${hasTotal ? metrics.total : ''}" onchange="App._onRenewalFrequencyChange()">
-                  ${renewalFrequencyOptions}
-                </select>
-                <div class="form-hint">Le sedute si adeguano mantenendo la durata in settimane del ciclo attuale, quando calcolabile.</div>
+            <details style="margin-bottom:12px" id="renew-available">
+              <summary style="cursor:pointer;background:#143b58;color:white;border-radius:10px;padding:13px 15px;font-weight:800"><span id="renew-picked" aria-live="polite" style="float:right;color:#c3f6e8"></span>Orario disponibile</summary>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:10px 0">
+                <span>Scegli una o più fasce per questo rinnovo. Gli orari salvati restano invariati.</span>
+                <button type="button" class="btn" id="renew-all">Seleziona tutte</button>
               </div>
-              <div class="form-group">
-                <label>Orario del nuovo ciclo *</label>
-                <input id="pkg-renew-time" class="form-input" type="time" value="${renewalDefaultTime}" step="900" onchange="App._updateRenewalPlanPreview()" required>
-                <div class="form-hint">È l’orario delle lezioni, non l’ora in cui confermi il rinnovo. Se non ci sono sedute future va scelto esplicitamente.</div>
-              </div>
-              <div class="form-group">
-                <label>PT assegnato</label>
-                <select id="pkg-renew-operator" class="form-input" disabled>
-                  <option value="${App._escapeHtml(renewalDefaultOperatorId)}">${App._escapeHtml(packageTrainerLabel)}</option>
-                </select>
-              </div>
-            </div>
-            <div>
-              <label>Giorni reali del nuovo ciclo *</label>
-              <div class="checkbox-grid package-plan-grid package-renewal-days">
-                ${renewalDays}
-              </div>
-            </div>
+              <fieldset id="renew-slots" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;border:0;padding:0;margin:0;min-width:0"></fieldset>
+            </details>
             <div id="pkg-renew-plan-preview" class="package-renewal-plan-preview"></div>
           </div>
           <div class="package-renewal-grid">
             <div class="form-group">
               <label>Decorrenza nuovo ciclo *</label>
-              <input id="pkg-renew-start" class="form-input" type="date" value="${defaultRenewalStart}" onchange="App._updateRenewalPlanPreview()">
+              <input id="pkg-renew-start" data-client="${client.id}" class="form-input" type="date" value="${defaultRenewalStart}" onchange="App._updateRenewalPlanPreview()">
               <div class="form-hint">È la data amministrativa del ciclo; l’anteprima indica la prima lezione effettiva.</div>
             </div>
             <div class="form-group">
               <label>Nuove sedute *</label>
-              <input id="pkg-renew-count" class="form-input" type="number" min="1" step="1" value="${hasTotal ? metrics.total : 8}" oninput="App._updateRenewalPlanPreview()">
+              <input id="pkg-renew-count" oninput="App._updateRenewalPlanPreview()" class="form-input" type="number" min="1" step="1" value="${hasTotal ? metrics.total : 8}" oninput="App._updateRenewalPlanPreview()">
             </div>
             <div class="form-group">
               <label>Importo concordato € *</label>
@@ -2580,8 +2484,7 @@ const App = {
             <div id="pkg-renew-payment-preview" class="package-payment-preview open">
               <strong>Da pagare</strong><span>Incassato ${App._fmtMoney(0)} · saldo ${App._fmtMoney(currentFinance.total)}</span>
             </div>
-            ${(client.packageTypes || []).includes('PT 1:2') ? `<button class="btn-primary" onclick="PTPairSessions.open('${client.id}')">Rinnovo e calendario coppia PT 1:2</button>` : ''}
-            <button id="pkg-renew-submit" class="btn-primary" data-ledger-ready="${packageLedger.parseError ? 'false' : 'true'}" onclick="App._renewPackageAppointments('${client.id}')" disabled>Rinnova e genera sedute</button>
+            ${(client.packageTypes||[]).some(t=>['PT 1:1','PT 1:2'].includes(t)) ? `<button type="button" ${packageLedger.parseError ? 'disabled' : ''} id="renew-check-slots" class="btn" onclick="ExpectedRenewals.review('${client.id}',document.getElementById('pkg-renew-start').value,Number(document.getElementById('pkg-renew-count').value),App._renewChoice())">Anteprima e riserva singola</button><p>Nessun pagamento o attivazione da questa anteprima.</p>` : `<button id="pkg-renew-submit"  class="btn-primary" data-ledger-ready="${packageLedger.parseError ? 'false' : 'true'}" onclick="App._renewPackageAppointments('${client.id}')" disabled>Rinnova e genera sedute</button>`}
           </div>
           <p>Le impostazioni del ciclo attuale non cambiano prima della conferma. Se non vengono trovate abbastanza date valide, il rinnovo viene annullato interamente.</p>
          </details>`}</section>`}
@@ -2623,7 +2526,7 @@ const App = {
           <h4 id="pkg-single-sessions">Singole sedute: date e orari</h4>
           <p>Modifica il PT degli appuntamenti, non il PT assegnato al cliente.</p>
           <p>Data e ora sono indipendenti per ogni riga. Puoi scegliere anche giorni diversi da quelli del pacchetto; restano i controlli sulla disponibilità del PT, del cliente e della sala.</p>
-          ${!App.isPortalPtMode() ? '<p>Cliente prestato: assegna la seduta al nuovo PT e abilitalo in “Condividi cliente con PT”. Potrà compilare carichi, ripetizioni e note; la scheda resta al referente. “Trasferisci PT” cambia invece il referente del cliente.</p>' : ''}
+          ${!App.isPortalPtMode() ? '<p>Per una sostituzione, assegna la seduta al PT che la svolgerà. Il sostituto può compilare carichi, ripetizioni e note della seduta assegnata. Per cambiare chi gestisce la scheda, usa “Trasferisci PT”.</p>' : ''}
           ${!isArchived && !App.isPortalPtMode() ? `
           <div class="package-panel" aria-label="Cambio orario multiplo">
             <h4>Cambia orario a più sedute</h4>
@@ -2685,7 +2588,7 @@ const App = {
         for (const [value, panel] of tables) panel.hidden = value !== key;
       });
     }
-    if (!isArchived && typeof PackageSchedule !== 'undefined') PackageSchedule.mount(client.id, document.getElementById('pkg-weekly-schedule'));
+    if (!isArchived && typeof PackageSchedule !== 'undefined') PackageSchedule.mount(client.id, document.getElementById('pkg-weekly-schedule'), {regenerate});
     if (!isArchived && !App.isPortalPtMode() && typeof SharedFinance !== 'undefined') SharedFinance.mount(client.id);
     if (!isArchived && !App.isPortalPtMode()) App._updateRenewalPlanPreview();
     if (!isArchived && !App.isPortalPtMode() && typeof ExpectedRenewals !== 'undefined') ExpectedRenewals.attachPackage(client.id);
@@ -3430,7 +3333,7 @@ const App = {
     const currentClient = State.getClients().find(client => client.id === clientId);
     if (!currentClient) return;
 
-    if ((currentClient.packageTypes || []).includes('PT 1:2')) return PTPairSessions.open(currentClient.id);
+    if ((currentClient.packageTypes||[]).some(t=>['PT 1:1','PT 1:2'].includes(t)))return UI.showToast('Usa la riserva singola','error');
 
     const planValidation = App._updateRenewalPlanPreview();
     if (!planValidation.ok) {
@@ -3456,7 +3359,7 @@ const App = {
     let renewal;
     let validationError = null;
     try {
-      renewal = PackageLedger.renew(currentClient, metrics, {
+      renewal = RenewalPolicy.renew([currentClient],currentClient, metrics, {
         sessions: renewCount,
         startDate: fromDate,
         amount: document.getElementById('pkg-renew-amount')?.value,
@@ -3484,8 +3387,8 @@ const App = {
       appt.clientIds.includes(clientId) &&
       Services.appointmentInCurrentPackageCycle(appt, currentClient)
     );
-    if (futureToCarry.length > renewCount) {
-      UI.showToast(`Ci sono ${futureToCarry.length} sedute future ma il rinnovo ne prevede ${renewCount}`, 'error');
+    if (futureToCarry.length) {
+      UI.showToast(`Ci sono ${futureToCarry.length} sedute future da verificare prima del rinnovo`, 'error');
       return;
     }
     const futureOutsidePlan = futureToCarry.filter(appointment => !days.includes(App._weekdayName(appointment.date)));
@@ -3544,12 +3447,7 @@ const App = {
       // giorni acquistati e numero esatto di sedute del nuovo ciclo.
       State.saveClients(backupClients.map(client => client.id === clientId ? updatedClient : client));
       State.saveAppointments(plannedAppointments);
-      const dates = App._suggestPackageDates(updatedClient, Math.max(missing * 10, missing), {
-        days,
-        fromDate: schedulingStart,
-        includeStart: true,
-      });
-      dates.some(date => {
+      planValidation.rows.some(({date,time,duration}) => {
         if (created.length >= missing) return true;
         const now = Date.now();
         const draft = {
@@ -3559,7 +3457,7 @@ const App = {
           operatorId: selectedOperator,
           date,
           startTime: time,
-          durationMin: service.durationMin || 60,
+          durationMin: duration,
           bufferMin: service.bufferMin ?? CONFIG.defaultBufferMin ?? 10,
           status: 'prenotato',
           notes: App._withPtAudit(
@@ -3609,7 +3507,7 @@ const App = {
     const confirmed = confirm(
       `Rinnovo pacchetto di ${currentClient.nome} ${currentClient.cognome}.\n\n` +
       `Nuovo ciclo: ${renewCount} sedute · ${frequency} · decorrenza ${fromDate}.\n` +
-      `Giorni: ${days.join(', ')} alle ${time}, PT ${operatorLabel}.\n` +
+      `Orari: ${planValidation.message}, PT ${operatorLabel}.\n` +
       `Prima lezione effettiva: ${firstEffectiveAppointment ? `${App._fmtLongDate(firstEffectiveAppointment.date)} alle ${firstEffectiveAppointment.startTime}` : 'nessuna'}.\n` +
       skippedSummary +
       `Valore: ${App._fmtMoney(renewal.finance.total)} · incassato ora: ${App._fmtMoney(renewal.finance.paid)} · saldo: ${App._fmtMoney(renewal.finance.balance)} (${renewal.finance.status}).\n` +
@@ -3818,11 +3716,12 @@ const App = {
       status: patch.status,
       notes: App._withPtAudit(patch.notes, 'seduta aggiornata dal quadro pacchetto'),
     };
+    const origine = {date:appt?.date,startTime:appt?.startTime};
     const saved = await App._persistAppointment(updated, appt);
     if (!saved) return;
     if (CONFIG.SHEETS.enabled) Sheets.pushAppointment(saved);
     Calendar.render();
-    UI.showToast('Singola seduta aggiornata', 'success');
+    UI.showToast(testoSpostamento(origine,saved,'Singola seduta aggiornata'), 'success');
     const clientId = saved?.clientIds?.[0];
     if (clientId) App.openPackageOverview(clientId);
   },
@@ -4157,8 +4056,10 @@ const App = {
           ? await SupabaseSync.pullDashboard(App._dateStr(new Date()))
           : await SupabaseSync.pullAll();
         // Keep existing DOM, filters and scroll when the remote data are identical.
-        if (force || result?.changed !== false) Calendar.render();
+        const birthdaysChanged = typeof Birthdays !== 'undefined' ? await Birthdays.refresh(force) : false;
+        if (force || birthdaysChanged || result?.changed !== false) Calendar.render();
         else Calendar.refreshClock?.();
+        void Calendar.refreshStudioAgenda?.();
         if (!silent) UI.showToast('Calendario aggiornato da Supabase', 'success');
       } catch (err) {
         console.warn('[Supabase] refresh non riuscito:', err);
@@ -4193,6 +4094,7 @@ const App = {
       if (compactView) App._summaryCalendarAvailable = !!summary;
       if (!summary) await SupabaseSync.pullAll(options);
       if (!await App._initPortalPtMode()) throw Error('Sessione PT non valida');
+      if (typeof Birthdays !== 'undefined') await Birthdays.refresh(true);
     } catch (error) {
       console.warn('[Supabase] avvio Calendario non riuscito:', error);
       if (panel) {

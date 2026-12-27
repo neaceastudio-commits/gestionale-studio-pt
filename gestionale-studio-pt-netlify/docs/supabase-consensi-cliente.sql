@@ -1,5 +1,6 @@
--- Archivio consensi compilati online dal cliente.
--- Esegui questo script nel SQL editor Supabase prima di usare /consenso-cliente/.
+-- Schema storico dell'archivio, usato dalle prove di migrazione.
+-- Per le nuove installazioni applicare anche le migrazioni studio_pt_consent_registry
+-- e studio_pt_consent_insert_only. Non eseguire questo script su un archivio già protetto.
 
 create table if not exists public.consensi_cliente (
   id text primary key,

@@ -35,6 +35,7 @@ function fixture({ service = 'pt11', clients = ['client'], status = 'prenotato' 
     Calendar: { render() {} }, CONFIG: { SHEETS: { enabled: false } },
   };
   vm.createContext(context);
+  vm.runInContext(fs.readFileSync(__dirname + '/../app/calendario-studio/js/calendar.js', 'utf8') + '\nObject.assign(Calendar,globalThis.Calendar);', context);
   vm.runInContext(fs.readFileSync(__dirname + '/../app/calendario-studio/js/app.js', 'utf8') + '\nglobalThis.app = App; globalThis.testUI = UI;', context);
   Object.assign(context.testUI, context.UI);
   context.app.guardPortalEdit = () => true;

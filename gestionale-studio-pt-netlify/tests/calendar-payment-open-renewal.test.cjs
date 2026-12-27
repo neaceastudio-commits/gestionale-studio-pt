@@ -6,6 +6,7 @@ const { test } = require('node:test');
 const Ledger = require('../app/calendario-studio/js/package-ledger');
 const renewals = require('../netlify/functions/lib/expected-renewals');
 const { createHandler } = require('../netlify/functions/calendar-client-finance');
+const calendarRevision = require('../netlify/functions/lib/calendar-write-revision.cjs');
 const { open } = require('./helpers/calendar-recovery-db.cjs');
 
 const start = '2099-10-01';
@@ -24,6 +25,29 @@ const financePatch = client => ({
   importo: client.importo,
   stato_pagamento: client.statoPagamento,
 });
+
+// These two finance regressions start with a legacy reservation, before
+// structured schedules existed. Recreate that historical SQL input explicitly.
+function legacyRows(draft) {
+  const model = require('../app/calendario-studio/js/pt-session-model');
+  return Array.from({length: 4}, (_,i) => model.write({
+    id:'expected_'+crypto.randomUUID().replaceAll('-',''), service_id:'pt11', operator_id:'pt',
+    client_ids:['a'], date:new Date(Date.parse(nextStart)+7*i*86400000).toISOString().slice(0,10),
+    start_time:'17:00', duration_min:60, buffer_min:0, status:'prenotato',
+    notes:'[RINNOVO-PREVISTO '+draft.id+']'
+  }, {version:1,rateCents:1000,participants:{a:{cycleId:'next-a',start:nextStart,status:'prenotato'}}}));
+}
+function legacyActivation(proposal, row, appointments) {
+  // The strict generator must not silently infer a schedule for legacy data.
+  assert.throws(()=>renewals.activationClients(proposal,[row],appointments),/orari assenti/);
+  const input={sessions:4,amount:280,paidNow:0,startDate:nextStart,frequency:'1x settimana',days:['Giovedì'],time:'17:00',operatorId:'pt'};
+  const {client}=Ledger.renew(ledgerClient(row),{...cycleMetrics,remaining:0,completed:12},input,{idFactory:()=> 'next-a'});
+  return [{id:row.id,expectedUpdatedAt:row.updated_at,patch:{
+    id:row.id,notes:client.notes,importo:input.amount,stato_pagamento:'Da pagare',
+    package_start:nextStart,data_conferma:nextStart,sessions_total:4,sessions_remaining:4,
+    package_frequency:input.frequency,giorni_settimana:input.days
+  }}];
+}
 
 async function setup(t, confirm) {
   const db = await open();
@@ -47,7 +71,7 @@ async function setup(t, confirm) {
   };
   const proposal = await renewal('create', {
     ...draft,
-    appointments: renewals.appointmentsFor(draft),
+    appointments: legacyRows(draft),
     clients: [{ id: 'a', expectedUpdatedAt: (await client()).updated_at }],
   });
   return {
@@ -86,7 +110,7 @@ test('first amount and receipt persist while a confirmed renewal remains valid',
   await db.patch({ id: 'a', sessions_remaining: 0 });
   const activated = await db.renewal('activate', {
     id: db.proposal.id, version: db.proposal.version,
-    clients: renewals.activationClients(db.proposal, [await db.client()], originalAppointments),
+    clients: legacyActivation(db.proposal, await db.client(), originalAppointments),
   });
   assert.equal(activated.state, 'activated');
   const ledger = Ledger.parse(await db.client());
@@ -110,7 +134,7 @@ test('first split preserves a pending renewal and checks empty cycle identifiers
   });
   const split = payload => handler({
     httpMethod: 'POST',
-    body: JSON.stringify({ calendarRevision: '20261111-package-suspension-v1', action: 'split', clientId: 'a', ...payload }),
+    body: JSON.stringify({ calendarRevision, action: 'split', clientId: 'a', ...payload }),
   });
   const before = await db.client();
   const cycleId = Ledger.currentCycle(Ledger.ensure(ledgerClient(before), cycleMetrics)).id;
@@ -124,7 +148,7 @@ test('first split preserves a pending renewal and checks empty cycle identifiers
   await db.patch({ id: 'a', sessions_remaining: 0 });
   await db.renewal('activate', {
     id: confirmed.id, version: confirmed.version,
-    clients: renewals.activationClients(confirmed, [await db.client()], appointments),
+    clients: legacyActivation(confirmed, await db.client(), appointments),
   });
   const fresh = await db.client();
   const stale = await split({ cycleId, expectedNotes: fresh.notes, total: 240, pt: 240, nutrition: 0 });

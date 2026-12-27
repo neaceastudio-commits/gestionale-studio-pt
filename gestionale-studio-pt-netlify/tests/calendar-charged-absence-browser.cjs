@@ -10,7 +10,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),M=require(
   if(u.pathname.endsWith('calendar-runtime'))return route.fulfill({json:{CALENDAR_FLEX_MODE:true}});
   if(u.pathname.endsWith('apple-caldav-link'))return route.fulfill({json:{eligible:false}});
   if(u.pathname.endsWith('whatsapp-agenda'))return route.fulfill({status:403,json:{error:'disabled'}});
-  if(u.pathname.endsWith('calendar-activity')){const b=req.postDataJSON();if(b.operation==='session')return route.fulfill({json:{actor:{id:'staff_1',role:'owner'}}});
+  if(u.pathname.endsWith('calendar-activity')){const b=req.postDataJSON();if (b.operation === 'fixed_schedule_variations') return route.fulfill({ json: { variations: [] } });
+        if(b.operation==='session')return route.fulfill({json:{actor:{id:'staff_1',role:'owner'}}});
    if(b.operation==='expected_renewals')return route.fulfill({json:{proposals:[]}});
    if(b.operation==='save'){writes++;if(fail)return route.fulfill({status:409,json:{error:'TEST: salvataggio non confermato'}});const next=b.payload.appointment;assert.equal(next.status==='noshow_charged',false);appointments[appointments.findIndex(a=>a.id===next.id)]=next;clients[0].sessions_remaining=8-appointments.filter(a=>a.status==='fatto'||M.chargedAbsence(a,'a')).length;return route.fulfill({json:{appointment:next,clients}});}
    return route.fulfill({json:[]});

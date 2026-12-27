@@ -34,7 +34,7 @@ test('Clienti shares a single history read between summary and rows, including a
     State: { getClients: () => clients, getAppointments: () => { appointmentReads++; return appointments; } },
     document: { getElementById: id => id === 'view-clients' ? panel : null },
   });
-  load(context, 'package-ledger', 'pt-session-model', 'services', 'clients');
+  load(context, 'package-ledger', 'pt-session-model', 'services', 'calendar-client-directory', 'clients');
   vm.runInContext('Clients.render()', context);
   assert.match(panel.innerHTML, /Alice Demo/);
   assert.match(panel.innerHTML, /Bruno Demo/);

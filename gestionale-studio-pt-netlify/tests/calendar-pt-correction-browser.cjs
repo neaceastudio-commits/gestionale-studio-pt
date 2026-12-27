@@ -15,7 +15,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
    if(u.pathname.endsWith('calendar-runtime'))return route.fulfill({json:{CALENDAR_FLEX_MODE:true}});
    if(u.pathname.endsWith('apple-caldav-link'))return route.fulfill({json:{eligible:false,linked:false}});
    if(u.pathname.endsWith('calendar-activity')){
-    const body=req.postDataJSON();if(body.operation==='session')return route.fulfill({json:{actor:{id:'staff_1',role:'owner'}}});
+    const body=req.postDataJSON();if (body.operation === 'fixed_schedule_variations') return route.fulfill({ json: { variations: [] } });
+        if(body.operation==='session')return route.fulfill({json:{actor:{id:'staff_1',role:'owner'}}});
     writes.push(body);
     if(body.operation==='save_pair_client'){const patch=body.payload.client;Object.assign(clients.find(c=>c.id===patch.id),patch);Object.assign(clients.find(c=>c.id===patch.pt_partner_id),{pt_partner_id:patch.id,package_types:['PT 1:2']});return route.fulfill({json:clients});}
     if(body.operation==='client'){const patch=body.payload.rows[0];Object.assign(clients.find(c=>c.id===patch.id),patch);return route.fulfill({json:[clients.find(c=>c.id===patch.id)]});}

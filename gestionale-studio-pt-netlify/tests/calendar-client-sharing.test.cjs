@@ -12,7 +12,8 @@ test('calendar sharing endpoint requires verified owner, strips forged actor and
   return new Response(JSON.stringify(data));
  };
  try{
-  const call=(id,source='calendar',extra={})=>createHandler(source)({httpMethod:'POST',body:JSON.stringify({accessToken:auth.signAccessToken(id==='staff_1'?'owner@test':'b@test',id,id==='staff_1'?'owner':'pt'),operation:'set_client_share',payload:{clientId:'c',operatorId:'b',active:true,actorId:'forged'},...extra})});
+  const call=(id,source='calendar',extra={})=>createHandler(source)({httpMethod:'POST',body:JSON.stringify({calendarRevision:require('../netlify/functions/lib/calendar-write-revision.cjs'),accessToken:auth.signAccessToken(id==='staff_1'?'owner@test':'b@test',id,id==='staff_1'?'owner':'pt'),operation:'set_client_share',payload:{clientId:'c',operatorId:'b',active:true,actorId:'forged'},...extra})});
+  assert.equal((await call('staff_1','calendar',{calendarRevision:'stale'})).statusCode,409);
   assert.equal((await call('b')).statusCode,403);
   assert.equal((await call('staff_1','acquisition')).statusCode,403);
   assert.equal((await call('staff_1')).statusCode,200);

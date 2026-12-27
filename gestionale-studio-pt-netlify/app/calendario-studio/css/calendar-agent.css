@@ -1,0 +1,83 @@
+#calendar-agent-button[hidden] { display: none !important; }
+#calendar-agent-dialog {
+  width: min(640px, calc(100% - 24px));
+  max-height: min(86dvh, 860px);
+  box-sizing: border-box;
+  padding: 20px;
+  border: 1px solid var(--border, #d8dfe5);
+  border-radius: 14px;
+  color: var(--ink, #182b40);
+  background: var(--white, #fff);
+}
+#calendar-agent-dialog::backdrop { background: #14253680; }
+#calendar-agent-dialog header,
+.calendar-agent-actions { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+#calendar-agent-dialog header { margin-bottom: 12px; }
+#calendar-agent-dialog h2,
+#calendar-agent-dialog h3 { margin: 0 0 4px; }
+#calendar-agent-environment { margin: 0 0 12px; padding: 8px 10px; border-left: 3px solid #687c90; background: #eef3f8; }
+#calendar-agent-close { position: static; margin-left: auto; }
+#calendar-agent-messages { max-height: 38dvh; overflow: auto; display: grid; gap: 8px; }
+#calendar-agent-messages article { border: 1px solid var(--border, #d8dfe5); border-radius: 10px; padding: 10px 12px; }
+#calendar-agent-messages article[data-role="user"] { background: #edf3f7; margin-left: min(42px, 7%); }
+#calendar-agent-messages p { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+#calendar-agent-form { display: grid; gap: 6px; margin-top: 14px; }
+#calendar-agent-message { width: 100%; box-sizing: border-box; resize: vertical; padding: 8px; border: 1px solid #b4c1cc; border-radius: 8px; font: inherit; }
+#calendar-agent-new { color: var(--ink, #182b40); border: 1px solid #b4c1cc; }
+#calendar-agent-status { margin: 0; min-height: 1em; }
+#calendar-agent-form .calendar-agent-actions { justify-content: flex-start; flex-wrap: wrap; }
+#calendar-agent-review { margin-top: 12px; padding: 12px; border: 1px solid #b4c1cc; border-radius: 10px; }
+#calendar-agent-review dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 8px 0 12px; }
+#calendar-agent-review dt { font-weight: 600; }
+#calendar-agent-review dd { margin: 0; overflow-wrap: anywhere; }
+#calendar-agent-review .calendar-agent-actions { justify-content: flex-start; flex-wrap: wrap; }
+.calendar-agent-style-number { display: inline-block; font-size: 24px; font-weight: 800; background: #182b40; color: #fff; padding: 6px 14px; border-radius: 6px; }
+html[data-calendar-theme-dates] .week-col .week-daynum { color: var(--calendar-theme-dates); }
+html[data-calendar-theme-times] :is(.appt-time, .event-time, .week-event-time, .hour-line span, .room-time) { color: var(--calendar-theme-times); }
+html[data-calendar-theme-counts] .kpi-value { color: var(--calendar-theme-counts); }
+
+#calendar-agent-dialog {margin:auto; width:min(685px,calc(100% - 24px)); max-height:91dvh; padding:22px; border:0; border-top:4px solid #c29747; color:#152e43; background:#fff; text-align:left; overflow:auto; overscroll-behavior:contain; box-shadow:0 18px 70px #112c493b; font:15px/1.45 system-ui,sans-serif}
+#calendar-agent-dialog *, #calendar-agent-dialog *::before {box-sizing:border-box}
+#calendar-agent-dialog [hidden]{display:none!important}
+#calendar-agent-dialog header{position:static;height:auto;padding:0;background:#fff;color:inherit;margin:0 0 10px}
+#calendar-agent-dialog h2{font-size:21px;letter-spacing:-.5px}
+#calendar-agent-close{background:#edf3f6;color:#123046;border:0;border-radius:50%;font:24px/1 system-ui;cursor:pointer;min-width:40px;height:40px;padding:0}
+#calendar-agent-dialog :focus-visible{outline:3px solid #176a9d;outline-offset:2px}
+.cal-modes, #ca-short, #ca-search, .ca-head, #ca-results article>div {display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.cal-modes{padding:4px;background:#edf2f6;border-radius:12px}
+#ca-panel button,.cal-modes button,#ca-panel input,#ca-panel textarea{appearance:none;min-height:42px;border-radius:8px;padding:9px 12px;border:1px solid #9bb2c1;font:inherit;background:white;color:#193b52;min-width:0;max-width:100%}
+#ca-panel button,.cal-modes button{font-size:14px;font-weight:650;cursor:pointer;touch-action:manipulation}
+.cal-modes button{flex:1;background:transparent;border:0}
+.cal-modes button[aria-pressed=true], #ca-panel #ca-search button{color:white;background:#14364f;border-color:#14364f}
+.ca-head{justify-content:space-between;margin:18px 0 14px;align-items:end}
+#ca-panel h3{margin:2px 0;font-size:23px;line-height:1.28;letter-spacing:-.6px}
+.ca-head small{color:#11665f;font-weight:750;font-size:11px;letter-spacing:1.3px}
+.ca-head label{font-size:12px;font-weight:650;color:#38556b}
+#ca-panel #ca-day{display:block;font:15px system-ui;margin-top:3px;padding:6px 9px;width:160px}
+#ca-search input{flex:1;min-width:0;font-size:16px}
+#ca-search{flex-wrap:nowrap}
+#ca-short{margin-top:10px}
+#ca-panel #ca-short button{flex:1;white-space:nowrap;padding:7px;color:#0c5650;background:#f3f9f8;border-color:#b1d1cb}
+#ca-panel #ca-short button[aria-pressed=true],#ca-panel #ca-short button:hover{background:#0d625b;border-color:#0d625b;color:#fff}
+#ca-panel button:hover{border-color:#0d625b;box-shadow:0 1px 3px #10575c22}
+#ca-panel p,#ca-results small{margin:4px 0 10px;color:#465e71;font-size:14px;overflow-wrap:anywhere}
+#ca-panel #ca-status{margin:14px 0 2px;font-size:13px}
+#ca-results>section{margin-top:20px}
+#ca-results h4{margin:0 0 2px;display:flex;align-items:center;gap:8px;font-size:17px}
+#ca-results h4 span{border-radius:8px;color:#875401;background:#fbf0d7;font:700 14px system-ui;padding:2px 9px}
+#ca-results small{display:block;font-size:13px}
+#ca-results article{border-top:1px solid #d6e1ea;padding:13px 0;overflow-wrap:anywhere}
+#ca-results article>small{margin:7px 0 0}
+#ca-results article>section{margin-top:10px}
+#ca-panel textarea{width:100%;resize:vertical;font-size:16px}
+#ca-results article>div button:first-child{color:#0a5d56;background:#edf8f6;border-color:#afcfc7}
+@media(max-width:535px){
+ #calendar-agent-dialog{padding:14px;width:calc(100% - 14px);max-height:95dvh}
+ #calendar-agent-dialog h2{font-size:18px}
+ #ca-panel h3{font-size:20px}
+ #ca-short{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #ca-panel button,.cal-modes button{padding:8px;font-size:13px;min-height:44px}
+ .ca-head{margin:12px 0}.ca-head label{display:flex;align-items:center;gap:12px}
+ #ca-panel #ca-day{margin:0;min-height:40px}
+ #ca-search input::placeholder{font-size:13px}
+}

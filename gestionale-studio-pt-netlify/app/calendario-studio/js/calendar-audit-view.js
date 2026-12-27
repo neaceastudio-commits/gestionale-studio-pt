@@ -72,8 +72,7 @@ window.CalendarAuditView = (() => {
         results.add(`${prefix}Residuo ${b.sessions_remaining} → ${a.sessions_remaining}`);
       }
       if ((b.date && a.date && b.date !== a.date) || (b.start_time && a.start_time && b.start_time !== a.start_time)) {
-        const slot = value => `${b.date !== a.date ? value.date.split('-').reverse().join('/')+' ' : ''}${String(value.start_time || '').slice(0,5)}`;
-        results.add(`${slot(b)} → ${slot(a)}`);
+        results.add(testoSpostamento(b,a));
       }
       if ('operator_id' in b && 'operator_id' in a && b.operator_id !== a.operator_id) results.add(`${operatorName(b.operator_id)} → ${operatorName(a.operator_id)}`);
       if (b.status && a.status && b.status !== a.status && !rows.some(x => x.before_data?.sessions_remaining !== undefined && x.before_data.sessions_remaining !== x.after_data?.sessions_remaining)) results.add(`${statusNames[b.status] || 'Stato precedente'} → ${statusNames[a.status] || 'Stato aggiornato'}`);

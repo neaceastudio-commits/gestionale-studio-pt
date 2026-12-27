@@ -1,0 +1,7 @@
+{
+  "name": "neacea-calendar-agent-runtime",
+  "private": true,
+  "dependencies": {
+    "openai": "7.65.0"
+  }
+}

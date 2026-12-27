@@ -27,12 +27,14 @@ const M = require('../app/calendario-studio/js/pt-session-model');
     await page.route('**/*', async route => {
       const req = route.request(), u = new URL(req.url());
       if(u.pathname.endsWith('calendar-private-data'))return require('./helpers/calendar-private-route.cjs').fulfill(route,{all:async table=>table==='clients'?[client]:table==='operators'?operators:table==='appointments'?[appointment]:[]},'SIM');
+      if (u.pathname.endsWith('calendar-agent-readonly') && u.searchParams.get('view')==='appearance') return route.fulfill({ json: { theme: {} } });
       if (u.hostname.startsWith('fonts.')) return route.fulfill({ body: '' });
       if (u.pathname.endsWith('calendar-runtime')) return route.fulfill({ json: { CALENDAR_FLEX_MODE: true } });
       if (u.pathname.endsWith('whatsapp-agenda')) return route.fulfill({ status: 403, json: { error: 'disabled' } });
       if (u.pathname.endsWith('apple-caldav-link')) return route.fulfill({ json: { eligible: false } });
       if (u.pathname.endsWith('calendar-activity')) {
         const input = req.postDataJSON();
+        if (input.operation === 'fixed_schedule_variations') return route.fulfill({ json: { variations: [] } });
         if (input.operation === 'session') return route.fulfill({ json: { actor: { id: 'owner', role: 'owner' } } });
         assert.equal(input.operation, 'save');
         writes.push(input.payload);

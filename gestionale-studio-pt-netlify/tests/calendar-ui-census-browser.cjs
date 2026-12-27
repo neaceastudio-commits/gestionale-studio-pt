@@ -10,7 +10,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),M=require(
   if(u.pathname.endsWith('calendar-runtime'))return route.fulfill({json:{CALENDAR_FLEX_MODE:true}});
   if(u.pathname.endsWith('apple-caldav-link'))return route.fulfill({json:{eligible:false}});
   if(u.pathname.endsWith('whatsapp-agenda'))return route.fulfill({status:403,json:{error:'disabled'}});
-  if(u.pathname.endsWith('calendar-activity')){const body=req.postDataJSON();if(body.operation==='session')return route.fulfill({json:{actor:{id:'staff_1',role:'owner'}}});if(body.operation==='expected_renewals')return route.fulfill({json:{proposals:[]}});if(body.operation==='pt_payments')return route.fulfill({json:{payments:[]}});if(body.operation==='read'||body.operation==='activity')return route.fulfill({json:[]});writes.push(body);
+  if(u.pathname.endsWith('calendar-activity')){const body=req.postDataJSON();if (body.operation === 'fixed_schedule_variations') return route.fulfill({ json: { variations: [] } });
+        if(body.operation==='session')return route.fulfill({json:{actor:{id:'staff_1',role:'owner'}}});if(body.operation==='expected_renewals')return route.fulfill({json:{proposals:[]}});if(body.operation==='pt_payments')return route.fulfill({json:{payments:[]}});if(body.operation==='read'||body.operation==='activity')return route.fulfill({json:[]});writes.push(body);
    assert.equal(body.operation,'client');const row=body.payload.rows[0];assert.equal(row.id,'a');assert.ok(!Object.hasOwn(row,'sessions_remaining'));assert.ok(!Object.hasOwn(row,'sessions_total'));
    if(fail)return route.fulfill({status:409,json:{error:'SIM_INVOICE_CONFLICT'}});Object.assign(clients[0],row);return route.fulfill({json:[clients[0]]});
   }

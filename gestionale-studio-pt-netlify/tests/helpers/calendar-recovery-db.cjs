@@ -31,7 +31,7 @@ exports.open=async(pair=false)=>{
  const write=async(a,b=null)=>rpc('calendar_audit_write',['owner','owner','calendar',crypto.randomUUID(),'save',JSON.stringify({appointment:a,...(b?{expected:b}:{})})]);
  const recover=async(a,actor='owner',role='owner')=>rpc('calendar_cancel_and_recover',[actor,role,crypto.randomUUID(),JSON.stringify(a)]);
  const patch=async row=>rpc('calendar_audit_write',['owner','owner','calendar',crypto.randomUUID(),'client',JSON.stringify({method:'PATCH',rows:[row]})]);
- const all=async table=>(await q(`select to_jsonb(t) r from ${table} t order by id`)).rows.map(r=>r.r);
+ const all=async table=>(await q(`select to_jsonb(t) r from ${table} t order by ${table==="calendar_expected_renewal_clients"?"proposal_id,client_id":"id"}`)).rows.map(r=>r.r);
  const seed=async(pair=false)=>{
   if(pair){const first=(await all('clients'))[0];await rpc('calendar_save_pair_client',['owner',crypto.randomUUID(),JSON.stringify({client:{...first,pt_partner_id:'b'},expectedUpdatedAt:first.updated_at})]);}
    const row=(id,date)=>({id,service_id:pair?'pt12':'pt11',client_ids:pair?['a','b']:['a'],operator_id:'pt',date,start_time:'17:00:00',duration_min:60,buffer_min:10,status:'prenotato',notes:'[CICLO-PACCHETTO-ID cycle-a] [CICLO-PACCHETTO 2099-10-01]'});
@@ -41,4 +41,15 @@ exports.open=async(pair=false)=>{
   return source;
  };
  return {db,q,rpc,write,recover,patch,all,seed,close:()=>db.close()};
+};
+
+// Give only the renewal fixtures an explicit schedule anchored to the open cycle.
+exports.seedRenewalSchedule=async(f,days)=>{
+ for(const c of await f.all('clients')){
+  const cycle={cycleId:'cycle-'+c.id,start:'2099-10-01'};
+  const patterns=[{from:cycle.start,slots:days.map(day=>({day,time:'17:00',duration:60}))}];
+  const notes=c.notes+'[NEACEA-SCHEDULE-V1]'+JSON.stringify({version:1,cycle,patterns})+'[/NEACEA-SCHEDULE-V1]';
+  await f.patch({id:c.id,notes});
+ }
+ return f.all('clients');
 };
