@@ -21,3 +21,120 @@ button.agenda-person:hover,button.agenda-time:hover{color:#075b54;background:#e4
 #calendar-inbox[hidden]{display:none!important}
 .calendar-day-entry .agenda-person,.calendar-day-entry .agenda-time,.detail-value .agenda-person{min-height:44px}
 @media (max-width:720px){.week-event .agenda-person{min-height:36px}}
+
+/* Rinnovi previsti, Direzione. All overrides stay inside this dialog. */
+#expected-renewals-body{
+ --rn-muted:#4a6176;--rn-accent:#075e61;--rn-line:#d8e2eb;
+ font-variant-numeric:tabular-nums;overscroll-behavior:contain;line-height:1.45;
+ scroll-padding-block:12px;color:var(--blue);
+}
+#modal-content:has(#expected-renewals-body) .modal-header{background:var(--blue);color:white;padding-block:12px}
+#modal-content:has(#expected-renewals-body) .modal-header h3{color:white;font-size:21px}
+#modal-content:has(#expected-renewals-body) .modal-close{width:44px;height:44px;background:var(--blue-mid);color:white;border-color:#58758b}
+#expected-renewals-body :is(button,input,summary){font-family:inherit;touch-action:manipulation;cursor:pointer}
+#expected-renewals-body [hidden]{display:none}
+#expected-renewals-body :is(button,input,summary):focus-visible{outline:3px solid #0967ac;outline-offset:2px}
+#expected-renewals-body button:disabled{opacity:.64;cursor:not-allowed}
+#expected-renewals-body :is(.rn-alert,.rn-issue){padding:12px 16px;background:var(--gold-pale);border-left:4px solid #98671a;border-radius:10px;color:#764312;margin:0 0 14px}
+#expected-renewals-body .rn-clash{color:#8e2822;background:#fff2ef;border-color:var(--red)}
+#expected-renewals-body .rn-alert h4{display:flex;align-items:center;gap:8px;font-size:16px;color:inherit;margin:0}
+#expected-renewals-body .rn-alert div{display:flex;align-items:center;gap:0 12px;flex-wrap:wrap}
+#expected-renewals-body .rn-alert span{color:var(--blue-mid)}
+#expected-renewals-body svg{flex:none}
+#expected-renewals-body .rn-tools{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:0 0 10px;flex-wrap:wrap}
+#expected-renewals-body .rn-search{position:relative;flex:1 1 200px;max-width:430px;min-width:0}
+#expected-renewals-body .rn-search svg{position:absolute;top:13px;left:13px;color:var(--rn-muted);pointer-events:none}
+#expected-renewals-body .rn-search input[type=search]{min-height:44px;padding-left:40px;width:100%;border-radius:10px;font-size:16px;cursor:text}
+#expected-renewals-body input::placeholder{color:var(--rn-muted);opacity:1}
+#expected-renewals-body #expected-refresh{color:var(--blue-mid);display:flex;justify-content:center;align-items:center;gap:8px}
+#expected-renewals-body [data-categories]{gap:6px;margin:0 0 12px}
+#expected-renewals-body [data-filter]{border:none;display:flex;align-items:center;justify-content:center;gap:7px;background:var(--blue-xpale);color:var(--blue-mid);padding:6px 12px;border-radius:9px;font-weight:800;font-size:14px}
+#expected-renewals-body [data-filter] b{font-size:13px;line-height:22px;min-width:22px;padding-inline:4px;background:#dfe8ef;border-radius:6px}
+#expected-renewals-body [data-filter]:hover{background:#dce7ef}
+#expected-renewals-body [data-filter][aria-pressed=true]{background:var(--blue);color:#fff}
+#expected-renewals-body [aria-pressed=true] b{background:#395673}
+#expected-renewals-body .rn-list{border-block-end:1px solid var(--rn-line)}
+#expected-renewals-body .rn-row{padding:0 4px;margin:0;background:#fff;border:0;border-top:1px solid var(--rn-line);border-radius:0}
+#expected-renewals-body .rn-row:has(.rn-toggle[aria-expanded=true]){background:#f5f9fc}
+#expected-renewals-body .rn-line{display:grid;grid-template-columns:1.16fr .88fr 1.14fr 1fr;gap:12px;align-items:center;padding:11px 6px}
+#expected-renewals-body .rn-line>*{min-width:0}
+#expected-renewals-body .rn-who h4{margin:0;color:var(--blue);font-size:16px;font-weight:800}
+#expected-renewals-body .agenda-person{font-weight:800;line-height:1.25;text-decoration-color:#8ba3b7;text-underline-offset:4px}
+#expected-renewals-body :is(.rn-who,.rn-date,.rn-pack)>span{display:block;color:var(--rn-muted);font-size:13px;font-weight:600}
+#expected-renewals-body .rn-line strong{font-size:15px}
+#expected-renewals-body :is(.rn-edit,.rn-toggle){display:flex;align-items:center;gap:6px;border:0;border-radius:7px;padding:0;background:transparent;color:var(--rn-accent);font-size:13px;font-weight:800;line-height:1.3}
+#expected-renewals-body .rn-edit svg{width:15px}
+#expected-renewals-body .rn-toggle{justify-content:space-between;color:var(--blue);text-align:left;width:100%;padding:0 4px}
+#expected-renewals-body .rn-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+#expected-renewals-body :is(.rn-toggle,.rn-edit,.agenda-person,summary):hover{background:#e5f1f3;color:#074d50}
+#expected-renewals-body .rn-tag{border-radius:7px;padding:6px 9px;background:#dfeefd;color:#1d507c}
+#expected-renewals-body .rn-held{background:#e0f3ea;color:#175436}
+#expected-renewals-body .rn-schedule{background:#fff0d4;color:#754501}
+#expected-renewals-body .rn-error{background:var(--red-pale);color:#902621}
+#expected-renewals-body .rn-review{background:#eee9fb;color:#503585}
+#expected-renewals-body .rn-more{padding:2px 14px 18px;border-left:3px solid #357798;margin-bottom:12px}
+#expected-renewals-body .rn-more button{height:auto}
+#expected-renewals-body .expected-actions{margin-top:14px;align-items:center}
+#expected-renewals-body [data-action=decline]{margin-left:auto;color:#982d26}
+#expected-renewals-body .btn-primary{background:var(--blue);color:white;padding:8px 15px;border-radius:9px}
+#expected-renewals-body .btn-primary:hover{background:#345874}
+#expected-renewals-body .rn-log{border-bottom:1px solid var(--rn-line);padding:6px 4px;color:var(--rn-muted)}
+#expected-renewals-body summary{min-height:44px;padding:11px 6px;font-weight:800}
+#expected-renewals-body .rn-ok summary{color:var(--green)}
+#expected-renewals-body .rn-empty{padding:24px;text-align:center;color:var(--rn-muted)}
+#expected-renewals-body .rn-editor{max-width:760px;margin:auto}
+#expected-renewals-body .rn-editor h4{font-size:19px;margin:0 0 6px}
+#expected-renewals-body .rn-editor label{font-weight:750}
+#expected-renewals-body .rn-editor input{display:block;min-height:44px;min-width:0;width:100%;font-size:16px;margin-top:5px}
+#expected-renewals-body input[type=date]{max-width:260px}
+#expected-renewals-body .rn-editor fieldset{padding:10px 16px;min-width:0;background:#f6fafc}
+#expected-renewals-body legend{padding:0 5px;font-weight:800}
+#expected-renewals-body .rn-fields{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:14px;align-items:center}
+#expected-renewals-body .rn-fields>*{min-width:0}
+#expected-renewals-body .rn-cost{font-weight:800;color:var(--rn-accent)}
+#expected-renewals-body #locked-slots{white-space:pre-line;line-height:1.8;max-height:22vh;overflow:auto;margin-block:8px}
+#expected-renewals-body .rn-caution{padding:12px 16px;background:var(--gold-pale);color:#754501;border-radius:8px}
+#expected-renewals-body #expected-status:not(:empty){padding:10px;font-weight:750}
+@media(max-width:850px){
+ #expected-renewals-body .rn-line{grid-template-columns:1.2fr 1fr;gap:9px 14px;padding-block:14px}
+ #expected-renewals-body .rn-toggle{grid-area:1/2}
+ #expected-renewals-body .rn-pack{grid-area:2/1}
+ #expected-renewals-body .rn-date{grid-area:2/2}
+}
+@media(max-width:560px){
+ #expected-renewals-body .rn-tools{gap:4px}
+ #expected-renewals-body #expected-refresh{margin-left:auto;font-size:13px;border:0;padding:4px 6px}
+ #expected-renewals-body [data-categories]{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+ #expected-renewals-body [data-filter]{font-size:13px;padding:6px;gap:4px;justify-content:space-between;text-align:left}
+ #expected-renewals-body .rn-line{grid-template-columns:minmax(0,1fr) auto;gap:5px;padding:10px 0}
+ #expected-renewals-body .rn-toggle{width:auto;max-width:120px;padding:0;gap:2px}
+ #expected-renewals-body .rn-tag{font-size:12px;padding:6px}
+ #expected-renewals-body .rn-date{grid-area:2/1/3/-1;display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:2px 7px}
+ #expected-renewals-body .rn-pack{grid-area:3/1/4/-1}
+ #expected-renewals-body .rn-pack>span{margin-top:5px}
+ #expected-renewals-body .rn-alert{padding:10px 11px}
+ #expected-renewals-body .rn-fields{grid-template-columns:minmax(0,1fr);gap:4px}
+ #expected-renewals-body .rn-editor fieldset{padding:6px 10px 14px}
+ #expected-renewals-body .expected-actions button{width:100%}
+}
+
+#expected-renewals-body .rn-line .rn-pack strong{font-variant-numeric:tabular-nums}
+#expected-renewals-body #locked-slots:focus-visible,#modal-content:has(#expected-renewals-body) .modal-close:focus-visible{outline:3px solid #1684bb;outline-offset:3px}
+#modal-content:has(#expected-renewals-body) .modal-close:focus-visible{outline-color:#fff}
+#expected-renewals-body .rn-editor h4:focus{outline:none}
+@media(max-width:560px){
+ #expected-renewals-body .rn-tools{flex-wrap:nowrap;gap:6px}
+ #expected-renewals-body #expected-refresh{border:1px solid var(--rn-line);font-size:0;gap:0;min-width:44px;min-height:44px}
+ #expected-renewals-body .rn-search{flex:1}
+ #expected-renewals-body .rn-search input[type=search]{font-size:16px;padding-left:34px;padding-right:2px}
+ #expected-renewals-body .rn-search svg{left:10px}
+ #expected-renewals-body .rn-alert{margin-bottom:10px}
+ #expected-renewals-body .rn-alert h4{font-size:15px}
+ #expected-renewals-body .rn-alert div{font-size:13px}
+}
+
+#expected-renewals-body #locked-slots span{display:block;break-inside:avoid}
+@media(min-width:851px){
+ #expected-renewals-body #locked-slots:has(span){padding:8px 14px;background:#f3f7fa;border-radius:8px;line-height:1.72;max-height:23vh}
+ #expected-renewals-body #locked-slots:has(span:nth-child(5)):not(:has(span:nth-child(13))){columns:2;column-rule:1px solid #d5e0e9;column-gap:36px;max-height:none}
+}

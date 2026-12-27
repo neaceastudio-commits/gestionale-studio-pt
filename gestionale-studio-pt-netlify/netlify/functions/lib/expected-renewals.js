@@ -96,7 +96,17 @@ function shape(slots){
  if(slots.some(s=>!Number.isInteger(s.duration)||s.duration<15||s.duration>240||s.duration%15))stop('durata da verificare');
  return JSON.stringify(slots.map(({day,time,duration})=>[day,time,duration]).sort((a,b)=>a[0]-b[0]));
 }
+// Set only in the owner activation path. Never use a missing ledger to generate dates.
+const verifiedSource=Symbol('source checked for booked PT');
 function packageSlots(c,date){
+ if(c[verifiedSource]){
+  const source=c[verifiedSource];
+  const saved=JSON.parse(c.notes.split('[NEACEA-SCHEDULE-V1]')[1].split('[/NEACEA-SCHEDULE-V1]')[0]);
+  if(!saved.cycle||saved.cycle.start!==source.start||saved.cycle.cycleId&&saved.cycle.cycleId!==source.archiveId)stop('Orari riferiti a un altro ciclo');
+  const slots=weekly.at(c,date);
+  if(!Array.isArray(slots)||slots.some(x=>x.duration!=null&&x.duration!==60))stop('orari mancanti');
+  return slots.map(({day,time})=>({day,time,duration:60}));
+ }
  const notes=c.notes||'';
  if(notes.split('[NEACEA-PACKAGE-LEDGER-V1]').length!==2||notes.split('[/NEACEA-PACKAGE-LEDGER-V1]').length!==2)stop('registro pacchetto assente o ambiguo');
  const current=ledger(c).cycles.filter(z=>!z.closedAt);
@@ -206,9 +216,15 @@ function appointmentsFor(p,existing=[],day=today(),group,agenda=[]) {
   if(date===plan.skipDay)continue;if(slot&&unavailable(agenda,date,slot))continue;if(!slot||plan.choice&&!plan.choice.includes(slot.day)||date<day||kept.some(a=>a.date===date))continue;
   const participants=Object.fromEntries(plan.clients.map(c=>[c.id,{cycleId:c.cycleId,start:plan.startDate,status:'prenotato'}]));
   const notes=[tag(p),'Rinnovo previsto — da confermare',`[NEACEA-PT-SESSION-V1]${JSON.stringify({version:1,rateCents:plan.serviceId==='pt12'?1500:1000,participants})}[/NEACEA-PT-SESSION-V1]`].join('\n');
-  result.push({id:reusable.shift()?.id||'expected_'+crypto.randomUUID().replaceAll('-',''),service_id:plan.serviceId,client_ids:plan.clients.map(c=>c.id),operator_id:slot.operatorId,date,start_time:slot.time,duration_min:Number(slot.duration),buffer_min:0,status:'prenotato',notes});
+  result.push({id:null,service_id:plan.serviceId,client_ids:plan.clients.map(c=>c.id),operator_id:slot.operatorId,date,start_time:slot.time,duration_min:Number(slot.duration),buffer_min:0,status:'prenotato',notes});
  }
  if(result.length!==count)throw Error('Non sono disponibili abbastanza date nel periodo della proposta');
+ // Keep identifiers on dates that survive the edit before moving any other booking.
+ if(plan.serviceId==='pt11')for(const row of result.filter(x=>x.id===null)){
+  const i=reusable.findIndex(a=>a.date===row.date&&a.start_time.slice(0,5)===row.start_time&&a.operator_id===row.operator_id&&a.duration_min===row.duration_min);
+  if(i>=0)row.id=reusable.splice(i,1)[0].id;
+ }
+ for(const row of result)if(row.id===null)row.id=reusable.shift()?.id||'expected_'+crypto.randomUUID().replaceAll('-','');
  validatePlan(proposal,group,result);
  return result;
 }
@@ -219,7 +235,7 @@ function activationClients(p,clients,appointments) {
  return p.plan.clients.map(spec=>{
   const c=clients.find(c=>c.id===spec.id),l=ledger(c);const prev=[...l.cycles].reverse().find(x=>!x.closedAt);
   if(prev){prev.closedAt=now;prev.sessionsRemainingAtClose=Number(c.sessions_remaining);prev.sessionsCompletedAtClose=Number(c.sessions_total)-Number(c.sessions_remaining);prev.sessionsScheduledAtClose=0;}
-  else l.cycles.push({id:'legacy_'+spec.id+'_'+spec.source.start,startDate:spec.source.start,legacy:true,source:'legacy',closedAt:now,sessionsTotal:Number(c.sessions_total),sessionsRemainingAtClose:Number(c.sessions_remaining),amount:Number(c.importo)||0,openingPaidAmount:c.stato_pagamento==='Pagato'?Number(c.importo)||0:0,legacyPaymentStatus:c.stato_pagamento,payments:[]});
+  else l.cycles.push({id:c[verifiedSource]?.archiveId||'legacy_'+spec.id+'_'+spec.source.start,startDate:spec.source.start,legacy:true,source:'legacy',closedAt:now,sessionsTotal:Number(c.sessions_total),sessionsRemainingAtClose:Number(c.sessions_remaining),amount:Number(c.importo)||0,openingPaidAmount:c.stato_pagamento==='Pagato'?Number(c.importo)||0:0,legacyPaymentStatus:c.stato_pagamento,payments:[]});
   const used=appointments.filter(a=>a.status!=='annullato'&&(session.status(a,c.id)==='fatto'||p.plan.serviceId==='pt12'&&session.status(a,c.id)==='noshow')).length;
   l.cycles.push({id:spec.cycleId,source:'renewal',sessionDurationMin:selectedSlots[0].duration,legacy:false,startDate:p.plan.startDate,createdAt:now,closedAt:'',sessionsTotal:spec.sessions,amount:spec.amount,openingPaidAmount:0,payments:[],frequency:selectedSlots.length+'x settimana',days:selectedSlots.map(s=>DAYS[s.day]),time:selectedSlots[0].time,operatorId:selectedSlots[0].operatorId,note:'Rinnovo previsto confermato dalla Direzione'});l.updatedAt=now;l.createdAt||=now;
   const currentSchedule=JSON.parse(c.notes.split('[NEACEA-SCHEDULE-V1]')[1].split('[/NEACEA-SCHEDULE-V1]')[0]);
@@ -393,10 +409,10 @@ function createService({db,approverId,scope}) {
  }
  // A reservation is an instance. Only the persisted plan defines the weekly pattern.
  // A nonstandard instance needs a second, independent proof in the database trigger.
- async function advance(actor,input,data){
+ async function advance(actor,input,data,confirming=false){
   if(!actor||!approverId||actor!==approverId)throw Error('Solo Direzione');
   const s=data||await snapshot(),p=s.proposals.find(x=>x.id===input.id);
-  if(!p||p.state!=='confirmed'||p.version!==input.version||p.plan.serviceId!=='pt11'||
+  if(!p||p.state!==(confirming?'pending':'confirmed')||p.version!==input.version||p.plan.serviceId!=='pt11'||
      p.client_ids.length!==1||p.retired.length||p.recoveryFor||p.plan.individual||
      p.excludedIds.length||s.issues[p.client_ids[0]])throw Error('Rinnovo non attivabile o cambiato. Ricarica.');
   const id=p.client_ids[0],c=s.clients.find(x=>x.id===id);
@@ -406,15 +422,23 @@ function createService({db,approverId,scope}) {
   if(!spec?.cycleId||!Number.isFinite(spec.amount)||spec.amount<0||!rows.length||
      rows.length!==spec.sessions||new Set(rows.map(a=>a.date)).size!==rows.length||
      ledger(c).cycles.some(z=>z.id===spec.cycleId))throw Error('Riserve incomplete o ciclo già presente.');
-  if(new Set(rows.map(a=>a.id)).size!==rows.length||rows.some(a=>a.date<today()||!a.notes.includes('[RINNOVO-CONFERMATO '+p.id+']')||
+  const noBook=!/\[\/?NEACEA-PACKAGE-LEDGER-V1\]/.test(c.notes||'');
+  const noSchedule=!/\[\/?NEACEA-SCHEDULE-V1\]/.test(c.notes||'');
+  if(noBook){
+   const ctx=packages.context(c,[]);
+   if(ctx.id||spec.source?.cycleId!==''||!ctx.start||ctx.start!==spec.source.start||ctx.start>=p.plan.startDate||
+      ![c.package_start,c.data_conferma,c.data_inizio].includes(ctx.start)&&!ctx.persisted||
+      (c.notes||'').split('[CICLO-PACCHETTO ').length>2)
+     throw Error('Verifica il collegamento al pacchetto precedente.');
+  }
+  if(new Set(rows.map(a=>a.id)).size!==rows.length||rows.some(a=>a.date<today()||(!confirming&&!a.notes.includes('[RINNOVO-CONFERMATO '+p.id+']'))||
     a.notes.split('[NEACEA-PT-SESSION-V1]').length!==2||a.notes.split('[RINNOVO-PREVISTO ').length!==2)||
-    c.notes.split('[NEACEA-PACKAGE-LEDGER-V1]').length!==2||c.notes.split('[/NEACEA-PACKAGE-LEDGER-V1]').length!==2||
-    ledger(c).cycles.filter(z=>!z.closedAt).length!==1)throw Error('Registro o collegamenti da verificare.');
+    !noBook&&(c.notes.split('[NEACEA-PACKAGE-LEDGER-V1]').length!==2||c.notes.split('[/NEACEA-PACKAGE-LEDGER-V1]').length!==2||
+    ledger(c).cycles.filter(z=>!z.closedAt).length!==1))throw Error('Registro o collegamenti da verificare.');
   let template=c,exception=false;
-  if(!c.notes.includes('[NEACEA-SCHEDULE-V1]')&&!c.notes.includes('[/NEACEA-SCHEDULE-V1]')){
+  if(noSchedule){
    if(p.plan.periods?.length||p.plan.choice||!slots.length||slots.some(x=>x.duration!==60||x.operatorId!==c.pt_assegnato))throw Error('Schema settimanale da verificare');
-   exception=true;
-   template={...c,notes:c.notes+'\n[NEACEA-SCHEDULE-V1]'+JSON.stringify({version:1,cycle:spec.source,
+   template={...c,notes:(c.notes||'')+'\n[NEACEA-SCHEDULE-V1]'+JSON.stringify({version:1,cycle:spec.source,
       patterns:[{from:p.plan.startDate,slots:slots.map(({day,time})=>({day,time}))}]})+'[/NEACEA-SCHEDULE-V1]'};
   }
   for(const a of rows){
@@ -426,9 +450,20 @@ function createService({db,approverId,scope}) {
        throw Error('Verifica titolare, data, durata e trainer delle riserve.');
    if(!selected(p.plan,a.date).some(x=>x.day===new Date(a.date+'T12:00Z').getUTCDay()&&x.time===a.start_time.slice(0,5)&&x.operatorId===a.operator_id&&x.duration===a.duration_min))exception=true;
   }
+  if(noBook){
+   const history=new Set();
+   for(const a of s.appointments){
+    if(!a.client_ids?.includes(id)||!['pt11','pt12'].includes(a.service_id)||!['fatto','noshow'].includes(a.status)||a.notes?.includes('[RINNOVO-PREVISTO '))continue;
+    const prev=session.read(a)?.participants?.[id];
+    if(prev?.start===spec.source.start&&prev.cycleId)history.add(prev.cycleId);
+   }
+   if(history.size>1||history.has(spec.cycleId))throw Error('Lo storico indica più cicli o coincide con il nuovo. Controlla il pacchetto precedente.');
+   template={...template,[verifiedSource]:{start:spec.source.start,archiveId:[...history][0]}};
+  }
   // SQL checks the original reservation IDs, dates, status, roles and operator under a lock.
   const clients=activationClients(p,[template],exception?[]:rows);
-  const result=await rpc(actor,'activate',{id:p.id,version:p.version,mode:exception?'reviewed':'ordinary',clients});
+  const mode=exception?'reviewed':noBook||noSchedule?'booked':'ordinary';
+  const result=await rpc(actor,confirming?'confirm':'activate',{id:p.id,version:p.version,mode,clients});
   if(result?.state!=='activated'||result.id!==p.id)throw Error('Attivazione non confermata, rileggi il quadro.');
   return result;
  }
@@ -495,24 +530,52 @@ function createService({db,approverId,scope}) {
   }
   if(input.action==='list'){
    const s=await snapshot('list')
-   return {recoveries:actor===approverId?s.proposals.filter(p=>p.recoveryFor&&!s.issues[p.recoveryFor]).map(p=>({client:p.recoveryFor,id:p.id,version:p.version})):[],history:s.history,issues:{...s.issues,...s.notices},separated:actor===approverId?s.links.filter(l=>l.split_start&&s.clients.some(c=>c.id===l.client_id&&key(packages.context(c,[]))===l.source_key)).map(l=>({client:l.client_id,start:l.split_start,skip:l.skip_day})):[],generationErrors:input.generationErrors||[],unresolved:s.appointments.filter(a=>a.status==='prenotato'&&a.date<today()&&['pt11','pt12','circuit'].includes(a.service_id)&&a.client_ids.some(id=>s.clients.find(c=>c.id===id)?.active!==false)).map(a=>({id:a.id,date:a.date,time:a.start_time.slice(0,5),clientIds:a.client_ids,names:a.client_ids.map(id=>{const c=s.clients.find(c=>c.id===id);return `${c?.nome||''} ${c?.cognome||''}`.trim();})})),proposals:s.proposals.filter(p=>['pending','confirmed'].includes(p.state)&&p.client_ids.every(id=>!s.issues[id]&&active(s.clients.find(c=>c.id===id)))).map(p=>({...p,firstBooking:s.appointments.filter(a=>a.status==='prenotato'&&a.notes?.includes(tag(p))).map(a=>a.date).sort()[0]||null,canActivate:!!approverId&&actor===approverId&&p.state==='confirmed'&&p.plan.serviceId==='pt11'&&!p.plan.individual&&!p.retired.length&&!p.plan.issue&&p.client_ids.length===1&&s.clients.find(c=>c.id===p.client_ids[0])?.sessions_remaining===0,names:p.client_ids.map(id=>{const c=s.clients.find(c=>c.id===id);return `${c?.nome||''} ${c?.cognome||''}`.trim();}),performed:s.appointments.filter(a=>a.notes?.includes(tag(p))&&['fatto','noshow'].includes(a.status)).length,booked:s.appointments.filter(a=>a.notes?.includes(tag(p))&&a.status==='prenotato').length}))};}
+   return {recoveries:actor===approverId?s.proposals.filter(p=>p.recoveryFor&&!s.issues[p.recoveryFor]).map(p=>({client:p.recoveryFor,id:p.id,version:p.version})):[],history:s.history,issues:{...s.issues,...s.notices},separated:actor===approverId?s.links.filter(l=>l.split_start&&s.clients.some(c=>c.id===l.client_id&&key(packages.context(c,[]))===l.source_key)).map(l=>({client:l.client_id,start:l.split_start,skip:l.skip_day})):[],generationErrors:input.generationErrors||[],unresolved:s.appointments.filter(a=>a.status==='prenotato'&&a.date<today()&&['pt11','pt12','circuit'].includes(a.service_id)&&a.client_ids.some(id=>s.clients.find(c=>c.id===id)?.active!==false)).map(a=>({id:a.id,date:a.date,time:a.start_time.slice(0,5),clientIds:a.client_ids,names:a.client_ids.map(id=>{const c=s.clients.find(c=>c.id===id);return `${c?.nome||''} ${c?.cognome||''}`.trim();})})),proposals:s.proposals.filter(p=>['pending','confirmed'].includes(p.state)&&p.client_ids.every(id=>!s.issues[id]&&active(s.clients.find(c=>c.id===id)))).map(p=>({...p,scheduled:s.appointments.filter(a=>a.status!=='annullato'&&a.notes?.includes(tag(p)))
+    .map(a=>({date:a.date,time:a.start_time.slice(0,5),duration:a.duration_min})).sort((a,b)=>a.date.localeCompare(b.date)),firstBooking:s.appointments.filter(a=>a.status==='prenotato'&&a.notes?.includes(tag(p))).map(a=>a.date).sort()[0]||null,canActivate:!!approverId&&actor===approverId&&p.state==='confirmed'&&p.plan.serviceId==='pt11'&&!p.plan.individual&&!p.retired.length&&!p.plan.issue&&p.client_ids.length===1&&s.clients.find(c=>c.id===p.client_ids[0])?.sessions_remaining===0,names:p.client_ids.map(id=>{const c=s.clients.find(c=>c.id===id);return `${c?.nome||''} ${c?.cognome||''}`.trim();}),performed:s.appointments.filter(a=>a.notes?.includes(tag(p))&&['fatto','noshow'].includes(a.status)).length,booked:s.appointments.filter(a=>a.notes?.includes(tag(p))&&a.status==='prenotato').length}))};}
   if(!['edit','confirm','decline'].includes(input.action))throw Error('Azione rinnovo non valida');
   const s=await snapshot(),p=s.proposals.find(p=>p.id===input.id);if(!p)throw Error('Proposta non trovata');if(p.client_ids.some(id=>s.issues[id]))stop('Verifica ciclo e partecipanti');if(p.recoveryFor||p.retired.length)stop('Ciclo separato, proposta protetta');
   if(p.plan.individual&&(input.action!=='confirm'||!approverId||actor!==approverId))stop('Riserva individuale protetta')
   const group=p.client_ids.map(id=>s.clients.find(c=>c.id===id));
   if(input.action!=='decline'&&p.state!=='pending')stop('proposta già confermata');
-  if(input.action!=='decline')validatePlan(p,group,s.appointments);
+  if(input.action==='confirm'){
+   try{validatePlan(p,group,s.appointments)}
+   catch(error){
+    if(p.plan.individual||p.plan.serviceId!=='pt11'||group[0]?.sessions_remaining!==0||
+       !['orari assenti o ambigui','registro pacchetto assente o ambiguo','date presenti incompatibili'].some(x=>error.message==='Quadro pacchetto → Orari abituali: '+x))throw error;
+    // Confirm and activate as one unit. No inferred payments or changes to reservations.
+    return advance(actor,input,s,true);
+   }
+  }
  if(p.plan.individual){
  const expected=appointmentsFor(p,[],p.plan.startDate,group,s.appointments)
  const booked=s.appointments.filter(x=>x.notes?.includes(tag(p))&&x.status==='prenotato')
  if(booked.length!==expected.length||!expected.every(e=>booked.some(b=>b.date===e.date&&b.start_time.slice(0,5)===e.start_time&&b.operator_id===e.operator_id&&b.duration_min===e.duration_min)))stop('Verifica blocchi e orari')
  }
   if(input.action==='edit'){
-   const slots=strictPlan(group,input.startDate,Number(input.clients?.[0]?.sessions));
+   const items=input.clients;
+   if(!Array.isArray(items)||items.length!==p.plan.clients.length||
+      !p.plan.clients.every(c=>items.filter(x=>x?.id===c.id).length===1)||
+      items.some(x=>!Number.isInteger(x.sessions)||x.sessions<1||x.sessions>100||
+        !Number.isFinite(x.amount)||x.amount<0||!Number.isSafeInteger(Math.round(x.amount*100))||
+        Math.round(x.amount*100)/100!==x.amount))stop('Controlla partecipanti, lezioni e prezzo');
+   const clients=p.plan.clients.map(c=>{
+    const {amount,sessions}=items.find(x=>x.id===c.id);
+    return {...c,amount,sessions};
+   });
+   const sameDates=input.startDate===p.plan.startDate&&clients.every((c,i)=>c.sessions===p.plan.clients[i].sessions);
+   if(sameDates&&clients.some((c,i)=>c.amount!==p.plan.clients[i].amount)){
+    if(input.slots&&shape(p.plan.slots)!==shape(input.slots))stop('orari modificati');
+    if(group.some(c=>!active(c))||p.excludedIds.length||clients.some(c=>!c.source||key(c.source)!==key(packages.context(group.find(x=>x.id===c.id),[]))))stop('Verifica il ciclo del rinnovo');
+    return rpc(actor,'edit',{id:p.id,version:input.version,keepDates:true,plan:{...p.plan,clients}});
+   }
+   const slots=strictPlan(group,input.startDate,clients[0].sessions);
    if(input.slots&&shape(slots)!==shape(input.slots))stop('orari modificati');
-   const next={...p,plan:{...p.plan,fixedMinutes:60,startDate:input.startDate,slots,periods:periods(group,input.startDate,slots),issue:'',clients:p.plan.clients.map(c=>({...c,sessions:Number(input.clients?.find(x=>x.id===c.id)?.sessions),amount:Number(input.clients?.find(x=>x.id===c.id)?.amount)}))}};
+   const next={...p,plan:{...p.plan,fixedMinutes:60,startDate:input.startDate,slots,periods:periods(group,input.startDate,slots),issue:'',clients}};
    if(s.appointments.some(a=>a.notes?.includes(tag(p))&&['fatto','noshow'].includes(a.status))&&next.plan.startDate!==p.plan.startDate)throw Error('La decorrenza resta invariata dopo la prima lezione svolta');
-   validatePlan(next,group,s.appointments);
+   // appointmentsFor validates the retained history, then the entire replacement.
+   // The old future reservations are the input to replace, not the new schedule.
+   if(s.appointments.some(a=>a.notes?.includes(tag(p))&&a.status==='prenotato'&&a.date<today()))
+    throw Error('Verifica prima le sedute passate ancora prenotate.');
    return rpc(actor,"edit",{id:p.id,version:input.version,plan:next.plan,appointments:appointmentsFor(next,s.appointments.filter(a=>a.notes?.includes(tag(p))),today(),group,s.appointments)});
   }
   const saved=await rpc(actor,input.action,{id:p.id,version:input.version});

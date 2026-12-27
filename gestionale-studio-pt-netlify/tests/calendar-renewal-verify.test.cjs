@@ -59,9 +59,10 @@ test('show previous cycle and missing reservations without generating dates',asy
 
 test('confirmed button dispatches verify once and never confirms',async()=>{
  const {service}=fixture(),actions=[],output={},button={dataset:{id:'p'},closest:()=>({querySelector:s=>s==='[data-review]'?output:null})};
- const body={querySelector:()=>({}),querySelectorAll:s=>s==='[data-action]'?[button]:[]};
+ const dialog={querySelector:()=>({focus(){},addEventListener(){}})};
+ const body={isConnected:true,parentElement:dialog,addEventListener(){},querySelector:()=>({}),querySelectorAll:s=>s==='[data-action]'?[button]:[]};
  const context={window:{},App:{guardStudioManagement:()=>true},UI:{openModal(){}},
-  Services:{getClient:()=>({})},State:{getAppointments:()=>[]},document:{getElementById:()=>body},
+  Services:{getClient:()=>({}),operatorFullName:()=>'PT demo',clientFullName:()=>'Demo'},State:{getAppointments:()=>[]},document:{getElementById:()=>body},
   Calendar:{render(){}},SupabaseSync:{pullAll(){}},CalendarAudit:{call:(_,input)=>{
    actions.push(input.action);return service.handle('owner',input);
   }}};
