@@ -1822,8 +1822,16 @@ const App = {
       if(box.dataset.key!==key){
         box.dataset.key=key
         box.innerHTML='<legend style="position:absolute;clip-path:inset(50%)">Orari abituali per il rinnovo</legend>'+available.map(s=>'<label style="display:flex;align-items:center;gap:8px;cursor:pointer;padding:12px;background:white;border:1px solid #c4d5e6;border-radius:10px;color:#183852"><input style="width:18px;height:18px;accent-color:#036952" type="checkbox" checked value="'+s.day+'"> '+['Domenica','Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato'][s.day]+' · '+s.time+'</label>').join('')
-        box.onchange=()=>App._updateRenewalPlanPreview()
+        if(box.dataset.picked){
+          const picked=JSON.parse(box.dataset.picked)
+          for(const input of box.querySelectorAll('input'))input.checked=picked.includes(input.value)
+        }
+        box.onchange=()=>{
+          box.dataset.picked=JSON.stringify([...box.querySelectorAll('input:checked')].map(x=>x.value))
+          App._updateRenewalPlanPreview()
+        }
         document.getElementById('renew-all').onclick=()=>{
+          delete box.dataset.picked
           for(const input of box.querySelectorAll('input'))input.checked=true
           App._updateRenewalPlanPreview()
         }

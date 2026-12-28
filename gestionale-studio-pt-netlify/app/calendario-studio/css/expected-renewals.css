@@ -170,3 +170,19 @@ button.agenda-person:hover,button.agenda-time:hover{color:#075b54;background:#e4
  #renew-review .rr-panel{padding:12px;margin:12px 0}
  #renew-review .rr-actions button{width:100%}
 }
+
+#expected-renewals-body .rn-dates{margin:8px 0 14px}
+#expected-renewals-body .rn-dates summary{cursor:pointer;color:#194865;font-weight:700;padding:8px 0}
+#expected-renewals-body .rn-dates ol{max-height:210px;overflow:auto;line-height:1.75;padding-left:40px;font-variant-numeric:tabular-nums}
+
+.rn-shift{margin:12px 0;padding:16px;border:1px solid #a6ceca;border-radius:12px;background:#eff9f7;color:#163e49;line-height:1.55;font-size:14px}
+.rn-shift>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(204px,100%),1fr));gap:10px;margin:12px 0}
+.rn-shift span{padding:10px 12px;border-radius:8px;background:white}
+.rn-shift span b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
+.rn-shift span+span b,.rn-shift summary{color:#006454;font-weight:700}
+.rn-shift summary{cursor:pointer;padding:7px 0}
+.rn-shift table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.rn-shift th,.rn-shift td{width:50%;text-align:left;padding:7px;border-bottom:1px solid #bad4cf}
+.rn-shift p{margin:8px 0}
+.rn-shift button{margin-top:5px}
+.rn-shift button:focus-visible,.rn-shift summary:focus-visible{outline:3px solid #0861a2;outline-offset:3px}
