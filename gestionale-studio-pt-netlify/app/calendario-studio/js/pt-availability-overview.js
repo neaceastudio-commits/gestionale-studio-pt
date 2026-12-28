@@ -288,12 +288,15 @@
     hoursSummaryOpen = true;
     hoursReportOpen = false;
     renderStaffIfActive();
+    document.querySelector('.pt-hours-close')?.focus();
   }
 
   function closeHoursSummary() {
+    const restore=hoursSummaryOpen;
     hoursSummaryOpen = false;
     hoursReportOpen = false;
     renderStaffIfActive();
+    if(restore)document.querySelector('[onclick*="openHoursSummary"]')?.focus();
   }
 
   function changeHoursSummaryMonth(value) {
@@ -471,7 +474,7 @@
       </div>`;
     }).join('') : '<div class="pt-search-empty">Nessuna ora trovata per questo mese.</div>';
     return `<div class="pt-hours-overlay" onclick="PTAvailabilityOverview.closeHoursSummary()">
-      <aside class="pt-hours-drawer ${hoursReportOpen ? 'pt-hours-report-drawer' : ''}" onclick="event.stopPropagation()">
+      <aside role="dialog" aria-modal="true" aria-label="Riepilogo ore" class="pt-hours-drawer ${hoursReportOpen ? 'pt-hours-report-drawer' : ''}" onclick="event.stopPropagation()">
         <div class="pt-hours-header">
           <div>
             <h3>${hoursReportOpen ? 'Resoconto giornaliero PT' : 'Riepilogo ore'}</h3>
@@ -656,7 +659,7 @@
         : roomFull ? 'Sala piena' : '';
       return { op, available: !reason, reason };
     });
-    return { operators };
+    return { operators, capacity:typeof roomFull==='boolean'?(roomFull?'Sala piena':'Capienza sufficiente'):'Capienza non verificata' };
   }
 
   function weeklyState() {
@@ -675,7 +678,7 @@
     const operators = activeOperators().filter(op => hasRoleForService(op, serviceId)).map(op => {
       const occurrences = checks.map((check, index) => {
         const item = check.operators.find(item => item.op.id === op.id);
-        return { date: dates[index], available: !!item?.available, reason: check.error || item?.reason || 'Non disponibile' };
+        return { date: dates[index], capacity:check.capacity, available: !!item?.available, reason: check.error || item?.reason || 'Non disponibile' };
       });
       return { op, occurrences, free: occurrences.filter(item => item.available).length };
     });
@@ -690,7 +693,7 @@
     const common = activeOperators().filter(op => results.every(result => result.operators.some(item => item.op.id === op.id && item.free === 4)));
     return `<p class="pt-weekly-summary">${common.length ? `Disponibili per tutti i giorni scelti, nelle 4 settimane: <strong>${common.map(op => esc(operatorLabel(op))).join(', ')}</strong>.` : 'Nessun PT è libero per tutti i giorni nelle 4 settimane. Qui sotto puoi confrontare PT diversi per ciascun giorno.'}</p>` + results.map(result => `<section class="pt-request-result"><h4>${esc(result.label)} alle ${esc(state.days[result.key].time)}</h4>
       ${result.error ? `<p>${esc(result.error)}</p>` : result.operators.length ? [...result.operators].sort((a,b) => b.free-a.free).map(({op,free,occurrences}) => `<div class="pt-request-person ${free === 4 ? 'is-available' : ''}"><span><strong>${esc(operatorLabel(op))}</strong><small>${free === 4 ? 'Disponibile · 4 settimane su 4' : free ? `Disponibile ${free} settimane su 4` : 'Non disponibile in questo orario'}</small>
-        <details><summary>Vedi le 4 settimane</summary>${occurrences.map(item => `<div>${esc(fmtDate(item.date))}: ${item.available ? 'libero' : esc(item.reason)}</div>`).join('')}</details></span></div>`).join('') : '<p>Nessun PT con il ruolo richiesto.</p>'}</section>`).join('');
+        <details><summary>Vedi le 4 settimane</summary>${occurrences.map(item => `<div class="slot-proof"><b>${esc(fmtDate(item.date))}</b><span>${esc(item.capacity||'Sala non verificata')}</span><span>PT · ${item.available?'disponibile':esc(item.reason)}</span></div>`).join('')}</details></span></div>`).join('') : '<p>Nessun PT con il ruolo richiesto.</p>'}</section>`).join('');
   }
 
   function updateWeeklySearch() {

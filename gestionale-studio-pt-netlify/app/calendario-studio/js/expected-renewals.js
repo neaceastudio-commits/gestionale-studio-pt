@@ -111,7 +111,7 @@
      ${Array.from({length:Math.max(a.before.length,a.after.length)},(_,i)=>`<tr><td>${when(a.before[i])}</td><td>${when(a.after[i])}${a.after[i]?.conflict?' · '+esc(a.after[i].conflict):''}</td></tr>`).join('')}
      </tbody></table></details>
     <p>${reason} La disponibilità si verifica quando prenoti.</p>
-    ${a.allow&&id?`<button class="btn-primary" type="button" data-align="${esc(id)}">Applica decorrenza dal ${fmt(a.start)}</button>`:''}
+    ${a.allow&&id?`<button class="btn" type="button" data-align="${esc(id)}">Applica decorrenza dal ${fmt(a.start)}</button>`:''}
     ${!id?'<b>Le azioni qui sotto usano ancora le date salvate. Torna ai rinnovi per confrontarle.</b>':''}
    </section>`;
  }
@@ -134,7 +134,14 @@
         <span>${p.alignment?.after?'Proposta · '+fmt(p.alignment.after[0].date):p.alignment?.warning?'Date da verificare':p.firstBooking?'Prima prenotazione':waiting&&!plan.issue?'Decorrenza · nessuna riserva':waiting||needsReprogramming(p)?'Nessuna riserva':'Inizio previsto'}</span></div>
        <div class="rn-pack">${prices}
          ${canEdit?`<button type="button" class="rn-edit" data-action="edit" data-id="${id}" aria-label="Modifica lezioni e prezzo per ${name}">${pen}Modifica lezioni e prezzo</button>`:`<span>${why}</span>`}</div>
-       <button type="button" class="rn-toggle" aria-expanded="${open}" aria-controls="rn-body-${i}" aria-label="Dettagli e azioni per ${name}, ${state}"><span class="rn-tag rn-${tone}">${state}</span>${caret}</button>
+       <button type="button" class="rn-toggle" aria-expanded="${open}" aria-controls="rn-body-${i}" aria-label="Dettagli e azioni per ${name}, ${state}"><span class="rn-tag rn-${tone}">${state}</span><span class="rn-action-label">${open?"Chiudi":"Apri"}</span>${caret}</button>
+     </div>
+     <div class="rn-step">
+       <span>Ultima ordinaria <b>${p.alignment?.last?fmt(p.alignment.last):'Da verificare'}</b></span>
+       <span>Prima prenotazione <b>${p.firstBooking?fmt(p.firstBooking):p.scheduled?.[0]?.date?fmt(p.scheduled[0].date):'Da definire'}</b></span>
+       <span>Riserve <b>${esc(p.booked)} su ${esc(plan.clients[0]?.sessions)}</b></span>
+       ${Number.isInteger(p.manualRemaining)?`<span>Residue <b>${esc(p.manualRemaining)}</b></span>`:''}
+       <strong>${plan.issue?'Controlla i dati indicati':pending?(waiting||special&&p.booked!==plan.clients[0]?.sessions?'Verifica le disponibilità':'Controlla le date prima di confermare'):p.manualRemaining>0?'Completa il ciclo precedente':special&&!activationCandidate(p)?'Controlla ciclo e copertura delle sedute':'Verifica le sedute prima di attivare'}</strong>
      </div>
      ${plan.issue?`<p class="rn-issue" role="alert">${esc(plan.issue)}</p>`:''}
      <div id="rn-body-${i}" class="rn-more" ${open?'':'hidden'}>
@@ -189,6 +196,7 @@
      const btn=card.querySelector('.rn-toggle'),panel=card.querySelector('.rn-more');
      btn.onclick=()=>{
        panel.hidden=!panel.hidden;
+       btn.querySelector('.rn-action-label').textContent=panel.hidden?'Apri':'Chiudi';
        btn.setAttribute('aria-expanded',String(!panel.hidden));
        if(panel.hidden)expanded.delete(proposals[i].id);else expanded.add(proposals[i].id);
      };
@@ -211,7 +219,11 @@
   const output=btn.closest('.expected-card').querySelector('[data-review]');
   const activate=btn.closest('.expected-card').querySelector('[data-action="activate"]');
   const dates=btn.closest('.expected-card').querySelector('.rn-dates');
-  if(activate){activate.hidden=true;delete activate.dataset.proof;}
+  if(activate){
+    activate.hidden=true;delete activate.dataset.proof;
+    const step=btn.closest('.rn-row')?.querySelector('.rn-step strong');
+    if(step)step.textContent='Verifica le sedute prima di attivare';
+  }
   if(dates){dates.hidden=true;dates.open=false;}
   btn.disabled=true;
   output.textContent='Verifica in corso…';
@@ -230,6 +242,9 @@
      activate.dataset.proof=result.proof;
     }
     activate.hidden=false;
+    const step=btn.closest('.rn-row')?.querySelector('.rn-step strong');
+    if(step)step.textContent='Verifica completata · attivazione manuale';
+    activate.scrollIntoView?.({block:'nearest'});
     output.textContent=output.textContent.replace('Verifica in sola lettura.', 'Date e orari restano invariati.');
     output.focus();
    }
@@ -474,7 +489,6 @@
    UI.openModal(`<div class="modal-body" id="renew-review">
     <div class="rr-head"><div><h3>Preparazione rinnovo</h3>${esc(names)} · ${r.items[0]?.service==='pt12'?'PT 1:2':'PT 1:1'}</div>
     <button class="btn" type="button" id="review-close">Torna ai rinnovi</button></div>
-    ${dateComparison(r.alignment)}
     <div class="rr-panel">
      <div class="rr-head"><strong id="renew-total">${valid?held+' su '+n+(held===1?' riservata':' riservate'):'Riserve da verificare'}</strong>
       ${valid?`<progress id="renew-coverage" value="${held}" max="${n}" aria-label="Sedute riservate"></progress>`:''}</div>
@@ -487,6 +501,7 @@
      </div>
      <small>La conferma richiede tutte le riserve. Nessun incasso automatico. Il passaggio da coppia a individuale richiede una verifica separata.</small>
     </div>
+    ${dateComparison(r.alignment)}
     <div class="rr-list" tabindex="0" role="region" aria-label="Elenco sedute">
     ${rows.map(({x,i,issue})=>`<div class="rr-row${issue?' rr-warn':''}">
       <span><b>${esc(x.date.split('-').reverse().join('/'))} · ${esc(x.time)}</b> · ${esc(x.minutes)} min · ${esc(Services.operatorFullName(x.pt))}

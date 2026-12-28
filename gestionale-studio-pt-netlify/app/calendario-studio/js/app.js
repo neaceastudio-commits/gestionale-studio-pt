@@ -7,13 +7,16 @@
 
 const UI = {
   openModal(html) {
+    window.CalendarSurface?.remember();
     document.getElementById('modal-content').innerHTML = html;
     document.getElementById('modal-overlay').classList.add('open');
     document.body.style.overflow = 'hidden';
+    window.CalendarSurface?.enter();
   },
   closeModal() {
     document.getElementById('modal-overlay').classList.remove('open');
     document.body.style.overflow = '';
+    window.CalendarSurface?.leave();
   },
   showToast(msg, type = 'info') {
     const t = document.createElement('div');
@@ -286,28 +289,28 @@ const App = {
 
         <div class="form-row">
           <div class="form-group">
-            <label>Servizio *</label>
+            <label for="appt-service">Servizio *</label>
             <select id="appt-service" class="form-input" onchange="App._onServiceChange()">
               ${svcsHtml}
             </select>
           </div>
           <div class="form-group">
-            <label>Stato</label>
+            <label for="appt-status">Stato</label>
             <select id="appt-status" class="form-input" ${App.isPortalPtMode() ? 'disabled' : ''}>${statusHtml}</select>
           </div>
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label>Data *</label>
+            <label for="appt-date">Data *</label>
             <input type="date" id="appt-date" class="form-input" value="${appt?.date||defaultDate||''}" onchange="App._onSlotChange()">
           </div>
           <div class="form-group">
-            <label>Ora *</label>
+            <label for="appt-time">Ora *</label>
             <input type="time" id="appt-time" class="form-input" value="${appt?.startTime||defaultStartTime||'09:00'}" step="900" onchange="App._onSlotChange()">
           </div>
           <div class="form-group" id="duration-group">
-            <label>Durata</label>
+            <label for="appt-duration">Durata</label>
             ${durField}
           </div>
         </div>
@@ -325,7 +328,7 @@ const App = {
         <div id="slot-validation" class="slot-validation" style="margin-bottom:8px"></div>
 
         <div class="form-group">
-          <label>Note</label>
+          <label for="appt-notes">Note</label>
           <label><input id="appt-provisional" type="checkbox" ${PTSessionModel.provisional(appt)?'checked':''}> Orario provvisorio — da concordare con il cliente</label>
           <div class="form-hint">Non entra nelle ore prenotate o maturate. Conferma l’orario effettivo prima di registrare la seduta.</div>
           <textarea id="appt-notes" class="form-input" rows="2">${App._escapeHtml(PTSessionModel.strip(appt?.notes))}</textarea>
@@ -378,7 +381,7 @@ const App = {
 
     return `
       <div class="form-group">
-        <label>Cliente${isMulti?'/i':''} *
+        <label for="appt-${pair?'pair-0':'clients'}">Cliente${isMulti?'/i':''} *
           ${compCount>0?`<span class="compat-badge">${compCount} compatibili</span>`:''}
         </label>
         ${pair ? `<div class="form-row">${pairSelect(0)}${pairSelect(1)}</div>` : ''}
@@ -472,7 +475,7 @@ const App = {
 
     return `
       <div class="form-group">
-        <label>Operatore</label>
+        <label for="appt-operator">Operatore</label>
         <select id="appt-operator" class="form-input" onchange="App._onSlotChange()">
           ${opsHtml}
         </select>
@@ -500,9 +503,9 @@ const App = {
       const durationOptions = window.CalendarFlex?.enabled ? CalendarFlex.durations : svc.durationOptions;
       if (durationOptions?.length) {
         const opts = durationOptions.map(v=>`<option value="${v}">${v} min</option>`).join('');
-        group.innerHTML = `<label>Durata</label><select id="appt-duration" class="form-input" onchange="App._onSlotChange()">${opts}</select>`;
+        group.innerHTML = `<label for="appt-duration">Durata</label><select id="appt-duration" class="form-input" onchange="App._onSlotChange()">${opts}</select>`;
       } else {
-        group.innerHTML = `<label>Durata</label>
+        group.innerHTML = `<label for="appt-duration">Durata</label>
           <input type="number" id="appt-duration" class="form-input" value="${svc.durationMin}"
                  readonly style="background:var(--bg);color:var(--text3);cursor:not-allowed">`;
       }
@@ -2260,7 +2263,8 @@ const App = {
         <div class="calendar-help-actions"><button class="neacea-help-trigger" type="button" data-neacea-help="package" aria-haspopup="dialog"><span aria-hidden="true">?</span> Aiuto</button><button class="modal-close" onclick="UI.closeModal()">✕</button></div>
       </div>
       <div class="modal-body package-overview">
-        ${App.canManageStudioData()?`<div class="agenda-links"><button class="btn" type="button" data-client="${App._escapeHtml(clientId)}" onclick="App.openEditClient(this.dataset.client)">Anagrafica</button><button type="button" class="btn" data-client="${App._escapeHtml(clientId)}" onclick="ExpectedRenewals.open(false,this.dataset.client)">Rinnovi del cliente</button></div>`:''}
+        ${!isArchived ? `<div class="cycle-facts"><span>Residue <b>${hasTotal ? metrics.remaining : 'Da impostare'}</b></span><span>Fine stimata <b>${App._fmtLongDate(Clients.getPackageMetrics(client).projectedEnd)||'Da definire'}</b></span><span>Rinnovo <b>${expectedAppointments.length ? expectedAppointments.length+' in agenda' : 'Vedi dettaglio'}</b></span></div>` : ''}
+        ${App.canManageStudioData()?`<div class="agenda-links"><button class="btn" type="button" data-client="${App._escapeHtml(clientId)}" onclick="App.openEditClient(this.dataset.client)">Anagrafica</button><button type="button" class="btn" data-client="${App._escapeHtml(clientId)}" onclick="ExpectedRenewals.open(false,this.dataset.client)">Rinnovi del cliente</button></div>`:''} 
         <div class="package-overview-head">
           <div>
             <div class="eyebrow">Pacchetto acquistato</div>
@@ -2271,11 +2275,11 @@ const App = {
           </div>
           ${isArchived
             ? '<span class="client-history-badge">Storico in sola lettura</span>'
-            : `<div class="action-btns">
+            : `<details class="cycle-tools"><summary>Gestisci pacchetto</summary><div class="action-btns">
                 ${App.isPortalPtMode() ? '' : `<button class="btn" onclick="App.openTransferClient('${client.id}')">Trasferisci PT</button>`}
                 ${window.CalendarAudit?.canShareClients() ? `<button class="btn" onclick="CalendarAudit.openClientSharing('${client.id}')">Condividi cliente con PT</button>` : ''}
                 <button class="btn" onclick="UI.closeModal();App.openEditPackage('${client.id}')">Modifica pacchetto</button>
-              </div>`}
+              ${App.isPortalPtMode() ? '' : `<button class="btn btn-archive" onclick="Clients.suspend('${client.id}')">Sospendi pacchetto</button><button class="btn btn-archive" onclick="Clients.markNotRenewing('${client.id}')">Non rinnova</button>`}</div></details>`}
         </div>
 
         ${App.isPortalPtMode() ? '' : `
@@ -2339,7 +2343,7 @@ const App = {
                 : '<em>Imposta prima il numero di sessioni totali del pacchetto.</em>'}
             </div>
             <div class="package-generate-row">
-              <label>Orario diverso (facoltativo)</label>
+              <label for="pkg-gen-time">Orario diverso (facoltativo)</label>
               <input id="pkg-gen-time" class="form-input" type="time" step="900">
               <p>Se lasci vuoto, ogni giorno mantiene orario e PT dell’ultima seduta corrispondente del ciclo. Se manca un riferimento, indica l’orario.</p>
               <button class="btn-primary" ${hasTotal ? '' : 'disabled'} onclick="App._generateMissingPackageAppointments('${client.id}')">Genera mancanti</button>
@@ -2573,9 +2577,8 @@ const App = {
           ${App.isPortalPtMode() ? '' : `<button class="btn-primary" onclick="Clients.reactivate('${client.id}')">Riattiva cliente</button>`}
         ` : `
           <button class="btn-ghost" onclick="UI.closeModal()">Chiudi</button>
-          ${App.isPortalPtMode() ? '' : `<button class="btn btn-archive" onclick="Clients.suspend('${client.id}')">Sospendi pacchetto</button><button class="btn btn-archive" onclick="Clients.markNotRenewing('${client.id}')">Non rinnova</button>`}
           ${App.isPortalPtMode() ? '' : `<button id="pkg-footer-lessons" class="btn" hidden onclick="App._setPackageWorkspace('lessons')">Torna alle lezioni</button>`}
-          ${App.isPortalPtMode() ? '' : `<button id="pkg-footer-finance" class="btn-primary" onclick="App._setPackageWorkspace('finance')">Pagamenti e rinnovo</button>`}
+          ${App.isPortalPtMode() ? '' : `<button id="pkg-footer-finance" class="btn" onclick="App._setPackageWorkspace('finance')">Pagamenti e rinnovo</button>`}
           <button class="btn-primary" onclick="UI.closeModal();App.openNewAppointment(null,'${client.id}')">Nuovo appuntamento</button>
         `}
       </div>

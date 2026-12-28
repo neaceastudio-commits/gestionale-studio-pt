@@ -54,11 +54,11 @@ const Operators = (() => {
                 </td>
                 <td role="cell">
                   <div class="action-btns">
-                    <button class="btn-icon-sm" title="Modifica" onclick="Operators.openModal('${op.id}')">✏️</button>
-                    <button class="btn-icon-sm" title="${op.active ? 'Disattiva' : 'Attiva'}" onclick="Operators.toggleActive('${op.id}')">
-                      ${op.active ? '🔴' : '🟢'}
+                    <button class="btn staff-choice" title="Modifica" onclick="Operators.openModal('${op.id}')">Modifica</button>
+                    <button class="btn staff-choice" title="${op.active ? 'Disattiva' : 'Attiva'}" onclick="Operators.toggleActive('${op.id}')">
+                      ${op.active ? 'Disattiva' : 'Attiva'}
                     </button>
-                    <button class="btn-icon-sm" title="Elimina" onclick="Operators.confirmDelete('${op.id}')">🗑️</button>
+                    <button class="btn staff-choice" title="Elimina" onclick="Operators.confirmDelete('${op.id}')">Elimina</button>
                   </div>
                 </td>
               </tr>

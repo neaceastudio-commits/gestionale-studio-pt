@@ -228,7 +228,13 @@
       @page { size: A4; margin: 14mm 13mm; }
     }
     @media screen and (max-width: 900px) {
-      .toolbar { position: static; }
+      .toolbar { position: static; flex-wrap:wrap; gap:10px; }
+      .loading,.error,.toolbar>div,.toolbar-actions,.page>* {max-width:100%;min-width:0;overflow-wrap:anywhere;box-sizing:border-box}
+      .toolbar-actions{flex-wrap:wrap}
+      .toolbar-actions button{min-height:44px;white-space:normal}
+      .page{box-sizing:border-box;min-height:auto}
+      .page :is(input,textarea,select,img,canvas){max-width:100%;box-sizing:border-box}
+      .page :is(.field,.signature,.consent-row>*){min-width:0;overflow-wrap:anywhere}
       .page { width: calc(100vw - 24px); padding: 18px; margin: 12px; }
       .grid, .signature-grid { grid-template-columns: 1fr; }
     }

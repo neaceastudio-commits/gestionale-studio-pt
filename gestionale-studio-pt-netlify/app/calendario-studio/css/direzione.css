@@ -1,0 +1,152 @@
+/* Direzione · scala tipografica e comandi condivisi */
+body.studio{--ink:#152e44;--action:#006556;--text3:#445e73;--accent:#e7c56e}
+.studio :is(button,input,select,textarea,summary){font-family:inherit;touch-action:manipulation}
+.studio :is(button,summary,a):focus-visible{outline:3px solid #006557;outline-offset:2px;box-shadow:0 0 0 2px white}
+.studio :is(.topbar,.btn-primary) :focus-visible{outline-color:var(--accent)}
+.studio :is(.kpi-value,.event-time,.week-event-time,.appt-time,.sat-label,.rn-date,.cycle-facts){font-variant-numeric:tabular-nums}
+.studio :is(.main-content,#modal-content) .btn-primary:not(:disabled),body.studio .topbar .calendar-create{background:var(--action)!important;color:white!important;border-color:var(--action)!important}
+.studio :is(.main-content,#modal-content) .btn-primary:not(:disabled):hover{background:#00493e!important}
+.studio :is(.btn,.btn-primary,.btn-ghost,.modal-close,summary,.pt-action,.rn-edit,.rn-toggle){min-height:40px;line-height:1.28;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+.studio .modal-close{min-width:40px}
+.studio .kpi-card{justify-content:flex-start;align-items:stretch}
+.studio .kpi-label{min-height:2.6em;line-height:1.3}
+.studio .kpi-sub-text{min-height:2.7em;font-size:12px}
+.studio .appt-row .appt-status{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.studio .appt-status .status-pill{white-space:normal}
+.studio .agenda-person{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal;color:var(--ink)}
+.studio:has(:is(#view-day,#view-week,#view-dashboard).active .view-header .btn-primary) .topbar .calendar-create{display:none!important}
+@media(min-width:1101px){
+ .studio .topbar:has(.calendar-wordmark){padding:10px 11px;gap:4px;scroll-padding-block:12px}
+ .studio .topbar :is(.calendar-wordmark,.topbar-tab,.calendar-other-views,.calendar-more-panel,.topbar-right,.topbar-btn,.studio-group){flex-shrink:0;height:auto;max-height:none;overflow:visible}
+ .studio .topbar .topbar-tab[data-view]{grid-template-columns:31px minmax(0,1fr);padding:5px 7px;column-gap:8px;line-height:1.23}
+ .studio .topbar .topbar-tab small{font-size:12px;line-height:1.25;white-space:normal}
+ .studio .topbar .studio-group{margin:7px 8px 2px;line-height:1.4;font-size:11px}
+ .studio .topbar .topbar-right .topbar-btn:not([hidden]){padding:7px 10px;line-height:1.3;min-height:38px}
+ .studio .topbar .topbar-tabs,.studio .topbar .topbar-right{gap:3px}
+ .studio #view-day .day-layout{grid-template-columns:minmax(0,1fr) clamp(230px,19vw,322px)}
+}
+@media(min-width:1101px) and (max-height:820px){
+ .studio .topbar .studio-logo{height:45px}
+ .studio .topbar .topbar-tab[data-view]{padding-block:3px}
+ .studio .topbar .calendar-wordmark .topbar-sub,.studio .topbar #topbar-clock{display:none}
+ .studio .topbar .studio-group{margin-block:3px 1px}
+}
+.studio #view-day .day-sidebar{min-width:0;max-height:none;overflow:visible}
+.studio .day-sidebar :is(.card,.card-title,.card-header,.fixed-schedule-row){height:auto;max-height:none;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+.studio .day-sidebar .card-header{padding:13px 15px;color:var(--ink);font-weight:800;font-size:15px}
+.studio .day-sidebar summary::after{content:'＋';margin-left:auto}
+.studio .day-sidebar details[open] summary::after{content:'−'}
+.studio .day-sidebar .sat-list{max-height:min(46dvh,480px);overflow-y:auto}
+.studio .sat-slot :is(.sat-pct,.sat-label,.sat-pct span),.studio .hour-line>span{font-size:12px!important;color:#36546c}
+.studio .sat-slot{display:grid;grid-template-columns:45px minmax(25px,1fr) auto;align-items:center;min-height:30px}
+.studio .sat-slot .sat-pct{width:auto}
+/* La posizione e l'altezza rimangono quelle dell'agenda. */
+.studio #view-day .cal-event[data-minutes]{display:grid;grid-template-columns:max-content minmax(0,1fr) auto auto;grid-template-rows:repeat(3,minmax(0,1fr));align-items:center;column-gap:7px;box-sizing:border-box;padding:3px 8px;line-height:1.16;border-radius:8px;box-shadow:inset 0 -2px white}
+.studio #view-day .cal-event :is(.event-client,.event-time,.event-op,.event-svc){min-width:0;margin:0;float:none;opacity:1;color:#16344d!important;font-size:13px;line-height:1.18}
+.studio #view-day .cal-event .event-time{grid-area:1/1;font-weight:900}
+.studio #view-day .cal-event .event-svc{grid-area:1/2;font-weight:800}
+.studio #view-day .cal-event .event-client{grid-area:2/1/3/3;white-space:nowrap;overflow:auto;scrollbar-width:none}
+.studio #view-day .cal-event .agenda-person{white-space:nowrap;min-height:0;max-width:none;line-height:1.2}
+.studio #view-day .cal-event .event-op{grid-area:3/1/4/3;font-size:12px;white-space:nowrap;overflow:auto;scrollbar-width:none}
+.studio #view-day .cal-event :is(.status-pill,.event-circuit,.forced-overlap-badge,.calendar-agenda-access){grid-column:3;grid-row:auto;position:static;font-size:12px;line-height:1.15;min-height:0;padding:2px 6px;margin:0;white-space:normal;max-width:148px;font-weight:800;color:#173c50;background:#ffffffc9}
+.studio #view-day .cal-event .status-pill:only-of-type{grid-row:1/4}
+.studio :is(#view-day .cal-event,#view-week .week-event,.appt-status) .btn-icon-sm{position:static;transform:none;width:40px;height:40px;min-width:40px;border-radius:9px;font-size:19px;color:#075b50;background:white;border:1px solid #91b9b6;display:inline-grid;place-items:center;line-height:1}
+.studio #view-day .cal-event .btn-icon-sm{grid-area:1/4/4/5}
+.studio #view-day .cal-event:is([data-minutes="30"],[data-minutes="15"]){grid-template-rows:auto;overflow:auto;align-items:start}
+.studio #view-week .week-event{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:center;line-height:1.3;padding:8px}
+.studio #view-week .week-event :is(.week-event-time,.week-event-svc){grid-column:1;grid-row:auto;margin:0;color:var(--ink)!important;font-size:13px}
+.studio #view-week .week-event :is(.week-event-client,.status-pill,.calendar-agenda-access,.forced-overlap-badge){grid-column:1/-1;font-size:12px;line-height:1.3;max-width:100%;padding:2px 0;white-space:normal;overflow-wrap:break-word}
+.studio #view-week .week-event .status-pill{border-radius:5px;padding:4px 6px;color:#173c50}
+.studio #view-week .week-event .btn-icon-sm{grid-area:1/2/3/3}
+@media(min-width:1101px) and (max-width:1359px){.studio #view-week .week-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* Finestre con altezza dipendente da titolo e azioni. */
+#modal-overlay .modal-box{max-height:92dvh;overflow:auto;overscroll-behavior:contain}
+#modal-content:has(>.modal-body){display:flex;flex-flow:column;max-height:91dvh;min-width:0}
+#modal-content>.modal-body{min-height:0;flex:1 1 auto;max-height:none!important;overflow-y:auto;overscroll-behavior:contain}
+#modal-content>:is(.modal-header,.modal-footer){flex:none;position:static;height:auto;gap:8px;padding:12px 18px;flex-wrap:wrap}
+#modal-content>.modal-footer button{font-size:14px;min-height:42px}
+#modal-content :is([hidden],button[hidden]){display:none!important}
+#modal-content :is(.form-input,.form-group,.package-overview-head>*){min-width:0;max-width:100%}
+.studio :is(.person-actions,.cycle-tools,.journey-stats,.risk-actions){min-width:0}
+.studio :is(.person-actions,.cycle-tools,.journey-stats) summary,.studio .pt-request-person summary{padding:9px 5px;color:#005d50;font-weight:800;font-size:14px}
+.studio .person-actions,.studio .cycle-tools[open] .action-btns{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start}
+.studio .person-actions>*{flex:1 1 98px}
+.studio .person-actions details[open]{flex-basis:100%}
+.studio .person-actions .btn,.studio .staff-choice{padding:8px 10px;font-size:13px;max-width:100%;background:#fff;border:1px solid #bbcdd9;color:var(--ink);border-radius:8px}
+.studio .person-actions>.btn:first-child{background:var(--action);color:white}
+.studio .person-actions details .btn{width:100%;margin-bottom:5px}
+.studio .risk-actions{border-top:1px solid #e6bac4;padding-top:10px;margin-top:8px}
+.studio :is(.risk-actions .btn,.cycle-tools .btn-archive,.staff-choice[title=Elimina]){color:#912332;background:#fff7f6}
+.studio .client-data-table .op-name-cell>div{min-width:0}
+.studio .client-data-table .op-name-cell{flex-wrap:wrap}
+.studio .client-data-table th:nth-child(4){letter-spacing:0;font-size:11px}
+.studio #view-operators .action-btns{display:flex;flex-wrap:wrap;gap:6px}
+.cycle-facts,.rn-step{display:flex;align-items:center;gap:10px 24px;flex-wrap:wrap;color:#38556c;background:#edf5f6;padding:12px 16px;border-left:3px solid var(--accent);border-radius:8px;font-size:13px}
+.cycle-facts{margin-bottom:12px}
+.cycle-facts span{flex:1 1 auto}
+.cycle-facts b,.rn-step b{display:block;color:var(--ink);font-size:15px}
+.rn-step strong{margin-left:auto;color:#00574c}
+#modal-content .rn-shift details[open],#modal-content .rn-more>details[open],#modal-content .rn-dates[open]{overflow:auto;max-height:32dvh;scrollbar-gutter:stable}
+#modal-content #renew-review .rr-panel{flex:none;padding:12px;border-left:4px solid var(--action)}
+#modal-content #renew-review .rr-list{flex:1 1 auto;min-height:145px;max-height:48dvh;overflow-y:auto}
+#modal-content #renew-review .rr-actions button{flex:1 1 auto}
+#modal-content :is(.expected-advance:has([data-action=activate]:not([hidden])) [data-action=verify],#renew-all:disabled,#renew-confirm:disabled,.expected-actions [data-action=confirm]:disabled){background:#e5edf1!important;color:#455e70!important;opacity:1;border:1px solid #aebfc8!important}
+#modal-content .expected-actions:not(:has([data-action=confirm]:enabled)) [data-action=review]{background:var(--action);color:white}
+.studio .room-svc-tag{display:grid;gap:4px;grid-template-columns:minmax(0,1fr);white-space:normal;overflow-wrap:anywhere;max-width:100%;font-size:13px;line-height:1.35;color:#19344a!important}
+.studio .room-svc-tag :is(small,.status-pill){font-size:12px;white-space:normal;overflow-wrap:anywhere}
+.studio .slot-proof{display:grid;grid-template-columns:1fr 1.4fr 2fr;gap:6px;border-top:1px solid #d5e0e9;padding-block:9px}
+@media(max-width:760px){
+ .studio .topbar .calendar-more-panel{max-height:calc(100dvh - 116px);overscroll-behavior:contain}
+ .studio :is(.main-content,#modal-content) :is(.btn,.btn-primary,.btn-ghost,summary,.modal-close){min-height:44px}
+ #modal-content>.modal-footer{padding:8px;gap:5px}
+ #modal-content>.modal-footer button{flex:1 1 112px;padding:7px}
+ #modal-content .package-overview-head,.studio .slot-proof{display:grid;grid-template-columns:minmax(0,1fr)}
+ .cycle-facts,.rn-step{gap:9px;padding:10px}
+ .rn-step strong{flex-basis:100%}
+ .studio .calendar-day-entry .status-pill,.studio .room-cell .status-pill{white-space:normal;overflow-wrap:anywhere}
+ .studio .room-cell,.studio .room-cell-svcs{min-width:0;flex-wrap:wrap}
+ .studio .journey-grid{grid-template-columns:minmax(0,1fr)}
+ .studio .journey-card :is(h2,.journey-card-head){min-width:0;overflow-wrap:anywhere}
+}
+@media(max-height:500px){
+ #modal-content:has(>.modal-body){display:block;max-height:none}
+}
+.studio :is(.eyebrow,.role-tag,.studio-group,.form-group label,.form-hint,.package-overview small,.neacea-help-trigger,.client-data-table th,.sec-title,.topbar-tab small){font-size:12px}
+.studio :is(.week-event,.appt-row,.op-name-cell,.client-data-table) .agenda-person{min-height:28px;line-height:1.35}
+.studio #view-day .cal-event .agenda-person{height:20px;line-height:20px}
+.studio #view-day .cal-event .event-client{min-height:20px}
+.studio #view-day .cal-event[data-minutes="60"]{container-type:inline-size}
+@container(max-width:405px){
+ .studio #view-day .cal-event .status-pill:only-of-type{grid-area:3/2/4/4;justify-self:end;padding:1px 5px}
+ .studio #view-day .cal-event .event-client{grid-area:2/1/3/4}
+ .studio #view-day .cal-event .event-op{grid-area:3/1/4/2;max-width:84px}
+ .studio #view-day .cal-event .event-svc{grid-area:1/2/2/4}
+}
+.studio #view-day .cal-event:focus-visible{outline-offset:-3px}
+#expected-renewals-body .rn-action-label{font-size:13px;font-weight:800;color:#00574c}
+#expected-renewals-body .rn-toggle{flex-wrap:wrap;justify-content:center;min-height:42px}
+#expected-renewals-body .rn-more:not([hidden]){display:flex;flex-direction:column;gap:8px}
+#expected-renewals-body .rn-more>:is(.expected-advance,.expected-actions){order:-1}
+#expected-renewals-body .rn-more>details[open]{max-height:30dvh;overflow:auto}
+#modal-content .rn-more .expected-advance [data-action=activate]{scroll-margin:20px}
+#modal-content .rr-actions button[disabled]{opacity:1;color:#40586b!important;background:#e6eef3!important;border-color:#acc0cf!important}
+.studio .topbar :is(button,a):focus-visible{outline-color:var(--accent)}
+@media(min-width:1101px) and (max-width:1220px){
+ .studio #view-day .day-layout{grid-template-columns:minmax(0,1fr)}
+ .studio #view-day .day-sidebar{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;align-items:start}
+}
+.studio .slot-proof>*{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.4;font-size:13px}
+.studio .pt-request-person>span{min-width:0;overflow-wrap:anywhere}
+.studio .person-actions button:disabled{color:#53677a;background:#edf1f4;cursor:default}
+.studio .week-event .agenda-person{white-space:normal;overflow-wrap:anywhere;text-align:left}
+.studio .week-event .week-event-client{min-width:0}
+.studio #modal-content .rn-shift button[data-align]{color:#005a50;border:1px solid #6c9692;background:white}
+.studio #modal-content .rn-more .expected-advance:has([data-action=activate]:not([hidden])) [data-action=verify]:enabled{background:white!important;color:#00574c!important;border-color:#789995!important}
+@media(max-width:760px){.studio .person-actions .btn,.studio .staff-choice{min-height:44px}}
+.studio .client-data-table .op-name-cell{display:grid;grid-template-columns:32px minmax(0,1fr);align-items:start;gap:8px}
+.studio .client-data-table .op-name-cell .agenda-person{font-size:13px;overflow-wrap:anywhere;white-space:normal;text-align:left}
+.studio .client-data-table .person-actions summary{padding-inline:1px;font-size:13px}
+.studio .client-data-table .person-actions summary::marker{font-size:10px}
+.studio .client-data-table .package-alerts button,.studio .package-alert-tags button{font-size:12px;min-height:32px;white-space:normal;overflow-wrap:anywhere}
+.studio #view-day .day-sidebar>.card+.card{margin-top:10px}
+.studio .cal-event .event-svc{overflow-wrap:anywhere}

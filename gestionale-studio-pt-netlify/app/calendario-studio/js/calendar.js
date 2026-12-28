@@ -360,7 +360,7 @@ const Calendar = (() => {
               const isNow = startMin <= nowMin && nowMin < startMin + a.durationMin;
               return `
                 <div data-start-min="${startMin}" data-duration-min="${Number(a.durationMin)}" class="appt-row ${isPast ? 'appt-past' : ''} ${isNow ? 'appt-now' : ''} ${agendaEntryClass(a, agenda)}"
-                     ${preview || a.readOnly ? '' : `onclick="App.openDetail('${a.id}')"`}>
+                     ${preview || a.readOnly ? '' : `tabindex="0" role="group" onclick="App.openDetail('${a.id}')"`}>
                   <div class="appt-color-bar" style="background:${svc?.color}"></div>
                   <div class="appt-time">
                     <span class="appt-start">${a.startTime}</span>
@@ -429,7 +429,7 @@ const Calendar = (() => {
         ? 'Orario da confermare'
         : PTSessionModel.statusLabel(appointment, CONFIG.STATUS);
       const tag = 'div';
-      const action = appointment.readOnly ? '' : `data-day-appointment="${escape(appointment.id)}"`;
+      const action = appointment.readOnly ? '' : `tabindex="0" role="group" data-day-appointment="${escape(appointment.id)}"`;
       return { time: appointment.startTime, markup: `<${tag} class="calendar-day-entry ${agendaEntryClass(appointment, agenda)}" ${action}>
         <span class="calendar-entry-time">${appointment.readOnly?escape(appointment.startTime.slice(0,5)):`<button type="button" class="agenda-time" aria-label="Dettaglio delle ${escape(appointment.startTime.slice(0,5))}">${escape(appointment.startTime.slice(0,5))}</button>`}<small>${Number(appointment.durationMin)} min</small></span>
         <span class="calendar-entry-info"><strong>${clients?appointment.clientIds.map(id=>App._agendaPerson(id,appointment.readOnly)).join(', '):escape(service?.label||'Appuntamento')}</strong>
@@ -484,14 +484,15 @@ const Calendar = (() => {
       const left = `calc(${leftPercent}% + ${leftPixels}px)`;
       const svc = Services.getService(a.serviceId);
       eventsHtml += `
-        <div class="cal-event ${agendaEntryClass(a, agenda)}" style="${posStyle(a)};left:${left};width:${width};background:${svc?.colorLight};border-left:3px solid ${svc?.color};cursor:pointer"
-             ${a.readOnly ? '' : `onclick="App.openDetail('${a.id}')"`}>
+        <div data-minutes="${Number(a.durationMin)}" class="cal-event ${agendaEntryClass(a, agenda)}" style="${posStyle(a)};left:${left};width:${width};background:${svc?.colorLight};border-left:3px solid ${svc?.color};cursor:pointer"
+             ${a.readOnly ? '' : `tabindex="0" role="group" onclick="App.openDetail('${a.id}')"`}>
           <div class="event-time">${escape(a.startTime)}</div>
           <div class="event-svc" style="color:${svc?.color}">${svc?.label || 'Appuntamento'}</div>
           <div class="event-client">${a.clientIds.map(id=>App._agendaPerson(id,a.readOnly)).join(', ')}</div>
           <div class="event-op">${a.readOnly ? agendaOperator(a) : Services.operatorFullName(a.operatorId)}</div>
           ${agendaBadge(a, agenda)}
           ${a.readOnly ? renewalBadge(a, false) : renewalBadge(a) + (PTSessionModel.provisional(a) ? '<span class="status-pill">Da confermare</span>' : forcedOverlapBadge(a, true))}
+          ${!calendarRenewalLabel(a)&&!PTSessionModel.provisional(a)&&!svc?.isGroup?`<span class="status-pill">${App._escapeHtml(PTSessionModel.statusLabel(a,CONFIG.STATUS))}</span>`:''}
           ${svc?.isGroup ? `<div class="event-circuit">${participantCount(a)}/${svc.maxClients} posti</div>` : ''}
         </div>`;
     });
@@ -606,13 +607,14 @@ const Calendar = (() => {
                 const svc = Services.getService(a.serviceId);
                 return { time: a.startTime, markup: `
                   <div class="week-event ${agendaEntryClass(a, agenda)}" style="background:${svc?.colorLight};border-left:3px solid ${svc?.color}"
-                       ${a.readOnly ? '' : `onclick="App.openDetail('${a.id}')"`}>
+                       ${a.readOnly ? '' : `tabindex="0" role="group" onclick="App.openDetail('${a.id}')"`}>
                     <span class="week-event-time">${a.readOnly ? App._escapeHtml(a.startTime) : a.startTime}</span>
                     <span class="week-event-svc" style="color:${svc?.color}">${svc?.label || 'Appuntamento'}</span>
                     <span class="week-event-client">${a.clientIds.map(id=>App._agendaPerson(id,a.readOnly)).join(', ')}</span>
                     ${a.readOnly ? `<span class="week-event-client">${agendaOperator(a)}</span>` : ''}
                     ${agendaBadge(a, agenda)}
                     ${a.readOnly ? renewalBadge(a, false) : renewalBadge(a) + (PTSessionModel.provisional(a) ? '<span class="status-pill">Da confermare</span>' : forcedOverlapBadge(a, true))}
+          ${!calendarRenewalLabel(a)&&!PTSessionModel.provisional(a)&&!svc?.isGroup?`<span class="status-pill">${App._escapeHtml(PTSessionModel.statusLabel(a,CONFIG.STATUS))}</span>`:''}
                     ${svc?.isGroup ? `<span class="circuit-mini">${participantCount(a)}/${svc.maxClients}</span>` : ''}
                   </div>` };
               }).concat((warningRange?.rows || []).filter(row => row.date === dateStr)
@@ -643,6 +645,7 @@ const Calendar = (() => {
   // VISTA SALA / SATURAZIONE
   // ─────────────────────────────────────────────────────
 
+  function escapeRoomName(a) { return App._escapeHtml(a.operatorId && Services.operatorFullName(a.operatorId) || 'Operatore da verificare'); }
   function renderRoom() {
     const dateStr = fmt(currentDate);
     const agenda = agendaForRange(dateStr);
@@ -674,9 +677,9 @@ const Calendar = (() => {
           <div class="room-cell-svcs">
             ${appts.map(a => {
               const svc = Services.getService(a.serviceId);
-              const action = a.readOnly ? `title="${agendaOperator(a)}"` : `onclick="App.openDetail('${a.id}')" title="${a.clientIds.map(id=>Services.clientFullName(id)).join(', ')}"`;
+              const action = a.readOnly ? `title="${agendaOperator(a)}"` : `tabindex="0" role="group" onclick="App.openDetail('${a.id}')" title="${a.clientIds.map(id=>Services.clientFullName(id)).join(', ')}"`;
               return `<span class="room-svc-tag ${agendaEntryClass(a, agenda)}" style="background:${svc?.colorLight};color:${svc?.color};border:1px solid ${svc?.color}44" ${action}>
-                ${svc?.label}${svc?.isGroup ? ` ${participantCount(a)}/${svc.maxClients}` : ''}
+                ${svc?.label}<small>${a.readOnly?agendaOperator(a):escapeRoomName(a)}</small>${svc?.isGroup ? ` ${participantCount(a)}/${svc.maxClients}` : ''}
                 ${a.readOnly ? '' : Services.hasForcedPt11Overlap(a) ? ' ⚠ 2x PT' : ''}
                 ${agendaBadge(a, agenda)}
                 ${renewalBadge(a, false)}

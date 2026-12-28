@@ -6,3 +6,17 @@
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 
 #selectedNames{font-size:12px;line-height:1.6;margin-top:6px;overflow-wrap:anywhere}.recipient-label{display:block}#recipientAudit,#directoryAudit{font-size:12px}
+/* Direzione */
+body .tabs,body .workspace-bar,body .audiences,.save-row{display:flex;flex-wrap:wrap;gap:8px;overflow:visible;height:auto}
+body .tabs button,.save-row a,body button{min-height:42px;font:inherit;font-weight:700;white-space:normal;display:inline-flex;align-items:center;justify-content:center}
+body button[hidden]{display:none}
+body .tabs [aria-pressed=true],body #draft{background:#006557;color:white;border-color:#006557;border-radius:9px}
+.save-row a{color:#005a50;text-underline-offset:3px}
+#controlla-messaggio{min-width:0;scroll-margin-top:16px}
+#sendNow{margin-top:18px;border:2px solid #163149;background:#163149;color:white}
+#sendNow:disabled{background:#e2e9ee;color:#445668;border-color:#ccd7e0;opacity:1}
+body :focus-visible{outline:3px solid #007264;outline-offset:3px}
+@media(max-width:760px){body .workspace-bar{position:static}body .tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}body .tabs button{padding:7px 4px;font-size:14px}body .step,body .review-card,.editor-column,.review-column{min-width:0;overflow-wrap:anywhere}body .save-row{align-items:center}}
+body .type-cards .type-card{display:grid;justify-items:start;text-align:left}
+body .tabs button{min-height:44px;gap:4px}
+body :is(.review-card,.editor-column,.review-column,.workspace) button[hidden]{display:none}

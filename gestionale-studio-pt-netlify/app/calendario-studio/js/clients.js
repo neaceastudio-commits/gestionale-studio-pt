@@ -578,21 +578,17 @@ const Clients = (() => {
                   </div>`}
                 </td>
                 <td>
-                  <div class="action-btns">
-                    <button class="btn-icon-sm" title="Quadro pacchetto" onclick="event.stopPropagation();App.openPackageOverview('${c.id}')">📊</button>
-                    <button class="btn-icon-sm" title="Consenso informato" onclick="event.stopPropagation();window.open('consenso/?cliente=${encodeURIComponent(c.id)}','_blank')">📄</button>
-                    ${showingHistory ? `
-                      ${ptMode ? '' : `<button class="btn-icon-sm" title="Riattiva cliente" onclick="event.stopPropagation();Clients.reactivate('${c.id}')">🟢</button>`}
-                    ` : `
-                      ${ptMode ? '' : `<button class="btn-icon-sm" title="Modifica anagrafica" onclick="event.stopPropagation();App.openEditClient('${c.id}')">✏️</button>`}
-                      ${ptMode ? '' : `<button class="btn-icon-sm" title="Trasferisci cliente a un altro PT" onclick="event.stopPropagation();App.openTransferClient('${c.id}')">⇄</button>`}
-                      <button class="btn-icon-sm" title="Nuovo appuntamento" onclick="event.stopPropagation();App.openNewAppointment(null,'${c.id}')">📅</button>
-                      ${ptMode ? '' : `
-                        <button class="btn-icon-sm archive" title="Sospendi pacchetto: conserva le lezioni residue" onclick="event.stopPropagation();Clients.suspend('${c.id}')">⏸</button>
-                        <button class="btn-icon-sm archive" title="Non rinnova: interrompi il prossimo pacchetto" onclick="event.stopPropagation();Clients.markNotRenewing('${c.id}')">📥</button>
-                        <button class="btn-icon-sm danger" title="Elimina cliente" onclick="event.stopPropagation();Clients.confirmDelete('${c.id}')">🗑</button>
-                      `}
-                    `}
+                  <div class="person-actions" onclick="event.stopPropagation()">
+                    <button class="btn" title="Quadro pacchetto" onclick="event.stopPropagation();App.openPackageOverview('${c.id}')">Pacchetto</button>
+                    ${!showingHistory?`<button class="btn" type="button" title="Apri la prossima seduta del ciclo" data-next="${escapeHtml(metrics.next?.id||'')}" data-date="${escapeHtml(metrics.next?.date||'')}" onclick="event.stopPropagation();if(this.dataset.next)App.openDetail(this.dataset.next);else Calendar.switchView('day',this.dataset.date)" ${metrics.next?.date?'':'disabled'}>Prossima${metrics.next?.date?'':' · assente'}</button>
+                    ${typeof App!=="undefined"&&App.canManageStudioData?.()?`<button type="button" class="btn" onclick="ExpectedRenewals.open(false,'${c.id}')">Rinnovo</button>`:''}`:''}
+                    <details><summary>Altre azioni</summary>
+                     ${showingHistory?'':`<button class="btn" type="button" onclick="event.stopPropagation();App.openNewAppointment(null,'${c.id}')" title="Nuovo appuntamento">Nuovo appuntamento</button>`}
+                     <button class="btn" title="Consenso informato" onclick="event.stopPropagation();window.open('consenso/?cliente=${encodeURIComponent(c.id)}','_blank')">Consenso informato</button>
+                     ${ptMode?'':showingHistory?`<button class="btn" title="Riattiva cliente" onclick="event.stopPropagation();Clients.reactivate('${c.id}')">Riattiva cliente</button>`:`
+                     <button class="btn" title="Modifica anagrafica" onclick="event.stopPropagation();App.openEditClient('${c.id}')">Modifica anagrafica</button><button class="btn" title="Trasferisci cliente a un altro PT" onclick="event.stopPropagation();App.openTransferClient('${c.id}')">Trasferisci a un PT</button>
+                     <div class="risk-actions"><button class="btn archive" title="Sospendi pacchetto: conserva le lezioni residue" onclick="event.stopPropagation();Clients.suspend('${c.id}')">Sospendi pacchetto</button><button class="btn archive" title="Non rinnova: interrompi il prossimo pacchetto" onclick="event.stopPropagation();Clients.markNotRenewing('${c.id}')">Non rinnova</button><button class="btn danger" title="Elimina cliente" onclick="event.stopPropagation();Clients.confirmDelete('${c.id}')">Elimina cliente</button></div>`}
+                    </details>
                   </div>
                 </td>
               </tr>`;
