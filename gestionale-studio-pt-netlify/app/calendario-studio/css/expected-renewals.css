@@ -186,3 +186,11 @@ button.agenda-person:hover,button.agenda-time:hover{color:#075b54;background:#e4
 .rn-shift p{margin:8px 0}
 .rn-shift button{margin-top:5px}
 .rn-shift button:focus-visible,.rn-shift summary:focus-visible{outline:3px solid #0861a2;outline-offset:3px}
+
+#expected-renewals-body .rn-compare{color:#19344c;background:#f3f7fa;border-left:4px solid #b67a23;border-radius:8px;padding:12px 16px;line-height:1.55;overflow-wrap:anywhere}
+#expected-renewals-body .rn-compare p{margin:6px 0 10px}
+#expected-renewals-body .rn-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:10px}
+#expected-renewals-body .rn-columns>div{background:white;border-radius:8px;padding:12px}
+#expected-renewals-body .rn-columns>div+div{background:#dff3ef;color:#084d49}
+#expected-renewals-body .rn-columns span{display:block;font-size:14px}
+#expected-renewals-body [data-action=confirm]{white-space:normal;min-height:44px;height:auto;max-width:100%;line-height:1.35}

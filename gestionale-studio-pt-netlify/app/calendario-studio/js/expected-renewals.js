@@ -89,7 +89,7 @@
      <p>Restano prenotate. Nessuna presenza o assenza è stata registrata.</p>
      ${unresolved.map(a=>`<div><button type="button" class="btn" data-unresolved="${esc(a.id)}">${esc(a.names.join(' + '))} · ${fmt(a.date)} · ${esc(a.time)}</button></div>`).join('')}</details>`;
  }
- const section=p=>p.retired?.length||p.plan.issue?'Verifica dati':awaitingDates(p)||needsReprogramming(p)?'Da programmare':p.state==='pending'?'Da confermare':activationCandidate(p)?'Da verificare':'Confermati in attesa';
+ const section=p=>p.schedule?.reason||p.retired?.length||p.plan.issue?'Verifica dati':p.schedule?.realign?'Da verificare':awaitingDates(p)||needsReprogramming(p)?'Da programmare':p.state==='pending'?'Da confermare':activationCandidate(p)?'Da verificare':'Confermati in attesa';
  const editable=p=>['pending','confirmed'].includes(p.state)&&!p.retired?.length&&!p.recoveryFor;
  const norm=t=>t.toLocaleLowerCase('it-IT').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
  function dateComparison(a,id){
@@ -115,9 +115,33 @@
     ${!id?'<b>Le azioni qui sotto usano ancora le date salvate. Torna ai rinnovi per confrontarle.</b>':''}
    </section>`;
  }
+ function compareSchedule(p){
+  const v=p.schedule;
+  if(!v||!v.changes?.length&&!v.reason)return '';
+  const slot=s=>{
+   const name=Services.operatorFullName(s.operatorId);
+   return esc(days[s.day])+' '+esc(s.time)+' · '+esc(s.duration)+' min · '+esc(!name||name==='-'?'Trainer '+(s.operatorId||'da verificare'):name);
+  };
+  const group=(title,slots)=>'<div><b>'+title+'</b>'+slots.map(x=>'<span>'+slot(x)+'</span>').join('')+'</div>';
+  return `<div class="rn-compare">
+   ${(v.changes||[]).map(x=>`<p><b>Dal ${fmt(x.from)}</b> · Orari abituali in vigore dal ${fmt(x.effective)}</p>
+     <div class="rn-columns">${group('Proposta salvata',x.before)}${group('Orari del Quadro',x.after)}</div>`).join('')}
+   ${(v.problems||[]).map(d=>`<p class="rn-issue"><b>${fmt(d.date)} · ${esc(d.problem)}</b>
+    ${d.actual?'<br>In agenda · '+slot(d.actual):''}
+    ${d.expected?'<br>Nel Quadro dal '+fmt(d.effective)+' · '+slot(d.expected):''}
+    ${d.appointment?'<br><button type="button" class="btn" data-check-date="'+esc(d.appointment)+'">Apri seduta del '+fmt(d.date)+'</button>':''}</p>`).join('')}
+   ${v.reason?`<p>${v.problems?.length?'Apri la seduta e confrontala con «Orari abituali». Se non coincidono, verifica con la Direzione quale orario mantenere. Nessuna data viene spostata.':'Verifica i dati indicati nel Quadro, poi riapri i rinnovi.'}</p>
+    <button type="button" class="btn" data-quadro="${esc(p.client_ids[0])}">Apri Quadro pacchetto</button>`:
+    `<p><b>${esc(p.booked)} riserve compatibili.</b> Aggiorni solo lo schema del rinnovo. Date, trainer delle sedute, prezzo e numero di lezioni restano invariati.</p>
+    <details class="rn-dates"><summary>Controlla le ${esc(p.booked)} date che restano in agenda</summary>
+     <ol>${p.scheduled.map(a=>'<li>'+fmt(a.date)+' · '+esc(a.time)+'</li>').join('')}</ol></details>
+    <p>${v.remaining===0?'Ciclo esaurito. La conferma attiva il pacchetto.':'Il pacchetto si attiverà solo a ciclo esaurito.'} Nessun incasso.</p>`}
+  </div>`;
+ }
  function row(p,i){
    const plan=p.plan, pending=p.state==='pending',waiting=awaitingDates(p),key=section(p);
    const name=esc(p.names.join(' + ')),id=esc(p.id),open=expanded.has(p.id);
+   const blocked=p.schedule?.reason,align=p.schedule?.realign&&!blocked;
    const special=plan.individual,canEdit=editable(p);
    const state=key==='Confermati in attesa'?'In attesa di attivazione':key;
    const tone=key==='Verifica dati'?'error':key==='Da programmare'?'schedule':pending?'pending':key==='Da verificare'?'review':'held';
@@ -130,32 +154,34 @@
      <div class="rn-line">
        <div class="rn-who"><h4>${p.names.map((n,j)=>person(p.client_ids[j],n)).join(' + ')}</h4>
         <span>${label} · ${esc(assignedLabel(p))}</span></div>
-       <div class="rn-date"><strong>${p.alignment?.before?fmt(p.alignment.before[0].date):waiting&&!plan.issue?fmt(plan.startDate):waiting||needsReprogramming(p)?'Date da definire':fmt(p.firstBooking||plan.startDate)}</strong>
-        <span>${p.alignment?.after?'Proposta · '+fmt(p.alignment.after[0].date):p.alignment?.warning?'Date da verificare':p.firstBooking?'Prima prenotazione':waiting&&!plan.issue?'Decorrenza · nessuna riserva':waiting||needsReprogramming(p)?'Nessuna riserva':'Inizio previsto'}</span></div>
+       <div class="rn-date"><strong>${!p.schedule&&p.alignment?.before?fmt(p.alignment.before[0].date):waiting&&!plan.issue?fmt(plan.startDate):waiting||needsReprogramming(p)?'Date da definire':fmt(p.firstBooking||plan.startDate)}</strong>
+        <span>${!p.schedule&&p.alignment?.after?'Proposta · '+fmt(p.alignment.after[0].date):p.alignment?.warning?'Date da verificare':p.firstBooking?'Prima prenotazione':waiting&&!plan.issue?'Decorrenza · nessuna riserva':waiting||needsReprogramming(p)?'Nessuna riserva':'Inizio previsto'}</span></div>
        <div class="rn-pack">${prices}
          ${canEdit?`<button type="button" class="rn-edit" data-action="edit" data-id="${id}" aria-label="Modifica lezioni e prezzo per ${name}">${pen}Modifica lezioni e prezzo</button>`:`<span>${why}</span>`}</div>
        <button type="button" class="rn-toggle" aria-expanded="${open}" aria-controls="rn-body-${i}" aria-label="Dettagli e azioni per ${name}, ${state}"><span class="rn-tag rn-${tone}">${state}</span><span class="rn-action-label">${open?"Chiudi":"Apri"}</span>${caret}</button>
      </div>
      <div class="rn-step">
-       <span>Ultima ordinaria <b>${p.alignment?.last?fmt(p.alignment.last):'Da verificare'}</b></span>
+       <span>Ultima ordinaria <b>${p.schedule?.last?fmt(p.schedule.last):p.alignment?.last?fmt(p.alignment.last):'Da verificare'}</b></span>
        <span>Prima prenotazione <b>${p.firstBooking?fmt(p.firstBooking):p.scheduled?.[0]?.date?fmt(p.scheduled[0].date):'Da definire'}</b></span>
        <span>Riserve <b>${esc(p.booked)} su ${esc(plan.clients[0]?.sessions)}</b></span>
-       ${Number.isInteger(p.manualRemaining)?`<span>Residue <b>${esc(p.manualRemaining)}</b></span>`:''}
-       <strong>${plan.issue?'Controlla i dati indicati':pending?(waiting||special&&p.booked!==plan.clients[0]?.sessions?'Verifica le disponibilità':'Controlla le date prima di confermare'):p.manualRemaining>0?'Completa il ciclo precedente':special&&!activationCandidate(p)?'Controlla ciclo e copertura delle sedute':'Verifica le sedute prima di attivare'}</strong>
+       ${Number.isInteger(p.schedule?.remaining)?`<span>Residue <b>${esc(p.schedule.remaining)}</b></span>`:Number.isInteger(p.manualRemaining)?`<span>Residue <b>${esc(p.manualRemaining)}</b></span>`:''}
+       <strong>${blocked?'Conferma sospesa · Apri i dettagli':align?'Orari cambiati · Confronta e conferma':plan.issue?'Controlla i dati indicati':pending?(waiting||special&&p.booked!==plan.clients[0]?.sessions?'Verifica le disponibilità':'Controlla le date prima di confermare'):p.manualRemaining>0?'Completa il ciclo precedente':special&&!activationCandidate(p)?'Controlla ciclo e copertura delle sedute':'Verifica le sedute prima di attivare'}</strong>
      </div>
+     ${blocked?`<p class="rn-issue" role="alert">${esc(blocked)}</p>`:""}
      ${plan.issue?`<p class="rn-issue" role="alert">${esc(plan.issue)}</p>`:''}
      <div id="rn-body-${i}" class="rn-more" ${open?'':'hidden'}>
-       ${dateComparison(p.alignment,p.id)}
+       ${compareSchedule(p)}
+       ${p.schedule?.changes?.length||blocked?"":dateComparison(p.alignment,p.id)}
        <p><strong>${esc(p.booked)} prenotate</strong> · ${esc(p.performed)} svolte o con assenza registrata</p>
-       ${slots?`<p><b>Orario del rinnovo</b> · ${slots}</p>`:''}
+       ${slots&&!p.schedule?.changes?.length?`<p><b>Orario del rinnovo</b> · ${slots}</p>`:''}
        ${plan.notice?`<p role="status">${esc(plan.notice)}</p>`:''}
        ${why?`<p>${why}. Lezioni e prezzo non sono modificabili qui.</p>`:''}
        ${waiting?'<p>Nessun nuovo pacchetto attivo. Verifica le disponibilità prima di approvare le date.</p>':''}
        ${pending&&plan.pendingReplan?`<p><b>Confermando il rinnovo convalidi anche le nuove date.</b></p><details open><summary>Nuove prenotazioni (${esc(p.scheduled.length)})</summary><p>${p.scheduled.map(a=>fmt(a.date)+' · '+esc(a.time)).join(' &nbsp; / &nbsp; ')}</p></details>`:''}
-       ${pending&&plan.individual&&plan.serviceId==='pt11'?'<p>La conferma mantiene le riserve. Attivazione manuale a ciclo esaurito. Nessun incasso automatico.</p>':pending&&!waiting?'<p>La conferma di un PT 1:1 con tutte le date riservate può attivare il nuovo pacchetto a ciclo esaurito. Nessun incasso automatico.</p>':'<p>Incasso da registrare separatamente.</p>'}
+       ${align||blocked?'':pending&&plan.individual&&plan.serviceId==='pt11'?'<p>La conferma mantiene le riserve. Attivazione manuale a ciclo esaurito. Nessun incasso automatico.</p>':pending&&!waiting?'<p>La conferma di un PT 1:1 con tutte le date riservate può attivare il nuovo pacchetto a ciclo esaurito. Nessun incasso automatico.</p>':'<p>Incasso da registrare separatamente.</p>'}
        ${activationDetails(p)}
        ${pending?`<div class="expected-actions">
-         ${!waiting?`<button type="button" class="btn-primary" data-action="confirm" data-id="${id}" ${plan.issue||special&&p.booked!==plan.clients[0].sessions?'disabled':''}>Conferma rinnovo</button>`:''}
+         ${!waiting?`<button type="button" class="btn-primary" data-action="confirm" data-id="${id}" ${blocked||plan.issue||special&&p.booked!==plan.clients[0].sessions?'disabled':''}>${align?'Allinea orari e conferma rinnovo':'Conferma rinnovo'}</button>`:''}
          ${special?`<button type="button" class="btn" data-action="review" data-id="${id}">${waiting?'Esamina disponibilità':'Verifica riserve'}</button>`:`<button type="button" class="btn" data-action="decline" data-id="${id}">Non rinnova</button>`}
        </div>`:''}
      </div></section>`;
@@ -203,6 +229,17 @@
    });
    filter();
    if(clientFilter)b.querySelector('#rn-reset').onclick=()=>open();
+   b.querySelectorAll('[data-check-date]').forEach(btn=>btn.onclick=()=>{
+    const id=btn.dataset.checkDate;
+    const owner=proposals.find(p=>p.schedule?.problems?.some(d=>d.appointment===id));
+    const a=State.getAppointments().find(x=>x.id===id);
+    if(!owner||!a||!a.clientIds?.includes(owner.client_ids[0])||!a.notes?.includes('[RINNOVO-PREVISTO '+owner.id+']')||
+       !owner.schedule.problems.some(d=>d.appointment===id&&a.date===d.date)){
+     UI.showToast('Dati cambiati. Riapri il Calendario prima di controllare la seduta.','error');return;
+    }
+    App.openDetail(id)
+   });
+   b.querySelectorAll('[data-quadro]').forEach(btn=>btn.onclick=()=>App.openPackageOverview(btn.dataset.quadro));
    b.querySelectorAll('[data-unresolved]').forEach(btn=>btn.onclick=()=>App.openDetail(btn.dataset.unresolved));
    b.querySelector('#expected-refresh').onclick=()=>open(true,clientFilter);
    b.querySelectorAll('[data-align]').forEach(btn=>btn.onclick=()=>{
@@ -260,9 +297,17 @@
    button.hidden=true;delete button.dataset.proof;
   }
   if(action==='confirm'&&p.state!=='pending')return UI.showToast('Rinnovo già confermato','error');
+  if(action==='confirm'&&p.schedule){
+   if(p.schedule.reason||!p.schedule.check)return;
+   extra={scheduleCheck:p.schedule.check,acceptSchedule:!!p.schedule.realign};
+  }
   if(action==='decline'&&!confirm('Liberare le prenotazioni del rinnovo? Le lezioni già svolte e i compensi maturati vengono conservati.'))return;
   busy=true;const b=document.getElementById('expected-renewals-body');const enabled=[...b.querySelectorAll('button:not(:disabled)')];enabled.forEach(x=>x.disabled=true);const status=b.querySelector('#expected-status');if(status)status.textContent='Verifica e salvataggio in corso…';
   try{const saved=await api({action,id,version:p.version,...extra});await SupabaseSync.pullAll();Calendar.render();if(typeof Clients!=='undefined')Clients.render();await open(false,clientFilter);
+  if(action==='confirm'&&saved.state==='activated'){
+   const note=document.getElementById('expected-status');
+   if(note)note.textContent='Pacchetto attivo · '+p.booked+' sedute nel ciclo corrente. Nessun incasso registrato.';
+  }
   if(action==='activate'&&p.plan.individual){
    const note=document.getElementById('expected-status');
    if(note)note.textContent='Pacchetto attivo · '+p.booked+' sedute trasferite. Nessun incasso registrato.';
