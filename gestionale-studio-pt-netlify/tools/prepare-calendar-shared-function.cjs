@@ -23,3 +23,11 @@ for(const name of ['expected-renewals.js','calendar-fixed-schedule.cjs']){
  if(!source.includes(imported))throw Error('Weekly schedule dependency is missing: '+name);
  fs.writeFileSync(file,source.replace(imported,"require('./package-schedule')"));
 }
+
+// Activity endpoints use the same ledger as the browser and the finance endpoint.
+const finance=path.join(lib,'calendar-client-finance.js');
+const ledgerImport="require('../../../app/calendario-studio/js/package-ledger')";
+const financeSource=fs.readFileSync(finance,'utf8');
+if(!financeSource.includes(ledgerImport))throw Error('Missing Calendar package ledger import');
+fs.copyFileSync(path.resolve(__dirname,'../app/calendario-studio/js/package-ledger.js'),path.join(lib,'package-ledger.js'));
+fs.writeFileSync(finance,financeSource.replace(ledgerImport,"require('./package-ledger')"));
