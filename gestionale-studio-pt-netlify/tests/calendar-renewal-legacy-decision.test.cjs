@@ -23,6 +23,10 @@ function scenario({individual=false,stale=false}={}){
  const calls=[];
  const db=async(t,o)=>{
   if(t==='rpc/calendar_reserved_review')return [];
+  if(t==='rpc/calendar_renewal_keep_bookings'){
+   calls.push(o.body.p_payload);
+   return {id:p.id,state:'activated'};
+  }
   if(t==='rpc/calendar_pt_review_confirm'){
    const payload=o.body.p_payload;
    if(!payload.apply)return {ready:true};
@@ -37,7 +41,7 @@ function scenario({individual=false,stale=false}={}){
   return structuredClone(data[t]);
  };
  const service=createService({db,approverId:'owner'});
- return {calls,appointments,run:(action,extra={},actor='owner')=>service.handle(actor,{action,id:p.id,version:2,...extra})};
+ return {calls,appointments,p,run:(action,extra={},actor='owner')=>service.handle(actor,{action,id:p.id,version:2,...extra})};
 }
 
 test('Storico 8/8: scelta esplicita, sedute e PT invariati, nessun incasso',async()=>{
@@ -74,4 +78,29 @@ test('77 individuali: accesso riservato e nessuna conferma o attivazione implici
  assert.deepEqual(calls,[]);
  assert.equal((await run('stato77')).stato,'sospeso');
  assert.deepEqual(calls,['stato']);
+});
+test('Decorrenza sovrapposta, solo la Direzione può accettare la prima data effettiva senza spostare sedute',async()=>{
+ const {calls,appointments,p,run}=scenario({stale:true});
+ const first=p.plan.startDate;
+ p.plan.startDate='2098-12-29';
+ for(const a of appointments)a.notes=a.notes.replace(first,p.plan.startDate);
+ appointments.push({id:'last',client_ids:['a'],service_id:'pt11',date:p.plan.startDate,
+   operator_id:'previous',status:'fatto',start_time:'10:00:00',duration_min:60,notes:''});
+ const [card]=(await run('list')).proposals;
+ assert.equal(card.schedule?.newStart,first);
+ const input={reviewedHours:true,scheduleCheck:card.schedule.check,hours:{mode:'keep'},acceptStart:first};
+ await assert.rejects(run('confirm',input,'other'),/Direzione/);
+ await assert.rejects(run('confirm',{...input,acceptStart:undefined}));
+ await assert.rejects(run('confirm',{...input,hours:{mode:'custom'}}));
+ const last=appointments[7].date;
+ appointments[7].date='2099-05-04';
+ await assert.rejects(run('confirm',input));
+ assert.equal(calls.length,0);
+ appointments[7].date=last;
+ await run('confirm',input);
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].start,first);
+ assert.equal(calls[0].keep,true);
+ assert.deepEqual(calls[0].agenda.map(x=>x[0]),appointments.slice(0,8).map(x=>x.id));
+ assert.equal(calls[0].original.startDate,'2098-12-29');
 });

@@ -99,7 +99,7 @@
    if(p.manualRemaining>0)return '<p role="status">Rinnovo confermato. Completa il ciclo precedente (sedute residue: '+esc(p.manualRemaining)+'). Poi verifica le riserve e attiva il pacchetto.</p>';
    if(!activationCandidate(p))return '<p role="status">Attivazione in attesa. La Direzione deve controllare il ciclo e la copertura di tutte le sedute.</p>';
    return `<div class="expected-advance"><strong>Ciclo precedente esaurito</strong>
-    <p>Verifica le ${esc(p.booked)} riserve. Solo la Direzione può attivare il pacchetto.</p>
+    <p>Accesso Direzione · ${esc(p.booked)} sedute prenotate. La verifica non attiva il pacchetto.</p>
     <button class="btn-primary" type="button" data-action="verify" data-id="${esc(p.id)}">Verifica sedute</button>
     <p role="status" tabindex="-1" data-review></p>
     <details class="rn-dates" hidden><summary></summary><ol></ol></details>
@@ -161,13 +161,14 @@
   if(v.independent&&!v.reason){
     const freq=v.frequency,missing=v.missing||0;
     return `<div class="rn-compare rn-hours rn-independent">
-      <strong>Orari abituali · solo suggerimenti</strong>
+      <strong>${v.newStart?'Nuova decorrenza dal '+fmt(v.newStart):'Orari abituali · solo suggerimenti'}</strong>
+      ${v.newStart?'<p>La data proposta del '+fmt(p.plan.startDate)+' è superata. Puoi usare la prima prenotazione e mantenere il trainer indicato su tutte le sedute.</p>':''}
       ${v.current.length?'<div class="rn-columns">'+v.current.map(x=>group('Dal '+fmt(x.from),x.slots)).join('')+'</div>':'<p>Nessun orario abituale. Puoi confermare comunque.</p>'}
       ${p.booked?`<details class="rn-dates"><summary>Controlla le ${esc(p.booked)} date già riservate</summary><ol>${p.scheduled.map(a=>'<li>'+fmt(a.date)+' · '+esc(a.time)+'</li>').join('')}</ol></details>`:''}
-      <p>${missing?'Da prenotare ancora '+esc(missing)+' lezioni. Gli orari scelti valgono solo per queste date.':'Tutte le lezioni sono già riservate. Cambiare gli orari qui non le sposta.'} Il Quadro rimane invariato.</p>
+      ${v.newStart?'':'<p>'+ (missing?'Da prenotare ancora '+esc(missing)+' lezioni. Gli orari scelti valgono solo per queste date.':'Tutte le lezioni sono già riservate. Cambiare gli orari qui non le sposta.')+' Il Quadro rimane invariato.</p>'}
       <div class="rn-options" role="group" aria-label="Orari del rinnovo">
        <button type="button" class="btn" aria-pressed="false" data-hours="keep">${p.booked?'Mantieni le date riservate':'Decidi le date più avanti'}</button>
-       <button type="button" class="btn" aria-pressed="false" data-hours="other">Scegli altri orari</button>
+       ${v.newStart?'':'<button type="button" class="btn" aria-pressed="false" data-hours="other">Scegli altri orari</button>'}
       </div>
       <fieldset data-alternative hidden>
        <legend>Solo per questo rinnovo</legend>
@@ -269,7 +270,7 @@
        ${!pending&&plan.serviceId==='pt11'&&p.scheduled?.length?`<details class="rn-dates" data-saved-list><summary>Date in agenda (${p.scheduled.length})</summary><ol>${p.scheduled.map(a=>'<li data-saved="'+esc(a.date+'T'+a.time)+'">'+fmt(a.date)+' · '+esc(a.time)+'</li>').join('')}</ol></details>`:''}
        ${activationDetails(p)}
        ${pending&&p.seats?`<div class="expected-actions"><button type="button" class="btn-primary" data-adesioni="${id}">Adesioni e rinunce</button></div>`:pending?`<div class="expected-actions">
-         ${!waiting?`<button type="button" class="btn-primary" data-action="confirm" data-id="${id}" ${blocked||p.schedule?.current||plan.issue||special&&p.booked!==plan.clients[0].sessions?'disabled':''}>${align&&!p.schedule?.current?'Allinea orari e conferma rinnovo':'Conferma rinnovo'}</button>`:''}
+         ${!waiting?`<button type="button" class="btn-primary" data-action="confirm" data-id="${id}" ${blocked||p.schedule?.current||plan.issue||special&&p.booked!==plan.clients[0].sessions?'disabled':''}>${p.schedule?.newStart?'Conferma e attiva dal '+fmt(p.schedule.newStart):align&&!p.schedule?.current?'Allinea orari e conferma rinnovo':'Conferma rinnovo'}</button>`:''}
          ${special?p.schedule?.current||blocked?'':`<button type="button" class="btn" data-action="review" data-id="${id}">${waiting?'Esamina disponibilità':'Verifica riserve'}</button>`:`<button type="button" class="btn" data-action="decline" data-id="${id}">Non rinnova</button>`}
        </div>`:''}
      </div></section>`;
@@ -353,6 +354,9 @@
    buttons.forEach(btn=>btn.onclick=()=>{selected=btn.dataset.filter;filter()});
    cards.forEach((card,i)=>{
      const btn=card.querySelector('.rn-toggle'),panel=card.querySelector('.rn-more');
+     // Read the suspension before any decision. Do not generate an activation proof on open.
+     const p=proposals[i],verify=panel.querySelector('[data-action="verify"]');
+     if(verify&&p.plan.individual&&p.booked===77&&activationCandidate(p))verifyRenewal(verify,null,true);
      const resume=panel.querySelector('[data-resume]');if(resume)bindResume(resume,proposals[i]);
      const box=panel.querySelector('.rn-hours');
      if(box){
@@ -462,9 +466,9 @@
  }
 
 
- async function verifyRenewal(btn,receipt=null){
+ async function verifyRenewal(btn,receipt=null,statusOnly=false){
   const p=proposals.find(x=>x.id===btn.dataset.id);
-  if(!p||p.state!=='confirmed'||btn.disabled||busy)return;
+  if(!p||p.state!=='confirmed'||btn.disabled||busy&&!statusOnly)return;
   const card=btn.closest('.expected-card');
   const output=card.querySelector('[data-review]');
   const activate=card.querySelector('[data-action="activate"]');
@@ -483,6 +487,8 @@
    if(protected77)card.querySelector('[data-decision]')?.remove();
    if(protected77&&!receipt){
     const status=await api({...request,action:'stato77'});
+    if(!btn.isConnected)return;
+    if(status.stato==='ordinario'&&statusOnly){output.textContent='Verifica le sedute per procedere.';return}
     if(status.stato!=='ordinario'){
      const pending=status.stato==='sospeso_da_convalidare'&&status.richiesta;
      if(!pending&&status.stato!=='sospeso')throw Error('Stato variato. Riapri il rinnovo.');
@@ -490,6 +496,8 @@
      panel.dataset.decision='';
      panel.innerHTML=pending?'<p>La sospensione resta attiva fino alla verifica del ciclo, della coppia precedente e delle 77 riserve. Dopo 10 minuti dovrai ripetere la decisione.</p><button class="btn-primary" type="button" data-validate>Convalida e revoca la sospensione</button>':'<label><input type="checkbox"> Scelgo di procedere con 77 lezioni. Le sedute restano invariate.</label><button class="btn-primary" type="button" data-decide disabled>Registra decisione</button>';
      output.textContent=pending?'Decisione registrata · attivazione separata':'Rinnovo sospeso · già confermato. La decisione della Direzione non attiva il pacchetto.';
+     const label=card.querySelector('.rn-step strong');
+     if(label)label.textContent=pending?'Sospensione da convalidare':'Rinnovo sospeso · decidi se mantenere le 77 sedute';
      output.after(panel);
      const submit=panel.querySelector('button'),choice=panel.querySelector('input');
      if(choice)choice.onchange=()=>submit.disabled=!choice.checked;
@@ -505,7 +513,7 @@
       }catch(e){output.textContent=e.message;panel.remove();output.focus()}
       finally{btn.disabled=false}
      };
-     output.focus();return;
+     if(!statusOnly)output.focus();return;
     }
    }
    const result=await api(receipt?{...request,action:'convalida77',richiesta:receipt}:{...request,action:'verify'});
@@ -528,7 +536,11 @@
     output.textContent=output.textContent.replace('Verifica in sola lettura.', 'Date e orari restano invariati.');
     output.focus();
    }
-  }catch(e){output.textContent=e.message;}
+  }catch(e){
+   output.textContent=e.message;
+   const label=card.querySelector('.rn-step strong');
+   if(statusOnly&&label)label.textContent='Stato non disponibile · riprova con Verifica sedute';
+  }
   finally{btn.disabled=false;}
  }
  async function act(action,id,extra={}){
@@ -549,6 +561,7 @@
     if(p.schedule.independent){
      if(!card.hours)return;
      extra.hours=card.hours;
+     if(p.schedule.newStart)extra.acceptStart=p.schedule.newStart;
     }else if(!card.querySelector('[data-hours=keep][aria-pressed=true]'))return;
    }
    if(p.schedule.shared?.length&&!confirm('Trainer già impegnato il '+p.schedule.shared.map(fmt).join(', ')+'. Confermare lo stesso trainer? Annulla per modificare la seduta in agenda.'))return
