@@ -62,7 +62,7 @@ function card(s) {
     <div class="grid"><div><span class="pill">${esc(s.state)}</span><h2>${esc(s.name||'Scheda in agenda')}</h2></div>
     <div>Fine ${dt(s.last)} · Riserve <strong>${esc(s.booked)}/${esc(s.n)}</strong><br>Inizio ${esc(dt(s.start))} · ${Math.max(0,s.n-s.booked)} mancanti</div>
     <div>${s.archived?'':s.pair&&!s.confirms?btn('adesioni','Adesioni','primary'):s.future?'':btn('native','Apri in Rinnovi previsti','primary')}</div></div>
-    ${(s.slots||[]).map(x=>esc(days[x.day]+' '+x.time+' · '+(x.operatorId||'Trainer da scegliere'))).join(' / ')}
+    ${(s.slots||[]).map(x=>esc(days[x.day]+' '+x.time+(x.operatorId?' · '+x.operatorId:''))).join(' / ')}
     ${!s.archived&&!s.pair?'<div class="line">'+(!s.confirms?btn('nativeConfirm','Conferma rinnovo'):'')+btn('nativeEdit','Modifica pacchetto e prezzo')+'</div>':''}
     ${s.alerts.map(x=>'<p>'+esc(x)+'</p>').join('')}
     ${(s.transfer||[]).map((x,i)=>btn('condividi','Trainer impegnato il '+dt(x.date)+' · Scegli','','data-choice="'+i+'"')).join('')}
@@ -76,7 +76,7 @@ function card(s) {
     ${details===s.id?s.rows.map((r,i)=>'<p>'+dt(r.d)+' · '+time(r.t)+' · '+esc(r.tr)+' · '+esc(r.names?.join(' + ')||s.name)+'</p>').join(''):''}
     ${s.ordinary&&details===s.id?btn('posticipa','Rinvia')+(!s.confirms&&s.booked===s.n&&s.slots.length?btn('settimanaPT','Cambia frequenza'):''):''}
     ${s.confirms&&!s.pair&&s.past?.length?btn('inizio','Verifica le riserve passate'):''}
-    ${s.partial?btn('completaDate','Riserva le date abituali libere'):''}
+    ${s.partial?btn('completaDate','Riserva le date libere'):''}
     ${s.canPay&&!s.suspended?btn('payment','Registra acconto'):''}
     ${s.future||s.archived?'':'<small>Gestisci le date e la conferma sulla scheda originale.</small>'}</article>`;
     const pending = s.state === 'Da confermare';
@@ -189,9 +189,34 @@ async function pairAction(op,s,b){
 
 async function action(op, s, b) {
     if(s?.ordinary&&op==='posticipa'){
-      return form('Rinvia il rinnovo','<p>Restano le prenotazioni dalla nuova data in poi. Le date precedenti saranno ripianificate. Controlla prima le presenze.</p>'+input('d','Dal','date',s.start),'Conferma rinvio',async v=>{
-       await request(s.id,'rinvia',{d:v.d},s.rev);modal.close();await load()
-      })
+      let ready,serial=0,timer
+      form('Rinvia il rinnovo',input('d','Dal','date',s.start)+
+       '<section style="width:100%"><strong id="summary" role="status"></strong><div id="preview" tabindex="0" aria-label="Date del rinvio" style="line-height:1.75;max-height:38vh;overflow:auto"></div></section>',
+       'Conferma rinvio',async v=>{
+        if(!ready||ready.d!==v.d)throw Error('Controlla prima le date del rinvio.')
+        await request(s.id,'rinvia',{d:v.d,previewKey:ready.previewKey},s.rev)
+        modal.close();await load()
+       })
+      const date=$('#d'),save=$('#save'),out=$('#preview'),summary=$('#summary')
+      function review(){
+       clearTimeout(timer)
+       const token=++serial,d=date.value
+       ready=null;save.disabled=true
+       $('#dialogError').replaceChildren()
+       out.replaceChildren()
+       if(!d||d<=s.start){summary.textContent='Scegli una data successiva al '+dt(s.start)+'.';return}
+       summary.textContent='Verifico le date…'
+       timer=setTimeout(async()=>{
+        try{
+         const plan=await api({id:s.id,op:'anteprimaRinvio',args:{d},rev:s.rev})
+         if(token!==serial||!out.isConnected||!modal.open)return
+         parent.ExpectedRenewals.showDates(out,summary,plan)
+         ready={d,previewKey:plan.previewKey};save.disabled=false
+        }catch(e){if(token===serial)summary.textContent=e.message}
+       },100)
+      }
+      date.oninput=review;date.onchange=review;review()
+      return
     }
     if(s?.ordinary&&op==='settimanaPT'){
       const tr=s.slots[0].operatorId

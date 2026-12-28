@@ -34,12 +34,14 @@ async function handle(db,actor,{id,rev,key,op,args={}}){
   const [p]=await db('calendar_expected_renewals',{query:'?select=id,plan,state,version&id=eq.'+encodeURIComponent(id)+'&limit=1'})
   if(p?.state==='activated')return rpc('attivo',{op,rev,args,stamp:args.stamp})
  }
- if(['rinvia','decorrenza'].includes(op)&&/^[a-f0-9-]{36}$/.test(id)){
+ if(['anteprimaRinvio','rinvia','decorrenza'].includes(op)&&/^[a-f0-9-]{36}$/.test(id)){
   const [p]=await db('calendar_expected_renewals',{query:'?select=id,plan,state,version&id=eq.'+encodeURIComponent(id)+'&limit=1'})
   if(p){
-   if(p.version!==rev||p.plan.serviceId!=='pt11'||p.plan.individual||!['pending','confirmed'].includes(p.state)||args.d<=p.plan.startDate||args.d<today())throw Error('Scegli una data successiva.')
+   if(p.version!==rev)throw Error('Il rinnovo è già cambiato in un’altra finestra. Questo rinvio non è stato salvato. Riapri il rinnovo e controlla le date prima di riprovare.')
+   if(p.plan.serviceId!=='pt11'||p.plan.individual||!['pending','confirmed'].includes(p.state)||args.d<=p.plan.startDate||args.d<today())throw Error('Scegli una data successiva.')
    const native=require('./expected-renewals').createService({db,approverId:process.env.RENEWAL_APPROVER_ID,scope:null})
-   const result=await native.handle(actor,{action:'edit',id,version:rev,clients:p.plan.clients,startDate:args.d,defer:op==='rinvia',replanPast:op==='decorrenza'?args.replanPast:null})
+   const result=await native.handle(actor,{action:op==='anteprimaRinvio'?'previewEdit':'edit',id,version:rev,clients:p.plan.clients,startDate:args.d,previewKey:args.previewKey,defer:op!=='decorrenza',replanPast:op==='decorrenza'?args.replanPast:null})
+   if(op==='anteprimaRinvio')return result
    return {rev:result.version,state:result.state}
   }
  }
@@ -81,7 +83,7 @@ async function handle(db,actor,{id,rev,key,op,args={}}){
   }
   if(items.some(s=>ids.has(s.id)))throw Error('Rinnovo presente due volte. Torna a Rinnovi previsti e verifica il ciclo originale.')
   return {items:[...activated.map(x=>({...x,native:true,archived:true,name:x.positions.map(p=>p.label).join(' + '),state:'Attivo',rows:[],alerts:[],pending:apple.has(x.id)?['Apple']:[],booked:x.positions[0].booked,n:x.positions[0].credits})),...proposals.map(p=>({
-   ...totals(p),transfer:p.transfer||[],ordinary:p.plan.serviceId==='pt11'&&!p.plan.individual&&!p.plan.future&&!p.plan.choice&&!p.plan.periods?.length&&!p.plan.openDates&&!p.plan.replacements,past:p.scheduled.filter(x=>x.date<today()&&x.status==='prenotato').map(x=>[x.id,x.date]),openDates:p.plan.openDates||[],slots:p.plan.slots||[],last:p.schedule?.last||p.nativeLast,partial:p.state==='confirmed'&&p.plan.serviceId==='pt11'&&!p.plan.individual&&p.booked<p.plan.clients[0]?.sessions,id:p.id,rev:p.version,native:true,name:(p.futureNames||p.names).join(' + '),n:p.plan.future?.n||p.plan.clients[0]?.sessions,booked:p.booked,
+   ...totals(p),transfer:p.transfer||[],ordinary:p.plan.serviceId==='pt11'&&!p.plan.individual&&!p.plan.future&&!p.plan.choice&&!p.plan.periods?.length&&!p.plan.openDates&&!p.plan.replacements,past:p.scheduled.filter(x=>x.date<today()&&x.status==='prenotato').map(x=>[x.id,x.date]),openDates:p.plan.openDates||[],slots:p.plan.renewalHours?.slots||p.plan.slots||[],last:p.schedule?.last||p.nativeLast,partial:p.state==='confirmed'&&p.plan.serviceId==='pt11'&&(p.plan.renewalHours?p.plan.renewalHours.slots.length===p.plan.renewalHours.frequency:!p.plan.individual)&&p.booked<p.plan.clients[0]?.sessions,id:p.id,rev:p.version,native:true,name:(p.futureNames||p.names).join(' + '),n:p.plan.future?.n||p.plan.clients[0]?.sessions,booked:p.booked,
    state:p.state==='confirmed'?'Confermato':'Da confermare',confirms:Number(p.state==='confirmed'),start:p.plan.startDate,
    rows:p.scheduled.map(a=>{const [h,m]=a.time.split(':').map(Number);return {d:a.date,t:h*60+m,end:h*60+m+a.duration,tr:a.trainer||'Agenda',names:a.names}}),
    alerts:[p.plan.issue,p.schedule?.reason,...(p.booked<p.plan.clients[0].sessions?(p.plan.openDates||[]).filter(x=>!p.scheduled.some(a=>a.date===x.date)).map(x=>x.date+' · '+x.time+' · '+x.reason+(x.other?' · In agenda '+x.other.time+' per '+x.other.duration+' minuti':'')+'. Verifica la data in Agenda.'):[])].filter(Boolean)
@@ -112,6 +114,15 @@ async function handle(db,actor,{id,rev,key,op,args={}}){
   const saved=await native.handle(actor,{action:'confirm',version:rev,id})
   return {rev:saved.version,state:saved.state}
  }
+ if(op==='completaFasce'){
+  const {slots,trainer,booked}=args
+  if(!actor||actor!==process.env.RENEWAL_APPROVER_ID||!Number.isSafeInteger(rev)||!Number.isSafeInteger(booked)||
+     typeof trainer!=='string'||!trainer||!Array.isArray(slots)||!slots.length||slots.length>7||
+     slots.some(x=>!Number.isInteger(x?.day)||x.day<0||x.day>6||typeof x.time!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(x.time))||
+     new Set(slots.map(x=>x.day)).size!==slots.length)throw Error('Indica giorni diversi e un orario valido per ogni fascia.')
+  return rpc('completa',{version:rev,booked,schema:{trainer,appendSlots:slots.map(({day,time})=>({day,time}))}})
+ }
+ if(op==='completaDate'&&!Array.isArray(args.schema))throw Error('Rileggi le fasce prima di riservare.')
  if(op==='leggiOrari'||op==='completaDate')return rpc(op==='leggiOrari'?op:'completa',{version:rev,booked:args.booked,schema:args.schema})
  if(op==='acconto'){
   if(process.env.CALENDAR_RENEWALS_DELIVERY!=='enabled')throw Error('Collegamento Incassi non attivo')
