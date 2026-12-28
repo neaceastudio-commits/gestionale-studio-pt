@@ -3,7 +3,7 @@ const crypto=require('node:crypto');
 const {authenticate,db}=require('./calendar-audit-auth');
 const {all}=require('./studio-private-read.cjs');
 const calendarRevision=require('./calendar-write-revision.cjs');
-const calendarWrites=new Set(['client_transfer','join_pair_sessions','reactivate_pair','package_schedule','regenerate_pt_schedule','save','cancel_and_recover','client_lifecycle','plan_pair_solo','delete','availability','client','operator','assignment','client_group','renew_pt_pair','save_pair_client','correct_pt_sessions','set_client_share','expected_renewals','pt_payments']);
+const calendarWrites=new Set(['client_transfer','join_pair_sessions','reactivate_pair','package_schedule','regenerate_pt_schedule','save','cancel_and_recover','client_lifecycle','plan_pair_solo','delete','availability','client','operator','assignment','client_group','renew_pt_pair','save_pair_client','correct_pt_sessions','set_client_share','expected_renewals','rinnovi_v2','pt_payments']);
 const reply=(statusCode,body)=>({statusCode,headers:{'Content-Type':'application/json','Cache-Control':'no-store','Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Methods':'POST, OPTIONS'},body:JSON.stringify(body)});
 
 function agendaDay(value) {
@@ -115,9 +115,17 @@ exports.createHandler=(source,{ownerOnly=false,enforceCalendarRevision=true}={})
    if(!p.clientId||![null,'regular','occasional'].includes(p.group)||![null,'regular','occasional'].includes(p.expectedGroup))return reply(400,{error:'Gruppo cliente non valido'});
    return reply(200,await db('rpc/calendar_set_client_group',{method:'POST',body:{p_actor_id:actor.id,p_client_id:p.clientId,p_group:p.group,p_expected_group:p.expectedGroup,p_request_id:crypto.randomUUID()}}));
   }
+  if(input.operation==='rinnovi_v2'){
+   if(source!=='calendar'||actor.role!=='owner'||!process.env.RENEWAL_APPROVER_ID||actor.id!==process.env.RENEWAL_APPROVER_ID)return reply(403,{error:'Riservato alla Direzione'});
+   if(process.env.CALENDAR_RENEWALS_V2!=='enabled')return reply(409,{error:'Nuova gestione non attiva. Usa Rinnovi previsti.'});
+   return reply(200,await require('./rinnovi-v2.cjs').handle(db,actor.id,input.payload));
+  }
   if(input.operation==='expected_renewals'){
    if(source!=='calendar'||actor.role!=='owner')return reply(403,{error:'Rinnovi riservati alla Direzione'});
-   return reply(200,await require('./expected-renewals').createService({db,approverId:process.env.RENEWAL_APPROVER_ID,scope:["split","exceptionStatus"].includes(input.payload?.action)?JSON.parse(process.env.RENEWAL_EXCEPTION_SCOPE||"null"):null}).handle(actor.id,input.payload||{}));
+   const output=await require('./expected-renewals').createService({db,approverId:process.env.RENEWAL_APPROVER_ID,scope:["split","exceptionStatus"].includes(input.payload?.action)?JSON.parse(process.env.RENEWAL_EXCEPTION_SCOPE||"null"):null}).handle(actor.id,input.payload||{});
+   if(['list','refresh'].includes(input.payload?.action)&&process.env.CALENDAR_RENEWALS_V2==='enabled'&&actor.id===process.env.RENEWAL_APPROVER_ID)
+    output.hasCycles=true;
+   return reply(200,output);
   }
   if(input.operation==='save_pair_client'){
    if(source!=='calendar'||actor.role!=='owner')return reply(403,{error:'Associazione riservata alla Direzione'});
@@ -179,10 +187,19 @@ exports.createHandler=(source,{ownerOnly=false,enforceCalendarRevision=true}={})
   const payload={...(input.payload||{})};
   if(input.operation==='client' && Array.isArray(payload.rows) && payload.rows.some(row=>Object.hasOwn(row||{},'client_group')))return reply(403,{error:'Usa la gestione gruppi riservata alla Direzione'});
   // JSON null is not SQL NULL: omit the absent optimistic-lock snapshot on create.
+  if(input.operation==='save'&&source==='calendar'&&actor.role==='owner'&&actor.id===process.env.RENEWAL_APPROVER_ID&&process.env.CALENDAR_RENEWALS_V2==='enabled'&&payload.expected?.status==='prenotato'&&payload.appointment?.status==='prenotato'&&payload.expected.date<payload.appointment.date&&payload.expected.service_id==='pt11'&&!payload.expected.notes?.includes('[RINNOVO-PREVISTO ')){
+   const service=require('./expected-renewals').createService({db,approverId:process.env.RENEWAL_APPROVER_ID})
+   const list=await service.handle(actor.id,{action:'list'})
+   const linked=list.proposals.find(p=>p.client_ids.includes(payload.expected.client_ids[0])&&p.nativeLast===payload.expected.date&&p.scheduled?.some(a=>a.date<=payload.appointment.date))
+   if(linked){
+    const conflict=linked.scheduled.filter(a=>a.date<=payload.appointment.date)
+    return reply(409,{error:'La nuova fine del ciclo incontra le riserve del '+conflict.map(x=>x.date).join(', ')+'. Apri Rinnovi previsti e verifica la decorrenza prima di spostare la seduta.'})
+   }
+  }
   if(input.operation==='save' && payload.expected===null)delete payload.expected;
   const result=await db('rpc/calendar_audit_write',{method:'POST',body:{p_actor_id:actor.id,p_actor_role:actor.role,p_source:source,p_request_id:crypto.randomUUID(),p_operation:input.operation,p_payload:payload}});
   if(input.operation==='save'&&source==='calendar'&&actor.role==='owner'&&actor.id===process.env.RENEWAL_APPROVER_ID&&
-     payload.expected?.status==='prenotato'&&payload.expected.id===result?.appointment?.id&&result?.appointment?.service_id==='pt11'){
+     payload.expected?.status==='prenotato'&&payload.expected.id===result?.appointment?.id&&['pt11','pt12'].includes(result?.appointment?.service_id)){
    try{
     const service=require('./expected-renewals').createService({db,approverId:process.env.RENEWAL_APPROVER_ID});
     return reply(200,await service.afterLesson(actor.id,result));

@@ -54,14 +54,42 @@
   const close=dialog.querySelector('.modal-close');
   close.focus({preventScroll:true});
   const header=dialog.querySelector('.modal-header');
+  function cycles(result){
+    if(!header.isConnected||!result?.hasCycles)return
+    for(const p of result.proposals||[])p.seats=p.plan?.serviceId==='pt12'
+    const launch=document.createElement('button')
+    launch.dataset.cycles='true';launch.hidden=!!(clientId||complete);launch.type='button';launch.className='btn';launch.textContent='Gestisci cicli'
+    launch.onclick=()=>{
+     const which=launch.dataset.adesioni;delete launch.dataset.adesioni
+     if(!App.guardStudioManagement())return
+     const root=document.createElement('dialog');root.id='cicli-dialog'
+     root.style.cssText='padding:0;border:0;width:min(1240px,100vw);height:96dvh;max-width:100%;max-height:100%'
+     root.innerHTML='<iframe title="Gestione dei rinnovi" style="border:0;width:100%;height:100%" src="./cicli.html"></iframe>'
+     if(which)root.querySelector('iframe').src='./cicli.html?adesioni='+encodeURIComponent(which)
+     root.openNative=(id,rev,control)=>{
+      const p=proposals.find(x=>x.id===id)
+      if(!p||p.version!==rev)throw Error('Elenco cambiato. Chiudi e riapri Rinnovi previsti.')
+      root.onclose=()=>{root.remove();selected='Tutti';query='';expanded.add(id);render()
+       const button=Array.from(panel.querySelectorAll('[data-id]')).find(x=>x.dataset.id===id&&x.dataset.action===control&&!x.disabled)
+       const el=button||panel.querySelectorAll('.expected-card')[proposals.indexOf(p)]?.querySelector('.rn-toggle')
+       if(button&&control==='edit'){button.click();return}
+       el?.focus();el?.scrollIntoView({block:'center'})
+      }
+      root.close()
+     }
+     root.onclose=()=>{root.remove();if(which)open(false,clientId);else launch.focus()}
+     document.body.append(root);root.showModal()
+    }
+    header.insertBefore(launch,close)
+  }
   header.addEventListener('keydown',cycleTab);panel.addEventListener('keydown',cycleTab);
   function cycleTab(e){
     if(e.key!=='Tab')return;
-    const items=[...dialog.querySelectorAll('button:not(:disabled),input:not(:disabled),summary,[tabindex="0"]')].filter(el=>el.getClientRects().length&&!el.closest('details:not([open]) > :not(summary)'));
-    if(e.shiftKey&&e.target===close){e.preventDefault();items.at(-1)?.focus()}
-    else if(!e.shiftKey&&e.target===items.at(-1)){e.preventDefault();close.focus()}
+    const items=[...dialog.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href],summary,[tabindex="0"]')].filter(el=>el.getClientRects().length&&!el.closest('details:not([open]) > :not(summary)'));
+    if(e.shiftKey&&e.target===items[0]){e.preventDefault();items.at(-1)?.focus()}
+    else if(!e.shiftKey&&e.target===items.at(-1)){e.preventDefault();items[0]?.focus()}
   }
-  try{const r=await api({action:refresh?'refresh':'list'});if(!panel.isConnected)return;info=signals(r,clientFilter);selected='Tutti';query='';expanded.clear();unresolved=(r.unresolved||[]).filter(a=>!clientFilter||a.clientIds.includes(clientFilter));proposals=r.proposals.filter(p=>!clientFilter||p.client_ids.includes(clientFilter)&&!p.retired?.includes(clientFilter)).map(p=>{const error=r.generationErrors?.find(e=>e.id===p.id);return error?{...p,plan:{...p.plan,issue:'Date non generate: '+error.error}}:p});if(clientFilter&&proposals.length===1)expanded.add(proposals[0].id);render();if(complete&&!proposals[0]?.retired?.length&&proposals.length===1&&(needsReprogramming(proposals[0])||proposals[0].state==='pending'&&proposals[0].plan.issue))edit(proposals[0].id);await SupabaseSync.pullAll();Calendar.render();}
+  try{const r=await api({action:refresh?'refresh':'list'});if(!panel.isConnected)return;cycles(r);info=signals(r,clientFilter);selected='Tutti';query='';expanded.clear();unresolved=(r.unresolved||[]).filter(a=>!clientFilter||a.clientIds.includes(clientFilter));proposals=r.proposals.filter(p=>!clientFilter||p.client_ids.includes(clientFilter)&&!p.retired?.includes(clientFilter)).map(p=>{const error=r.generationErrors?.find(e=>e.id===p.id);return error?{...p,plan:{...p.plan,issue:'Date non generate: '+error.error}}:p});if(clientFilter&&proposals.length===1)expanded.add(proposals[0].id);render();if(complete&&!proposals[0]?.retired?.length&&proposals.length===1&&(needsReprogramming(proposals[0])||proposals[0].state==='pending'&&proposals[0].plan.issue))edit(proposals[0].id);await SupabaseSync.pullAll();Calendar.render();}
   catch(e){const b=document.getElementById('expected-renewals-body');if(b===panel){b.setAttribute('role','alert');b.textContent=e.message;}}
  }
  function activationDetails(p){
@@ -79,7 +107,7 @@
   }
   const blockers=State.getAppointments().filter(a=>a.status==='prenotato'&&a.date>=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome'}).format(new Date())&&!String(a.notes||'').includes('[RINNOVO-PREVISTO ')&&p.client_ids.some(id=>a.clientIds?.includes(id)&&Services.appointmentInCurrentPackageCycle(a,Services.getClient(id))));
   const detail=blockers.length?'<p role="alert">Il pacchetto precedente ha ancora queste lezioni aperte:</p>'+blockers.map(a=>`<p><button class="btn" onclick="App.openDetail('${esc(a.id)}')">${esc(a.date)} · ${esc(a.startTime)} · ${esc((a.clientIds||[]).map(id=>Services.clientFullName(id)).join(' + '))} · Prenotato</button></p>`).join(''):'';
-  if(needsReprogramming(p))return detail+`<p>Le prenotazioni del rinnovo sono state annullate. Imposta le nuove date. Il rinnovo resta confermato. Il recupero resta nel pacchetto corrente.</p><button class="btn-primary" data-action="edit" data-id="${esc(p.id)}">Riprogramma rinnovo</button>`;
+  if(needsReprogramming(p))return detail+`<p>Non ci sono prenotazioni attive per il rinnovo. Imposta le nuove date. Il rinnovo resta confermato. Il recupero resta nel pacchetto corrente.</p><button class="btn-primary" data-action="edit" data-id="${esc(p.id)}">Riprogramma rinnovo</button>`;
   if(activationCandidate(p)&&!blockers.length)return detail+`<div class="expected-advance"><strong>Ciclo precedente esaurito</strong><p>Controlla le date per trasferire le sedute nel ciclo corrente.</p><button class="btn-primary" type="button" data-action="verify" data-id="${esc(p.id)}">Verifica per attivare</button><p role="status" tabindex="-1" data-review></p><button hidden class="btn-primary" type="button" data-action="activate" data-id="${esc(p.id)}">Attiva pacchetto</button></div>`;
   return detail+`<button class="btn-primary" type="button" data-action="verify" data-id="${esc(p.id)}">Verifica rinnovo</button><p role="status" data-review></p>`;
  }
@@ -135,24 +163,24 @@
     `<p><b>${esc(p.booked)} riserve compatibili.</b> Aggiorni solo lo schema del rinnovo. Date, trainer delle sedute, prezzo e numero di lezioni restano invariati.</p>
     <details class="rn-dates"><summary>Controlla le ${esc(p.booked)} date che restano in agenda</summary>
      <ol>${p.scheduled.map(a=>'<li>'+fmt(a.date)+' · '+esc(a.time)+'</li>').join('')}</ol></details>
-    <p>${v.remaining===0?'Ciclo esaurito. La conferma attiva il pacchetto.':'Il pacchetto si attiverà solo a ciclo esaurito.'} Nessun incasso.</p>`}
+    <p>${v.missing?'Conferma senza aggiungere altre date. L’attivazione resta da verificare.':v.remaining===0?'Ciclo esaurito. La conferma attiva il pacchetto.':'Il pacchetto si attiverà solo a ciclo esaurito.'} Nessun incasso.</p>`}
   </div>`;
  }
  function row(p,i){
    const plan=p.plan, pending=p.state==='pending',waiting=awaitingDates(p),key=section(p);
    const name=esc(p.names.join(' + ')),id=esc(p.id),open=expanded.has(p.id);
    const blocked=p.schedule?.reason,align=p.schedule?.realign&&!blocked;
-   const special=plan.individual,canEdit=editable(p);
+   const special=plan.individual,canEdit=!plan.future&&editable(p);
    const state=key==='Confermati in attesa'?'In attesa di attivazione':key;
    const tone=key==='Verifica dati'?'error':key==='Da programmare'?'schedule':pending?'pending':key==='Da verificare'?'review':'held';
    const label=plan.serviceId==='pt12'?'PT 1:2':'PT 1:1';
-   const prices=plan.clients.map((c,j)=>`<div>${plan.clients.length>1?esc(p.names[j])+' · ':''}<strong>${esc(c.sessions)} lezioni</strong> · ${Number.isFinite(c.amount)&&c.amount>=0?money.format(Number(c.amount)):'Importo da verificare'}</div>`).join('');
-   const why=canEdit?'':'Storico di un ciclo separato';
+   const prices=plan.future?'<div>'+esc(plan.future.n)+' lezioni · '+(plan.future.price==null?'Prezzo da definire':money.format(plan.future.price/100))+'</div>':plan.clients.map((c,j)=>`<div>${plan.clients.length>1?esc(p.names[j])+' · ':''}<strong>${esc(c.sessions)} lezioni</strong> · ${Number.isFinite(c.amount)&&c.amount>=0?money.format(Number(c.amount)):'Importo da verificare'}</div>`).join('');
+   const why=plan.future?'Adesioni in Gestisci cicli':canEdit?'':'Storico di un ciclo separato';
    const slots=[{from:plan.startDate,slots:plan.slots},...(plan.periods||[])].filter(w=>w.slots?.length)
     .map((w,j)=>(j?'Dal '+fmt(w.from)+' · ':'')+w.slots.map(s=>days[s.day]+' '+esc(s.time)+' ('+esc(s.duration)+' min)').join(', ')).join('<br>');
    return `<section class="expected-card rn-row">
      <div class="rn-line">
-       <div class="rn-who"><h4>${p.names.map((n,j)=>person(p.client_ids[j],n)).join(' + ')}</h4>
+       <div class="rn-who"><h4>${(p.futureNames||p.names).map((n,j)=>person((plan.future?.people||p.client_ids)[j],n)).join(' + ')}</h4>
         <span>${label} · ${esc(assignedLabel(p))}</span></div>
        <div class="rn-date"><strong>${!p.schedule&&p.alignment?.before?fmt(p.alignment.before[0].date):waiting&&!plan.issue?fmt(plan.startDate):waiting||needsReprogramming(p)?'Date da definire':fmt(p.firstBooking||plan.startDate)}</strong>
         <span>${!p.schedule&&p.alignment?.after?'Proposta · '+fmt(p.alignment.after[0].date):p.alignment?.warning?'Date da verificare':p.firstBooking?'Prima prenotazione':waiting&&!plan.issue?'Decorrenza · nessuna riserva':waiting||needsReprogramming(p)?'Nessuna riserva':'Inizio previsto'}</span></div>
@@ -161,9 +189,10 @@
        <button type="button" class="rn-toggle" aria-expanded="${open}" aria-controls="rn-body-${i}" aria-label="Dettagli e azioni per ${name}, ${state}"><span class="rn-tag rn-${tone}">${state}</span><span class="rn-action-label">${open?"Chiudi":"Apri"}</span>${caret}</button>
      </div>
      <div class="rn-step">
+       ${p.schedule?.missing&&!blocked?'<span>Puoi confermare senza prenotare le '+esc(p.schedule.missing)+' lezioni mancanti.</span>':''}
        <span>Ultima ordinaria <b>${p.schedule?.last?fmt(p.schedule.last):p.alignment?.last?fmt(p.alignment.last):'Da verificare'}</b></span>
        <span>Prima prenotazione <b>${p.firstBooking?fmt(p.firstBooking):p.scheduled?.[0]?.date?fmt(p.scheduled[0].date):'Da definire'}</b></span>
-       <span>Riserve <b>${esc(p.booked)} su ${esc(plan.clients[0]?.sessions)}</b></span>
+       <span>Riserve <b>${esc(p.booked)} su ${esc(plan.future?.n||plan.clients[0]?.sessions)}</b></span>
        ${Number.isInteger(p.schedule?.remaining)?`<span>Residue <b>${esc(p.schedule.remaining)}</b></span>`:Number.isInteger(p.manualRemaining)?`<span>Residue <b>${esc(p.manualRemaining)}</b></span>`:''}
        <strong>${blocked?'Conferma sospesa · Apri i dettagli':align?'Orari cambiati · Confronta e conferma':plan.issue?'Controlla i dati indicati':pending?(waiting||special&&p.booked!==plan.clients[0]?.sessions?'Verifica le disponibilità':'Controlla le date prima di confermare'):p.manualRemaining>0?'Completa il ciclo precedente':special&&!activationCandidate(p)?'Controlla ciclo e copertura delle sedute':'Verifica le sedute prima di attivare'}</strong>
      </div>
@@ -173,6 +202,7 @@
        ${compareSchedule(p)}
        ${p.schedule?.changes?.length||blocked?"":dateComparison(p.alignment,p.id)}
        <p><strong>${esc(p.booked)} prenotate</strong> · ${esc(p.performed)} svolte o con assenza registrata</p>
+       ${p.schedule?.shared?.length?'<p>Trainer già impegnato · '+p.schedule.shared.map(fmt).join(', ')+'. Conferma lo stesso trainer oppure modifica la seduta in agenda.</p>':''}
        ${slots&&!p.schedule?.changes?.length?`<p><b>Orario del rinnovo</b> · ${slots}</p>`:''}
        ${plan.notice?`<p role="status">${esc(plan.notice)}</p>`:''}
        ${why?`<p>${why}. Lezioni e prezzo non sono modificabili qui.</p>`:''}
@@ -180,7 +210,7 @@
        ${pending&&plan.pendingReplan?`<p><b>Confermando il rinnovo convalidi anche le nuove date.</b></p><details open><summary>Nuove prenotazioni (${esc(p.scheduled.length)})</summary><p>${p.scheduled.map(a=>fmt(a.date)+' · '+esc(a.time)).join(' &nbsp; / &nbsp; ')}</p></details>`:''}
        ${align||blocked?'':pending&&plan.individual&&plan.serviceId==='pt11'?'<p>La conferma mantiene le riserve. Attivazione manuale a ciclo esaurito. Nessun incasso automatico.</p>':pending&&!waiting?'<p>La conferma di un PT 1:1 con tutte le date riservate può attivare il nuovo pacchetto a ciclo esaurito. Nessun incasso automatico.</p>':'<p>Incasso da registrare separatamente.</p>'}
        ${activationDetails(p)}
-       ${pending?`<div class="expected-actions">
+       ${pending&&p.seats?`<div class="expected-actions"><button type="button" class="btn-primary" data-adesioni="${id}">Adesioni e rinunce</button></div>`:pending?`<div class="expected-actions">
          ${!waiting?`<button type="button" class="btn-primary" data-action="confirm" data-id="${id}" ${blocked||plan.issue||special&&p.booked!==plan.clients[0].sessions?'disabled':''}>${align?'Allinea orari e conferma rinnovo':'Conferma rinnovo'}</button>`:''}
          ${special?`<button type="button" class="btn" data-action="review" data-id="${id}">${waiting?'Esamina disponibilità':'Verifica riserve'}</button>`:`<button type="button" class="btn" data-action="decline" data-id="${id}">Non rinnova</button>`}
        </div>`:''}
@@ -205,7 +235,7 @@
    b.scrollTop=0;
    const cards=[...b.querySelectorAll('.expected-card')],buttons=[...b.querySelectorAll('[data-filter]')];
    const input=b.querySelector('input[type=search]'),empty=b.querySelector('.rn-empty');
-   const terms=proposals.map(p=>norm(p.names.join(' ')+' '+assignedLabel(p)));
+   const terms=proposals.map(p=>norm((p.futureNames||p.names).join(' ')+' '+assignedLabel(p)));
    function filter(){
      const q=norm(query);let visible=0;
      cards.forEach((card,i)=>{
@@ -246,6 +276,10 @@
     const p=proposals.find(x=>x.id===btn.dataset.align);
     if(p?.alignment?.allow)act('edit',p.id,{alignCheck:p.alignment.check,startDate:p.alignment.start});
    });
+   b.querySelectorAll('[data-adesioni]').forEach(btn=>btn.onclick=()=>{
+     const launch=b.parentElement.querySelector('[data-cycles]')
+     if(launch){launch.dataset.adesioni=btn.dataset.adesioni;launch.click()}
+   })
    b.querySelectorAll('[data-action]').forEach(btn=>btn.onclick=()=>btn.dataset.action==='verify'?verifyRenewal(btn):btn.dataset.action==='review'?review(proposals.find(p=>p.id===btn.dataset.id).client_ids[0]):btn.dataset.action==='edit'?edit(btn.dataset.id):act(btn.dataset.action,btn.dataset.id,btn.dataset.proof?{proof:btn.dataset.proof}:{}));
  }
 
@@ -299,9 +333,10 @@
   if(action==='confirm'&&p.state!=='pending')return UI.showToast('Rinnovo già confermato','error');
   if(action==='confirm'&&p.schedule){
    if(p.schedule.reason||!p.schedule.check)return;
-   extra={scheduleCheck:p.schedule.check,acceptSchedule:!!p.schedule.realign};
+   if(p.schedule.shared?.length&&!confirm('Trainer già impegnato il '+p.schedule.shared.map(fmt).join(', ')+'. Confermare lo stesso trainer? Annulla per modificare la seduta in agenda.'))return
+   extra={scheduleCheck:p.schedule.check,acceptSchedule:!!p.schedule.realign,acceptShared:!!p.schedule.shared?.length};
   }
-  if(action==='decline'&&!confirm('Liberare le prenotazioni del rinnovo? Le lezioni già svolte e i compensi maturati vengono conservati.'))return;
+  if(action==='decline'&&!confirm(p.names.join(' + ')+' · Liberare '+p.booked+' prenotazioni? Le lezioni già svolte e i compensi maturati vengono conservati.'))return;
   busy=true;const b=document.getElementById('expected-renewals-body');const enabled=[...b.querySelectorAll('button:not(:disabled)')];enabled.forEach(x=>x.disabled=true);const status=b.querySelector('#expected-status');if(status)status.textContent='Verifica e salvataggio in corso…';
   try{const saved=await api({action,id,version:p.version,...extra});await SupabaseSync.pullAll();Calendar.render();if(typeof Clients!=='undefined')Clients.render();await open(false,clientFilter);
   if(action==='confirm'&&saved.state==='activated'){
@@ -337,7 +372,9 @@
      <label>Prezzo pacchetto (€) <input name="amount${i}" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(c.amount)}" required></label>
      <output class="rn-cost"></output>
    </div></fieldset>`).join('')}
-   <p><b>Date previste</b></p><p id="locked-slots" role="status" tabindex="0" aria-label="Date previste"></p>
+   <fieldset id="rn-release" hidden><legend>Quali date vuoi liberare?</legend>
+   ${(p.scheduled||[]).filter(r=>r.status==='prenotato').map(r=>'<label style="display:flex;align-items:center;gap:12px;min-height:44px"><input style="width:22px;height:22px" type="checkbox" name="release" value="'+esc(r.id)+'">'+esc(fmt(r.date))+' · '+esc(r.time)+'</label>').join('')}</fieldset>
+   <p id="rn-quote" role="status"></p><p><b>Date previste</b></p><p id="locked-slots" role="status" tabindex="0" aria-label="Date previste"></p>
    <p class="rn-caution" role="status"></p>
    <div class="expected-actions"><button class="btn-primary" type="submit">Salva proposta</button><button class="btn" type="button" id="expected-back">Indietro</button></div>
    <p id="expected-status" role="status"></p></form></div>`;
@@ -350,6 +387,8 @@
   const f=b.querySelector('form'),out=b.querySelector('#locked-slots'),submit=f.querySelector('[type=submit]');
   function review(){
    submit.disabled=true;
+   const chooser=f.querySelector('#rn-release')
+   chooser.hidden=true
    const note=f.querySelector('.rn-caution');
    note.textContent='Nessun incasso automatico.';
    submit.textContent='Salva proposta';
@@ -369,6 +408,17 @@
     const keep=special&&(!held.length||f.elements.startDate.value===p.plan.startDate&&count>=held.length);
     const preserve=keep||same&&(changed||held.length===count);
     let rows;
+    if(count<held.length){
+     chooser.hidden=false
+     const selected=new Set(new FormData(f).getAll('release'))
+     rows=held.filter(a=>!selected.has(a.id))
+     out.textContent='Restano in agenda · '+rows.map(r=>fmt(r.date)+' '+r.time).join(', ')
+     note.textContent='Selezionate '+selected.size+' su '+(held.length-count)+' date da liberare. Le altre restano invariate.'
+     if(f.elements.startDate.value!==p.plan.startDate){note.textContent='Mantieni la decorrenza per scegliere le date da liberare.';return false}
+     submit.textContent='Libera le date scelte e salva'
+     submit.disabled=rows.length!==count
+     return !submit.disabled
+    }
     if(preserve){
      rows=held;
      note.textContent=changed?'Cambia solo il prezzo. Le prenotazioni restano invariate. Nessun incasso automatico.':'Modifica il prezzo per conservare le date. Se cambi lezioni o decorrenza, le date saranno ricalcolate.';
@@ -394,7 +444,16 @@
    }catch(e){out.textContent=e.message;return false}
   }
   f.oninput=review;review()
-  f.onsubmit=e=>{e.preventDefault();if(review())act('edit',id,{startDate:f.elements.startDate.value,clients:p.plan.clients.map((c,i)=>({id:c.id,sessions:Number(f.elements['sessions'+i].value),amount:Number(f.elements['amount'+i].value)}))})}
+  if(p.plan.serviceId==='pt11'&&p.state==='pending')f.elements.sessions0.addEventListener('change',async()=>{
+   const n=f.elements.sessions0.valueAsNumber, q=f.querySelector('#rn-quote')
+   q.textContent=''
+   if(!Number.isInteger(n)||n<1||n>100)return
+   try{
+    const j=await window.CalendarAudit.call('rinnovi_v2',{op:'preventivo',id:p.id,rev:p.version,args:{n}})
+    if(n===f.elements.sessions0.valueAsNumber)q.textContent=j.quote==null?'Listino non disponibile. Verifica il prezzo.':'Prezzo suggerito: '+money.format(j.quote/100)+'. Conferma o modifica il prezzo sopra.'
+   }catch{q.textContent='Verifica il prezzo prima di salvare.'}
+  })
+  f.onsubmit=e=>{e.preventDefault();if(review())act('edit',id,{release:f.querySelector('#rn-release').hidden?[]:new FormData(f).getAll('release'),startDate:f.elements.startDate.value,clients:p.plan.clients.map((c,i)=>({id:c.id,sessions:Number(f.elements['sessions'+i].value),amount:Number(f.elements['amount'+i].value)}))})}
  }
  async function forClient(id){try{const r=await api({action:'list'});if(r.issues?.[id]||r.proposals.some(p=>!p.retired?.includes(id)&&p.client_ids.includes(id))){await open(false,id);return true;}return false;}catch(e){UI.showToast('Rinnovo non avviato: '+e.message,'error');return true;}}
  // Proposals needing review can have zero appointments. Read the proposal itself

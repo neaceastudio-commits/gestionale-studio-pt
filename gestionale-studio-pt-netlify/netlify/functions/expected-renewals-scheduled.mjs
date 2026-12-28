@@ -83,7 +83,7 @@ export async function inspect(run){
 }
 // Disabled in this release. Activation requires a reviewed database migration.
 const reserveRelease = process.env.I011_SCHEMA_APPROVED === 'rpc-20261226-v1';
-export default async () => {
+async function existingReview(){
  if (reserveRelease && process.env.I011_RESERVE_NEXT === '1') {
   const {default: runReserve} = await import('./lib/i011-reserve.mjs');
   return runReserve();
@@ -91,3 +91,23 @@ export default async () => {
  return inspect(()=>renewals.createService({db:auth.db}).run());
 };
 
+
+// Opt-in only. Never take the identity, date or proposal from a request.
+export default async () => {
+ if(process.env.CALENDAR_RENEWALS_DEFERRED!=='enabled')return existingReview()
+ const approverId=process.env.RENEWAL_APPROVER_ID
+ let deferred
+ try{
+  if(!approverId||process.env.CALENDAR_RENEWALS_V2!=='enabled')throw Error()
+  const roles=await auth.db('operator_effective_roles',{query:'?select=operator_id,active,system_roles,legacy_roles&active=eq.true&operator_id=eq.'+encodeURIComponent(approverId)+'&limit=2'})
+  const op=roles[0]
+  if(roles.length!==1||op?.operator_id!==approverId||op.active!==true||
+     ![op.system_roles,op.legacy_roles].some(roles=>Array.isArray(roles)&&roles.some(role=>
+       typeof role==='string'&&['owner','admin','titolare','direzione'].includes(role.toLowerCase()))))throw Error()
+  deferred=await renewals.createService({db:auth.db,approverId}).dueRenewals()
+ }catch{deferred={unavailable:true}}
+ const response=await existingReview()
+ if(deferred.unavailable)throw Error('RINNOVI_RINVIO_NON_DISPONIBILE')
+ if(deferred.review)console.warn('RINNOVI_RINVIO_VERIFICA',deferred.review)
+ return Response.json({...await response.json(),deferred},{status:response.status===200&&deferred.review?207:response.status})
+}

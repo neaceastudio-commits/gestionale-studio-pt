@@ -49,7 +49,7 @@ const Calendar = (() => {
     const edit = allowEdit && App.canEditAppointment(appt)
       ? `<button type="button" class="btn-icon-sm" title="Modifica questa seduta" aria-label="Modifica seduta del rinnovo" onclick="event.stopPropagation();App._renderAppointmentModal('${appt.id}','${appt.date}')">✎</button>`
       : '';
-    return `<span class="status-pill">${label}</span>${edit}`;
+    return `<span class="status-pill" style="${/da confermare/i.test(label)?'background:#fff0c4;color:#684300':'background:#d9f5ee;color:#06463c'}">${label}</span>${edit}`;
   }
 
   function italianDate(d) {

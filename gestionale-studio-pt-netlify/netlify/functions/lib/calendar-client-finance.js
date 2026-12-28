@@ -188,7 +188,30 @@ function createService({db,upstream}){
   return {balance:L.cycleFinancial(verified).balance};
  }
 
- return {handle,describePayment,readPaymentSummary,registerAgentPayment};
+ // Internal consumer of a committed proposal receipt. Not a client-supplied cycle override.
+ async function proposalPayment(actor,{id,key,data},today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())){
+  if(actor?.role!=='owner')fail('Incassi riservati alla Direzione',403)
+  if(!id||!key||!data?.p||!Number.isSafeInteger(data.value)||data.value<=0||!/^\d{4}-\d{2}-\d{2}$/.test(data.d)||data.d>today||new Date(data.d+'T12:00Z').toISOString().slice(0,10)!==data.d)fail('Controlla il versamento della proposta',400)
+  const row=await load(data.p)
+  if(!visibleClient(row))fail('Cliente attivo non trovato',404)
+  const address=email(row.email)
+  const digest=createHash('sha256').update(JSON.stringify(['proposta',id,key])).digest('hex')
+  const uid='calendar_'+[digest.slice(0,8),digest.slice(8,12),'4'+digest.slice(13,16),'a'+digest.slice(17,20),digest.slice(20,32)].join('-')
+  const payload={id:uid,email:address,data:data.d,importo:data.value/100,servizio:'PT',note:'Acconto rinnovo PT'}
+  const read=async()=>{
+    const found=(await paymentsFor(row)).find(p=>p.id===uid)
+    if(found&&Object.keys(payload).some(k=>payload[k]!==found[k]))fail('Dati discordanti. Verifica il movimento in Incassi')
+    return !!found
+  }
+  if(!await read()){
+   const {cliente}=await upstream('getCliente',{email:address})
+   if(!cliente||email(cliente.email)!==address||cliente.active===false)fail('Verifica anagrafica in Incassi')
+   await upstream('addPagamentoCondiviso',payload)
+   if(!await read())fail('Movimento non ancora confermato da Incassi')
+  }
+  return {confirmed:true,id:uid}
+ }
+ return {proposalPayment,handle,describePayment,readPaymentSummary,registerAgentPayment};
 }
 async function upstream(action,payload){
  const url=process.env.SCADENZE_API_URL,token=process.env.SCADENZE_API_TOKEN;

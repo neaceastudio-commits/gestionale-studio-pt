@@ -1,0 +1,373 @@
+<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'"><title>NEACEA · Rinnovi</title>
+<style>
+*{box-sizing:border-box;min-width:0}body{margin:0;color:#1c3144;background:#f0f3f5;font:16px/1.45 Nunito,-apple-system,system-ui,sans-serif;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}header{background:#1c3144;color:white;border-bottom:3px solid #c9a84c}header>div,main{max-width:1180px;margin:auto;padding:20px 24px}header b{letter-spacing:.16em;color:#ebce87}header button{background:#29465e;color:white;border-color:#58758b}.bar,.tools,nav,form,.line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.bar{justify-content:space-between}h1{font-size:clamp(28px,4vw,40px);margin:14px 0;letter-spacing:-.04em}h2,h3,p{margin:6px 0}h2{font-size:21px}small,label{font-size:14px;font-weight:600}label{display:grid;gap:4px}button,input,select{border:1px solid #9aafbd;background:white;color:#1c3144;border-radius:9px;padding:10px 13px;font:inherit;min-height:44px;max-width:100%}button,summary{font-weight:650;cursor:pointer;touch-action:manipulation}button:hover{background:#e8eef4;color:#142e40}.primary{background:#086458;color:white;border-color:#06594e}.primary:hover{color:white;background:#07483f}button:disabled{opacity:.6;cursor:default}.danger{color:#982f32;border-color:#d5aead}article,dialog,.box{padding:21px 24px;border:1px solid #d3dee6;border-radius:16px;background:white;margin:16px 0;box-shadow:0 3px 8px #18364807}article.warn{border-left:5px solid #b18128}dialog{margin:auto;max-height:88dvh;max-width:min(550px,94vw);overscroll-behavior:contain;color:inherit}dialog::backdrop{background:#0e223d70}.pill,.issue{padding:5px 10px;background:#d9efe8;color:#085047;border-radius:7px;display:inline-block;font-size:14px;font-weight:700}.wait,.issue{color:#734309;background:#fff0cd}.issue{margin:6px 0}.grid{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:16px;align-items:center;margin-bottom:14px}.grid small{color:#465f72;display:block}.grid strong{font-size:19px}.line{padding:10px 0;border-top:1px solid #dde5ea}.tools,form{align-items:end;margin:12px 0}.tools label{flex:1 1 155px}details{margin-top:16px;border-top:1px solid #dce4ea;padding-top:10px}summary{padding:11px 0}input[type=checkbox]{min-height:20px;width:20px}.tick{display:flex;align-items:center;min-height:44px}input[type=number]{width:124px}progress{display:block;width:100%;height:8px;accent-color:#086458}button:focus-visible,summary:focus-visible,input:focus,select:focus{outline:3px solid #207bb6;outline-offset:3px}[role=alert]{color:#90252c;font-weight:700;padding:12px;background:#fff0ed}.msg:empty{display:none}.msg{padding:12px;background:#e1f1ec;color:#08483f;border-radius:8px}.muted{color:#496273}.tag{letter-spacing:.1em;text-transform:uppercase;font-size:12px;font-weight:750}.page{min-height:72vh}#cal{display:grid;text-align:left;padding:22px;gap:10px}#cal b{font-size:21px}.hero{padding-block:6vh}a{color:inherit}.skip{position:absolute;top:-200px}.skip:focus{top:0;background:white;padding:12px}footer{margin:28px 0;font-size:14px}.money{margin-left:auto}
+@media(max-width:850px){.grid{grid-template-columns:1fr 1fr}.money{margin-left:0}}
+@media(max-width:590px){main,header>div{padding:14px 12px}article,.box{padding:15px 13px}.grid{gap:12px}.grid>div:first-child,.grid>div:last-child{grid-column:span 2}.tools label,form label,form button,.actions button{width:100%;flex:auto}.line{gap:8px}.tools{gap:8px}.line button{flex-grow:1}.tools label{flex-basis:128px}.tools button{flex:1 1 100%}input[type=number]{width:100%}}
+article h2,article h3,article p,button{overflow-wrap:anywhere}button,summary{touch-action:manipulation}dialog{overscroll-behavior:contain}button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #006357;outline-offset:3px}article{scroll-margin-block:16px}.seat{display:flex;align-items:center;gap:12px;min-height:44px}.seat input{width:20px;height:20px}dialog fieldset{margin:12px 0;border:1px solid #9aadb8;border-radius:10px}dialog section{padding:10px 0;border-bottom:1px solid #c8d6dd}dialog button{margin:4px}dialog h3{margin:4px 0}</style>
+<body><a href="#main" class="skip">Vai al contenuto</a><header><div class="bar"><b>NEACEA</b><span>Studio · Calendario</span><small id="version">Rinnovi</small></div></header>
+<main id="main"><div class="page" id="app" tabindex="-1"></div><footer>Nessun invio automatico</footer></main>
+<dialog id="modal"></dialog>
+<script>
+'use strict';
+const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal');
+let data=[], page='rinnovi',details='',status='',period='',filter='',panel='';
+const day=d=>new Date(d+'T12:00Z').getUTCDay();
+function plus(d,n){const v=new Date(d+'T12:00Z');v.setUTCDate(v.getUTCDate()+n);return v.toISOString().slice(0,10)}
+const retries=new Map()
+async function api(payload){
+ if(parent===window||!parent.CalendarAudit)throw Error('Apri questa vista dai Rinnovi del Calendario.')
+ const r=await parent.CalendarAudit.call('rinnovi_v2',payload)
+ if(r.error)throw Error(r.error)
+ return r
+}
+async function request(id,op,args,rev){
+ const identity=JSON.stringify([id,rev,op,args])
+ if(!retries.has(identity))retries.set(identity,crypto.randomUUID())
+ const value=await api({id,op,args,rev,key:retries.get(identity)})
+ retries.delete(identity)
+ return value
+}
+async function load(){
+ data=(await api({op:'elenco'})).items;
+ render()
+}
+const esc = v => String(v).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
+const dt = d => d ? d.slice(8) + '/' + d.slice(5, 7) : 'Da fissare', time = t => String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+const euro = n => n == null ? 'Da definire' : (n / 100).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' }), days = ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'];
+const btn = (op, text, cls = '', extra = '') => `<button type="button" class="${cls}" data-op="${op}" ${extra}>${text}</button>`;
+const sel = (id, title, choices, value) => `<label>${title}<select id="${id}" name="${id}">${choices.map(([v, t]) => `<option value="${esc(v)}" ${v === value ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+function render() {
+    let list = data.filter(s => (!status || s.state === status) && (!period || s.start?.startsWith(period)) && (!filter || (filter === 'date' ? s.rows.length < s.n : s.alerts.length))).sort((a, b) => Number(!!b.alerts.length) - Number(!!a.alerts.length));
+    app.innerHTML = `<div class="bar"><h1>${page === 'rinnovi' ? 'Rinnovi' : page === 'giorno' ? 'Giorno' : 'Settimana'}</h1><nav>${btn('giorno', 'Giorno')}${btn('settimana', 'Settimana')}${btn('rinnovi', 'Rinnovi')}${btn('reload','Ricarica')}${btn('close','Chiudi')}</nav></div>
+ <div id="msg" class="msg" aria-live="polite"></div><div id="error"></div>
+ ${page === 'rinnovi' ? `<div class="tools">${sel('stato', 'Stato', [['', 'Tutti'], ...['Da confermare', 'Confermato', 'Attivo', 'Rinunciato'].map(x => [x, x])], status)}
+ ${sel('filtro', 'Da gestire', [['', 'Tutte le situazioni'], ['date', 'Date mancanti'], ['issue', 'Conflitti']], filter)}
+ ${sel('periodo', 'Mese di inizio', [['', 'Tutti i mesi'], ...Array.from(new Set(data.map(s=>s.start?.slice(0,7)).filter(Boolean))).sort().map(m=>[m,m])], period)}
+ ${btn('reset', 'Azzera filtri')}</div><div class="bar"><strong>${list.length} ${list.length===1?'rinnovo':'rinnovi'}</strong><small>Prima le decisioni richieste</small></div>
+ ${list.map(card).join('') || '<p>Nessun rinnovo con questi filtri</p>'}` : agenda()}
+ <footer>Gestione in verifica · Collegamenti ad Agenda e Incassi da convalidare.</footer>`;
+    for (let el of document.querySelectorAll('.tools select'))
+        el.onchange = () => { status = $('#stato').value; filter = $('#filtro').value; period = $('#periodo').value; render(); $('#' + el.id).focus(); };
+}
+function card(s) {
+    if(s.current)return `<article data-id="${esc(s.id)}"><span class="pill yes">Attivo</span><h2>${esc(s.name)}</h2>
+    <p>${esc(s.remaining)} crediti residui su ${esc(s.n)}</p>
+    ${btn('modificaAttivo','Lezioni e prezzo')}${btn('pausa','Sospendi')}${btn('riprendi','Riprendi')}
+    <details><summary>Altre azioni</summary>${btn('annulla','Valuta annullamento')}</details></article>`
+    if(s.positions)return `<article data-id="${esc(s.id)}"><span class="pill yes">Attivo</span><h2>${esc(s.name)}</h2>
+    ${s.positions.map(p=>'<section><h3>'+esc(p.label)+'</h3><p><strong>'+esc(p.remaining)+' crediti residui su '+esc(p.credits)+'</strong> · '+esc(p.booked)+' date alla conferma</p><p>'+(p.managed?'Pagamento gestito dall’intestatario':(p.single?'Totale unico · ':'Quota ')+euro(p.cents)+' · '+esc(p.paid))+'</p></section>').join('')}
+    ${s.pending?.length?'<p role="status">In sospeso · '+esc(s.pending.join(', '))+'</p>'+btn('reload','Rileggi e verifica'):''}</article>`;
+    if(s.archived)return `<article data-id="${esc(s.id)}"><h2>Versamenti del ciclo concluso</h2>${s.decision?'<p>Acconto conservato. Decidi come gestirlo con Incassi. Nessun rimborso automatico.</p>':''}Confermati ${euro(s.paid)} · Residuo ${euro(s.due)} ${s.pending.length?'In sospeso · '+esc(s.pending.join(', '))+btn('reload','Rileggi e verifica'):''}</article>`;
+    if(s.native)return `<article data-id="${esc(s.id)}" class="${s.alerts.length?'warn':''}">
+    <div class="grid"><div><span class="pill">${esc(s.state)}</span><h2>${esc(s.name||'Scheda in agenda')}</h2></div>
+    <div>Fine ${dt(s.last)} · Riserve <strong>${esc(s.booked)}/${esc(s.n)}</strong><br>Inizio ${esc(dt(s.start))} · ${Math.max(0,s.n-s.booked)} mancanti</div>
+    <div>${s.archived?'':s.pair&&!s.confirms?btn('adesioni','Adesioni','primary'):s.future?'':btn('native','Apri in Rinnovi previsti','primary')}</div></div>
+    ${(s.slots||[]).map(x=>esc(days[x.day]+' '+x.time+' · '+(x.operatorId||'Trainer da scegliere'))).join(' / ')}
+    ${!s.archived&&!s.pair?'<div class="line">'+(!s.confirms?btn('nativeConfirm','Conferma rinnovo'):'')+btn('nativeEdit','Modifica pacchetto e prezzo')+'</div>':''}
+    ${s.alerts.map(x=>'<p>'+esc(x)+'</p>').join('')}
+    ${(s.transfer||[]).map((x,i)=>btn('condividi','Trainer impegnato il '+dt(x.date)+' · Scegli','','data-choice="'+i+'"')).join('')}
+    ${!s.confirms?(s.openDates||[]).filter(x=>x.reason!=='Limite di sicurezza'&&!s.rows.some(r=>r.d===x.date)).map(x=>btn('decidi','Scegli per il '+dt(x.date),'','data-d="'+esc(x.date)+'"')).join(''):''}
+    <p>Acconti confermati ${euro(s.paid)} ${s.archived?'':'· Residuo '+euro(s.due)} ${s.excess?'· Eccedenza '+euro(s.excess):''}</p>
+    ${s.pending.length?'<p role="status">In sospeso · '+esc(s.pending.join(', '))+(s.suspended?' · '+euro(s.suspended)+' da verificare. Non ripetere il versamento.':'')+'</p>'+btn('reload','Rileggi e verifica'):''}
+    ${s.remaining?s.people.map((p,i)=>'<p>'+esc(s.labels?.[i]||p)+' · Residuo '+euro(s.remaining[p])+'</p>').join(''):''}
+    ${s.future&&s.confirms?(s.future.people.length===2&&!s.future.shares&&!s.future.owner?'<p role="status">Manca l’intestatario. Attivazione sospesa, verifica il pagamento con la Direzione.</p>':'<p role="status">Confermato. Completa le ultime sedute del ciclo precedente. Se è già concluso, verifica di nuovo i crediti.</p>'+btn('attivaPosti','Verifica e attiva','primary')):''}
+    ${s.future?.mode==='scelta'?'<p>Apri Adesioni e scegli individuale o nuova coppia.</p>':''}
+    ${s.rows.length?btn('dateNative',details===s.id?'Nascondi date':'Gestisci date e conflitti','','aria-expanded="'+(details===s.id)+'"'):''}
+    ${details===s.id?s.rows.map((r,i)=>'<p>'+dt(r.d)+' · '+time(r.t)+' · '+esc(r.tr)+' · '+esc(r.names?.join(' + ')||s.name)+'</p>').join(''):''}
+    ${s.ordinary&&details===s.id?btn('posticipa','Rinvia')+(!s.confirms&&s.booked===s.n&&s.slots.length?btn('settimanaPT','Cambia frequenza'):''):''}
+    ${s.confirms&&!s.pair&&s.past?.length?btn('inizio','Verifica le riserve passate'):''}
+    ${s.partial?btn('completaDate','Riserva le date abituali libere'):''}
+    ${s.canPay&&!s.suspended?btn('payment','Registra acconto'):''}
+    ${s.future||s.archived?'':'<small>Gestisci le date e la conferma sulla scheda originale.</small>'}</article>`;
+    const pending = s.state === 'Da confermare';
+    return `<article data-id="${s.id}" class="${s.alerts.length ? 'warn' : ''}">
+ <div class="grid"><div><span class="pill ${pending ? 'wait' : ''}">${s.state}</span><h2>${esc(s.name)}</h2></div>
+ <div><small>Fine → Inizio</small><strong>${dt(s.last)} → ${dt(s.start)}</strong></div>
+ <div><small>In agenda</small><strong>${s.rows.length}/${s.n}</strong> · ${s.n - s.rows.length} mancanti<progress max="${s.n}" value="${s.rows.length}" aria-label="Sedute"></progress></div>
+ <div><small>Orari abituali</small>${s.slots.map(x => `<b>${days[x.day]} ${time(x.t)}</b> · ${esc(x.tr)}`).join('<br>')}</div></div>
+ ${s.alerts.map(x => `<span class="issue">${dt(x.d)} · ${x.t != null ? time(x.t) + ' · ' : ''}${esc(x.cause)}</span>`).join(' ')}
+ ${s.alerts.filter(x=>x.other).map(x=>`<p>Proposta ${time(x.t)}–${time(x.t+60)} · In agenda ${time(x.other.t)}–${time(x.other.end)}</p>${x.other.uncertain?'Verifica l’identità prima di fissare un’altra data.':btn('keep','Accetta sovrapposizione','','data-d="'+x.d+'"')} ${btn('discard','Escludi questa proposta','','data-d="'+x.d+'"')}`).join('')}
+ ${s.people.length && s.alerts.some(x => x.cause === 'Fascia occupata') ? '<p class="muted">'+(pending?'Puoi confermare ora. ':'')+'Per completare le date, apri Gestisci date e conflitti e scegli Fissa data.</p>' : ''}
+ ${s.people.length && s.freq > s.slots.length ? btn('complete', 'Completa gli orari') : ''}
+ ${s.people.length===2||s.options ? `<p>${s.rows.flatMap(x => x.people).length} posti · ${esc(s.people.join(' e '))} · Assensi ricevuti ${esc(s.votes.join(', ')) || 'nessuno'}</p><div class="line">${s.options ? btn('solo', 'Passa a individuale') + btn('join', 'Nuova coppia') : pending ? s.people.filter(p => !s.votes.includes(p)).map(p => btn('vote', 'Sì di ' + esc(p), '', 'data-p="' + esc(p) + '"')).join('') + (s.people.length===2 ? btn('leaveB', 'Non rinnova '+esc(s.people[1]), 'danger') : '') : ''}</div>` : ''}
+ ${s.pending?.length ? '<p role="status">In sospeso · '+esc(s.pending.join(', '))+(s.suspended?' · '+euro(s.suspended)+' da verificare. Non ripetere il versamento.':'')+'</p>'+btn('riscontri','Rileggi e verifica') : ''}
+ ${s.alerts.filter(x => x.cause === 'Trainer impegnato').map(x => btn('keep', 'Mantieni '+esc(x.tr)+' il ' + dt(x.d), '', 'data-d="' + x.d + '"') + btn('replace', 'Cambia trainer il ' + dt(x.d), '', 'data-d="' + x.d + '"')).join('')}
+ ${s.late ? '<p>Seleziona la decorrenza prima di attivare.</p>' : ''}
+ <div class="bar"><span class="muted">Da pagare <b>${euro(s.due)}</b> · ${s.credits} crediti attivi</span>${s.excess ? 'Eccedenza ' + euro(s.excess) : ''}</div>
+ <div class="line actions">${pending ? btn('conferma', 'Conferma rinnovo', 'primary') : ''}
+ ${s.people.length && s.state!=='Annullato' ? btn('pack', 'Modifica pacchetto e prezzo') + btn('dates', 'Gestisci date e conflitti', '', 'aria-expanded="' + (details === s.id) + '"') + (s.suspended?'':btn('payment', 'Versamenti')) : ''}</div>
+ ${s.people.length && s.state!=='Annullato' && (details === s.id || panel === s.id) ? bodyFor(s) : ''}
+ ${pending ? `<details><summary>Altre decisioni</summary>${btn('leave', 'Non rinnova', 'danger')}</details>` : ''}</article>`;
+}
+app.onclick = async (e) => {
+    const b = e.target.closest('button[data-op]');
+    if (!b || document.body.hasAttribute('aria-busy'))
+        return;
+    const op = b.dataset.op, s = data.find(z => z.id === b.closest('article')?.dataset.id);
+    document.body.setAttribute('aria-busy', 'true');
+    try {
+        if(op==='close'){parent.document.getElementById('cicli-dialog').close();return}
+        if(op==='reload')return await load()
+        if(op==='riscontri')return await mutate(s,'apri',{})
+        if (['rinnovi', 'giorno', 'settimana'].includes(op)) {
+            page = op;
+            return await load();
+        }
+        if (op === 'reset') {
+            filter = status = period = '';
+            render();
+            return;
+        }
+        await action(op, s, b);
+    }
+    catch (err) {
+        showError(err);
+    }
+    finally {
+        document.body.removeAttribute('aria-busy');
+    }
+};
+function showError(e) {
+    const target = (modal.open ? $('#dialogError') : $('#error')) || app;
+    target.innerHTML = `<div role="alert" tabindex="-1">${esc(e.message)}</div>`;
+    target.firstChild.focus();
+}
+load().then(()=>{
+ const id=new URLSearchParams(location.search).get('adesioni')
+ if(!id)return
+ const target=Array.from(app.querySelectorAll('article')).find(a=>a.dataset.id===id)
+ if(!target)throw Error('Proposta cambiata. Riapri Rinnovi previsti.')
+ target.scrollIntoView({block:'center'})
+ target.querySelector('[data-op=adesioni]')?.click()
+}).catch(showError);
+function bodyFor(s) {
+    return `<section><h3>Lezioni · ${s.rows.length} in agenda</h3>
+ ${s.rows.map(x => `<div class="line session"><strong>${days[day(x.d)]} ${dt(x.d)}</strong> ${time(x.t)}–${time(x.end)} · ${esc(x.tr)} · ${esc(x.people.join(" + "))}
+ ${s.activations&&!x.done?btn('attend','Segna svolta','','data-row="'+x.id+'"'):''}${x.done ? 'Svolta' : btn('move', 'Sposta', '', 'data-row="' + x.id + '"')}</div>`).join('')}
+ <div class="line">${s.rows.length < s.n ? btn('add', 'Fissa data', 'primary') : ''}${btn('trainer', 'Cambia trainer')}${btn('schema', 'Orari abituali')}${s.activations?'':btn('rinvia', 'Rinvia')}</div>
+ ${s.preview?`<h3>Proposta di ridistribuzione</h3>${s.preview.rows.map((x,i)=>`<p class="plan">${dt(s.rows[i].d)} · ${time(s.rows[i].t)} → ${dt(x.d)} · ${time(x.t)}</p>`).join('')}${btn('approve','Applica piano','primary')} ${btn('refuse','Mantieni le date')}`:s.freq===2&&s.n===s.rows.length&&!s.rows.some(x=>x.done)&&s.people.length===1?btn('frequency','Prova tre giorni a settimana'):''}
+ ${s.activations?`<details><summary>Chiusura anticipata</summary>${btn('cancelActive','Annulla pacchetto attivo','danger')}</details>`:''}
+ ${s.late ? btn('decorrenza', 'Scegli la decorrenza') : ''}
+ ${s.drafts ? `<h3>Bozza · Nessun invio</h3>${s.drafts.map(x => esc(x.text)).join('<br>')}` : ''}
+ <p>Attivazioni · ${s.activations}</p></section>`;
+}
+async function pairAction(op,s,b){
+ const f=await request(s.id,'adesioni',{},s.rev)
+ const p=b.dataset.person, name=esc(f.names[p]||p)
+ const slots=f.rows.filter(x=>op!=='sospendiPosti'||x.people.length===2).map((r,i)=>'<label class="seat"><input type="checkbox" name="seat" value="'+esc(r.id)+'"> '+(i+1)+' · '+dt(r.d)+' · '+esc(r.time.slice(0,5))+'</label>').join('')
+ const selected=()=>Array.from(modal.querySelectorAll('input[name=seat]:checked'),x=>x.value)
+ const save=async args=>{
+  const next=await request(s.id,op,args,s.rev)
+  modal.close();await load()
+  $('#msg').textContent=op==='confermaPosti'?(next.state==='activated'?'Rinnovo attivo. Controlla i crediti per persona.':'Conferma registrata. Controlla la scheda per l’attivazione.'):op==='ritira'?'Posti liberati solo per '+f.names[p]+'. Scegli come proseguire.':'Scelta registrata. Controlla i posti per data.'
+  Array.from(app.querySelectorAll('article')).find(a=>a.dataset.id===s.id)?.querySelector('[data-op=adesioni]')?.focus()
+ }
+ if(op==='aderisci')return form('Adesione di '+name,'<p>Registra il sì per il prossimo ciclo. Le presenze attuali restano invariate.</p>','Registra il sì',()=>save({p}))
+ if(op==='ritira')return form('Rinuncia di '+name,'<p>Posti che libererai per '+name+' · '+f.rows.filter(x=>x.people.includes(p)).length+'. Le date dell’altra persona restano in agenda.</p>','Conferma la rinuncia',()=>save({p,accept:true}))
+ if(op==='affianca')return form('Nuova coppia',sel('persona','Nuovo partecipante',[['','Scegli una persona'],...f.choices],'')+'<fieldset><legend>Scegli le sole date comuni</legend>'+slots+'</fieldset>'+input('credits','Crediti per il nuovo partecipante','number','','min="1" max="100"'),'Aggiungi sulle date scelte',v=>save({p:v.persona,selected:selected(),credits:+v.credits}))
+ if(op==='sospendiPosti')return form('Sospendi '+name,'<fieldset><legend>Le lezioni selezionate resteranno dovute</legend>'+slots+'</fieldset>','Libera solo questi posti',()=>save({p,selected:selected()}))
+ if(op==='singolo')return form('Passaggio a individuale',input('n','Lezioni','number',f.n,'min="1" max="100"')+cashInput('price','Prezzo manuale (€)',''),'Salva individuale',v=>save({n:+v.n,price:Math.round(+v.price*100)}))
+ if(op==='ripartisci'){
+  const [a,c]=f.people
+  form('Prezzo del rinnovo',sel('tipo','Come gestire il pagamento',[['totale','Totale unico'],['quote','Quote separate']],f.shares?'quote':'totale')+'<fieldset id="unico"><legend>Chi paga per la coppia?</legend>'+sel('owner','Intestatario',[['','Scegli una persona'],...f.people.map(id=>[id,f.names[id]])],f.owner||'')+'<p>Solo il suo Quadro mostrerà il dovuto e i versamenti.</p></fieldset>'+cashInput('price','Totale (€)',f.price==null?'':f.price/100)+'<fieldset id="quote">'+cashInput('una',esc(f.names[a])+' (€)',f.shares?f.shares[a]/100:'')+cashInput('due',esc(f.names[c])+' (€)',f.shares?f.shares[c]/100:'')+'</fieldset>','Salva prezzo',v=>save({owner:v.tipo==='quote'?null:v.owner,price:Math.round(+v.price*100),shares:v.tipo==='quote'?{[a]:Math.round(+v.una*100),[c]:Math.round(+v.due*100)}:null}))
+  $('#tipo').onchange=()=>{
+   const single=$('#tipo').value==='totale'
+   $('#quote').disabled=$('#quote').hidden=single
+   $('#unico').disabled=$('#unico').hidden=!single
+   $('#owner').required=single
+  }
+  $('#tipo').onchange();return
+ }
+ if(op==='confermaPosti')return form('Conferma rinnovo',f.people.map(id=>'<p>'+esc(f.names[id])+' · '+f.rows.filter(r=>r.people.includes(id)).length+' date su '+(f.mode==='nuova'&&id===f.people[1]?f.partnerCredits:f.n)+' crediti · '+(f.shares?euro(f.shares[id]):f.people.length===1?euro(f.price):'Totale unico')+'</p>').join('')+'<p>Totale '+euro(f.price)+'</p>'+(f.people.length===2&&!f.shares?'<p>Totale a carico di '+esc(f.names[f.owner])+'.</p>':'<p>Se il ciclo precedente è terminato, si attivano i crediti indicati. Nessun invio o incasso.</p>'),'Conferma rinnovo',()=>save({}))
+ const per=(x,id)=>btn(x[0],x[1],x[2]||'','data-person="'+esc(id)+'"')
+ const names=f.people.map(id=>'<section><h3>'+esc(f.names[id])+' · '+f.rows.filter(x=>x.people.includes(id)).length+' posti</h3>'+(f.owed?.[id]?'Da recuperare · '+f.owed[id]+'<br>':'')+(f.votes.includes(id)?'<p>Adesione registrata</p>':per(['aderisci','Registra il sì','primary'],id))+(f.mode==='coppia'?per(['sospendiPosti','Sospendi alcune date'],id)+(f.owed?'':per(['ritira','Non rinnova','danger'],id)):'')+'</section>').join('')
+ form('Adesioni al rinnovo',names+'<p>'+f.rows.length+' sedute · Prezzo '+euro(f.price)+'</p>'+(f.mode==='scelta'?btn('singolo','Passa a individuale','primary')+btn('affianca','Forma nuova coppia'):f.mode==='singolo'?btn('singolo','Modifica lezioni e prezzo'):(f.owner?'<p>Intestatario · '+esc(f.names[f.owner])+'</p>':'')+btn('ripartisci','Scegli quote o totale'))+(f.ready&&f.rows.length<=f.n?btn('confermaPosti','Conferma rinnovo','primary'):'')+'<details><summary>Posti per data</summary>'+f.rows.map(x=>'<p>'+dt(x.d)+' · '+esc(x.time.slice(0,5))+' · '+x.people.map(id=>esc(f.names[id])).join(' + ')+'</p>').join('')+'</details>','Chiudi',()=>modal.close())
+ $('#cancel').hidden=true
+ modal.querySelectorAll('[data-op]').forEach(x=>x.onclick=()=>pairAction(x.dataset.op,s,x).catch(showError))
+ modal.querySelector('button')?.focus()
+}
+
+async function action(op, s, b) {
+    if(s?.ordinary&&op==='posticipa'){
+      return form('Rinvia il rinnovo','<p>Restano le prenotazioni dalla nuova data in poi. Le date precedenti saranno ripianificate. Controlla prima le presenze.</p>'+input('d','Dal','date',s.start),'Conferma rinvio',async v=>{
+       await request(s.id,'rinvia',{d:v.d},s.rev);modal.close();await load()
+      })
+    }
+    if(s?.ordinary&&op==='settimanaPT'){
+      const tr=s.slots[0].operatorId
+      if(!tr||s.slots.some(r=>r.operatorId!==tr))throw Error('Controlla i trainer in Orari abituali prima di cambiare frequenza.')
+      const fields=[1,2,3,4,5,6,0].map(i=>{
+       const slot=s.slots.find(x=>x.day===i)
+       return '<label>'+days[i]+'<input type="time" name="ore'+i+'" value="'+esc(slot?.time||'')+'"></label>'
+      }).join('')
+      return form('Orari settimanali','<p>Indica un orario per ogni giorno scelto. Lascia vuoti gli altri. Sedute da 60 minuti dal '+dt(s.start)+'.</p>'+fields,'Confronta le date',async v=>{
+       const slots=days.flatMap((_,i)=>v['ore'+i]?[{tr,day:i,t:Number(v['ore'+i].slice(0,2))*60+Number(v['ore'+i].slice(3))}]:[])
+       const args={freq:slots.length,slots}
+       const pre=await request(s.id,'schema',args,s.rev)
+       form('Confermi '+slots.length+' sedute a settimana?',pre.dates.map((x,i)=>'<p>'+dt(s.rows[i].d)+' '+time(s.rows[i].t)+' → '+dt(x[1])+' '+esc(x[2])+'</p>').join(''),'Applica orari e date',async()=>{
+         await request(s.id,'piano',{...args,check:pre.check,accept:true},s.rev);modal.close();await load()
+       })
+      })
+    }
+    if(s?.native&&op==='condividi'){
+      const x=s.transfer[Number(b.dataset.choice)]
+      const who=parent.Services?.operatorFullName?.(x.tr)||x.tr
+      return form('Trainer già impegnato','<p>'+esc(who)+' · '+dt(x.date)+' alle '+esc(x.time)+'. Conferma per condividere questa fascia. Per scegliere un altro trainer annulla e apri la seduta in Agenda.</p>','Trasferisci questa seduta',async()=>{
+        await request(s.id,op,{...x,accept:true},s.rev);modal.close();await load()
+      })
+    }
+    if(s?.native&&op==='inizio'){
+     return form('Scegli la nuova decorrenza','<p>Controlla le riserve. Per le lezioni già svolte registra prima la presenza in agenda.</p>'+s.past.map((x,i)=>'<label><input required type="checkbox" name="p'+i+'">'+dt(x[1])+' non svolta, da riprogrammare</label>').join('')+'<label>Nuova decorrenza<input type="date" name="d" required></label>','Riprogramma',async v=>{
+      await request(s.id,'decorrenza',{d:v.d,replanPast:s.past.map(x=>x[0]).sort()},s.rev);modal.close();await load()
+     })
+    }
+    if(s?.native&&op==='decidi'){
+     const x=s.openDates.find(z=>z.date===b.dataset.d)
+     const choices=parent.State?.getOperators?.()||[]
+     const rows=choices.filter(t=>t.active!==false&&(t.roles||[]).some(a=>['pt','personal_trainer'].includes(String(a).toLowerCase()))).map(t=>[t.id,(t.nome||'')+' '+(t.cognome||'')])
+     if(!rows.length)throw Error('Rileggi gli operatori attivi in Agenda.')
+     return form('Verifica il '+dt(x.date)+' alle '+esc(x.time),'<p>'+esc(x.reason)+(x.other?' · '+esc(x.time)+' per 60 minuti e '+esc(x.other.time)+' per '+Number(x.other.duration)+' minuti':'')+'</p>'+sel('tr','Trainer',rows,x.trainer),'Conferma la scelta',async v=>{
+      await request(s.id,'scegli',{d:x.date,tr:v.tr,accept:true,other:x.other?.id},s.rev);modal.close();await load()
+     })
+    }
+    if(s?.current){
+     const x=await request(s.id,'riepilogo',{},s.rev)
+     const summary='<p>'+x.done+' svolte · '+x.future+' prenotate · '+euro(x.paid)+' versati</p>'
+     const save=async args=>{
+      const r=await request(s.id,op,{...args,stamp:x.stamp},s.rev)
+      modal.close();await load()
+      $('#msg').textContent=r.missing?.length?'Apri in agenda le date ancora da scegliere: '+r.missing.join(', '):'Operazione registrata. Controlla il Quadro.'
+     }
+     if(op==='modificaAttivo')return form('Lezioni e prezzo',summary+input('n','Lezioni','number',x.total,'min="1" max="100"')+input('value','Prezzo in euro','number',x.amount,'min="0" step="0.01"'),'Salva',v=>save({n:Number(v.n),price:Math.round(Number(v.value)*100)}))
+     if(op==='pausa')return form('Libera solo le date del periodo',summary+input('from','Dal','date','')+input('to','Al giorno incluso','date',''),'Sospendi',v=>save({from:v.from,to:v.to,p:s.person}))
+     if(op==='riprendi')return form('Riprendi il pacchetto',summary+input('d','Dal','date',''),'Riserva i posti liberi',v=>save({d:v.d}))
+     if(op==='annulla')return form('Annulla il pacchetto',summary+['Conserva lo storico','Libera i posti futuri','Conserva i versamenti'].map(t=>'<label class="tick"><input type="checkbox" required>'+t+'</label>').join(''),'Conferma annullamento',()=>save({done:'storico',future:'libera',cash:'conserva',accept:true}))
+    }
+    if(s?.native&&op==='attivaPosti'){
+     await request(s.id,op,{},s.rev)
+     await load()
+     $('#msg').textContent='Attivazione verificata. Controlla i crediti per persona.'
+     return
+    }
+    if(s?.native&&op==='adesioni')return pairAction(op,s,b)
+    if(s?.native&&op==='dateNative'){details=details===s.id?'':s.id;render();return}
+
+    if(s?.native && op==='completaDate'){
+      const {schema}=await request(s.id,'leggiOrari',{booked:s.booked},s.rev)
+      form('Controlla gli orari dal '+dt(s.start),schema.map(x=>'<p>'+(x.from?'Dal '+esc(dt(x.from))+' · ':'')+days[x.day]+' · '+esc(x.time)+' · '+esc(x.duration)+' min · '+esc(x.operatorId)+'</p>').join('')+'<p>Le sedute già riservate restano in agenda.</p>','Riserva le date libere',async()=>{
+      const r=await request(s.id,op,{booked:s.booked,schema},s.rev)
+      modal.close()
+      await load()
+      $('#msg').textContent=r.booked+'/'+s.n+' riservate.'+(r.unavailable.length?' Verifica le fasce in agenda per '+r.unavailable.map(dt).join(', ')+'. Poi ripeti la ricerca.':'')
+      })
+      return
+    }
+    if(s?.native && ['native','nativeEdit','nativeConfirm'].includes(op))return parent.document.getElementById('cicli-dialog').openNative(s.id,s.rev,op==='nativeEdit'?'edit':op==='nativeConfirm'?'confirm':'')
+    if (op === 'dates') {
+        details = details === s.id ? '' : s.id;
+        panel = '';
+        render();
+        document.querySelector('[data-id="' + s.id + '"] [data-op=dates]').focus();
+        return;
+    }
+    if(['frequency','complete'].includes(op)){
+     form('Aggiungi orario',sel('day','Giorno',days.map((n,i)=>[i,n]),3)+input('at','Ora','time','12:00')+sel('tr','Trainer',s.trainers.map(t=>[t,t]),s.trainers[0]),'Verifica orari',v=>mutate(s,'schema',{freq:s.slots.length+1,slots:[...s.slots,{day:+v.day,t:mins(v.at),tr:v.tr}]}))
+     return
+    }
+    if(op==='approve'||op==='refuse')return mutate(s,'piano',{accept:op==='approve'})
+    if(op==='attend')return mutate(s,'svolta',{id:b.dataset.row})
+    if(op==='cancelActive'){
+        form('Annulla pacchetto attivo',[s.used+' svolte · conserva lo storico',s.rows.filter(x=>!x.done).length+' prenotate · libera le date',euro(s.paid)+' incassati · conserva i versamenti'].map(t=>`<label class="tick"><input type="checkbox" required>${t}</label>`).join(''),'Conferma annullamento',()=>mutate(s,'annulla',{done:'storico',future:'libera',cash:'conserva',accept:true}))
+        return
+    }
+    if(op==='discard')return mutate(s,'scarta',{d:b.dataset.d})
+    if (op === 'vote')
+        return mutate(s, 'si', { p: b.dataset.p });
+    if(op==='leaveB'||op==='leave'){
+     const p=s.people[op==='leaveB'?1:0];
+     form('Non rinnova','<p>'+esc(s.name)+' · '+esc(p)+' · '+s.rows.filter(x=>x.people.includes(p)).length+' posti da liberare. I versamenti restano registrati.</p>','Conferma rinuncia',()=>mutate(s,'rinuncia',{p,accept:true}));return
+    }
+    if(op==='solo'){await mutate(s,'individuale',{});editor('pack',data.find(x=>x.id===s.id));return}
+    if(op==='join'){
+     form('Scegli partecipante e date',sel('p','Partecipante',s.partners.map(p=>[p,p]))+s.rows.map(x=>`<label class="tick"><input type="checkbox" value="${esc(x.id)}">${dt(x.d)} · ${time(x.t)}</label>`).join(''),'Aggiungi',v=>mutate(s,'coppia',{p:v.p,selected:[...modal.querySelectorAll('input:checked')].map(e=>e.value)}));return
+    }
+    if(op==='keep'||op==='replace'){
+     const x=s.alerts.find(x=>x.d===b.dataset.d)
+     if(op==='keep')return mutate(s,'scegli',{d:x.d,tr:x.tr,accept:true})
+     form('Scegli trainer',sel('tr','Trainer',s.trainers.map(t=>[t,t]),x.tr),'Verifica',v=>mutate(s,'scegli',{d:x.d,tr:v.tr}));return
+    }
+    if (['pack', 'payment', 'move', 'add', 'trainer', 'rinvia', 'decorrenza', 'schema'].includes(op)) {
+        editor(op, s, b.dataset.row);
+        return;
+    }
+    return mutate(s, op, {});
+}
+async function mutate(s, op, args) {
+    if(s.native&&op==='versa'){
+      const result=await request(s.id,'acconto',{...args,version:s.rev},s.cashRev)
+      modal.close()
+      await load()
+      const current=data.find(x=>x.id===s.id)
+      $('#msg').textContent=current?.suspended?'Acconto in verifica. Rileggi prima di ripetere.':'Riscontro Incassi · '+euro(current?.paid??result.paid)
+      return
+    }
+    const value = await request(s.id, op, args, s.rev);
+    data = data.map(x => x.id === s.id ? value : x);
+    modal.close();
+    render();
+    const msg = $('#msg');
+    msg.textContent=(op==='apri'?'Riletto':'Salvato')+' · '+value.state+(value.pending?.length?' · In sospeso '+value.pending.join(', '):'');
+    msg.tabIndex = -1;
+    msg.focus();
+}
+const input = (id, title, type, v, extra = '') => `<label>${title}<input autocomplete="off" name="${id}" id="${id}" type="${type}" value="${esc(v)}" required ${extra}></label>`;
+const cashInput = (id, title, n) => input(id, title, 'number', n, 'min="0" step="0.01" inputmode="decimal"');
+const mins = v => Number(v.slice(0, 2)) * 60 + Number(v.slice(3));
+function form(title, content, label, submit) {
+    modal.innerHTML = `<h2 id="modalTitle">${title}</h2><form>${content}<div id="dialogError"></div><div class="line"><button class="primary" id="save">${label}</button><button type="button" id="cancel">Indietro</button></div></form>`;
+    modal.setAttribute('aria-labelledby', 'modalTitle');
+    if (!modal.open)
+        modal.showModal();
+    $('#cancel').onclick = () => modal.close();
+    modal.querySelector('form').onsubmit = async (e) => {
+        e.preventDefault();
+        if (document.body.hasAttribute('aria-busy'))
+            return;
+        document.body.setAttribute('aria-busy', 'true');
+        try {
+            await submit(Object.fromEntries(new FormData(e.target)));
+        }
+        catch (err) {
+            showError(err);
+        }
+        finally {
+            document.body.removeAttribute('aria-busy');
+        }
+    };
+}
+function editor(op, s, id) {
+    const x = s.rows.find(z => z.id === id);
+    const trainer = sel('trainer', 'Trainer', s.trainers.map(x => [x, x]), x?.tr || s.trainers[0]);
+    if (op === 'pack') {
+        form('Modifica pacchetto e prezzo', input('count', 'Lezioni', 'number', s.n, 'min="1" max="200"') + cashInput('price', 'Prezzo concordato (€)', s.price == null ? '' : s.price / 100) + `<div id="hint" aria-live="polite"></div><details><summary>Se riduci, scegli le date da liberare</summary>${s.rows.filter(x => !x.done).map(x => `<label class="tick"><input type="checkbox" value="${x.id}">${dt(x.d)} · ${time(x.t)}</label>`).join('')}</details>`, 'Salva', v => mutate(s, 'pacchetto', { n: +v.count, price: Math.round(v.price * 100), release: [...modal.querySelectorAll(':checked')].map(e => e.value) }));
+        $('#count').oninput = e => { const n = +e.target.value, p = s.manual ? null : n === s.n ? s.price : s.listino?.[n]; $('#hint').textContent = n < s.used ? (s.used - n) + ' lezioni eccedenti' : p ? 'Prezzo proposto ' + euro(p) : 'Inserisci il prezzo'; if (p)
+            $('#price').value = p / 100; };
+    }
+    else if (op === 'payment')
+        form('Versamenti', `<p>Incassato ${euro(s.paid)} · Residuo ${euro(s.due)}</p>` + (s.future?.owner?'<p>Intestatario · '+esc(s.labels[s.people.indexOf(s.future.owner)])+'</p><input type="hidden" name="p" id="p" value="'+esc(s.future.owner)+'">':sel('p','Partecipante',[...(s.people.length>1?[['','Scegli chi versa']]:[]),...s.people.map((p,i)=>[p,s.labels?.[i]||p])]).replace('<select ','<select required '))+cashInput('amount','Versamento (€)','') + input('when', 'Data di pagamento', 'date', s.today, 'max="' + s.today + '"'), 'Registra versamento', v => mutate(s, 'versa', { p:v.p, value: Math.round(v.amount * 100), d: v.when }));
+    else if (op === 'trainer')
+        form('Cambia trainer', trainer + '<p>Ogni data futura viene verificata prima del cambio.</p>', 'Verifica e applica', v => mutate(s, 'trainer', { tr: v.trainer }));
+    else if (op === 'schema')
+        form('Orari abituali', s.slots.map((x, i) => input('ora' + i, days[x.day], 'time', time(x.t))).join('') + '<p>Le sedute già fissate restano invariate.</p>', 'Salva orari', v => mutate(s, 'schema', { slots: s.slots.map((x, i) => ({ ...x, t: mins(v['ora' + i]) })) }));
+    else if (['rinvia', 'decorrenza'].includes(op))
+        form('Nuovo inizio', input('when', 'Data', 'date', s.start), 'Salva data', v => mutate(s, op, { d: v.when }));
+    else
+        form(x ? 'Sposta una lezione' : 'Fissa data', input('when', 'Data', 'date', x?.d || '') + input('at', 'Ora', 'time', time(x?.t ?? 720)) + (!x ? trainer : ''), 'Salva data', v => mutate(s, x ? 'sposta' : 'aggiungi', { ...(x ? { id: x.id } : { tr: v.trainer }), d: v.when, t: mins(v.at) }));
+}
+function agenda() {
+    const first = period ? period+'-01' : data.flatMap(s=>s.rows.map(x=>x.d)).sort()[0]||new Date().toISOString().slice(0,10), end = page === 'giorno' ? first : plus(first, 6);
+    const rows = data.flatMap(s => s.rows.map(x => ({ ...x, label: s.confirms ? 'Confermato' : 'Da confermare', name: x.names?.join(' + ')||s.name }))).filter(x => x.d >= first && x.d <= end).sort((a, b) => a.d.localeCompare(b.d) || a.t - b.t);
+    return `<section class="box agenda"><h2>${dt(first)}${first === end ? '' : ' – ' + dt(end)}</h2>${rows.map(x => `<div class="line"><strong>${dt(x.d)} · ${time(x.t)}–${time(x.end)}</strong> ${esc(x.name)} · ${esc(x.tr)} <span class="pill ${x.label === 'Confermato' ? 'yes' : 'wait'}">${x.label}</span></div>`).join('')}</section>`;
+}
+
+</script></body></html>

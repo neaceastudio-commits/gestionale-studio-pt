@@ -1581,7 +1581,7 @@ const App = {
     status.textContent = ({
       pending: `Passaggio a ${label} programmato dal ${result.effectiveDate}. Fino ad allora resta il referente attuale.`,
       failed: `Ultimo trasferimento non eseguito. ${result.error || 'Controlla il Calendario prima di programmare di nuovo.'}`,
-      applied: `Ultimo trasferimento: ${result.moved} sedute riassegnate, ${result.preserved} conservate.`
+      applied: `Ultimo trasferimento: ${result.moved} sedute riassegnate, ${result.preserved} conservate.${result.decisions?.length?' Apri in agenda le date da verificare con il trainer precedente: '+result.decisions.join(', '):''}`
     })[result.status] || result.error || '';
     button.disabled = result.status === 'pending' || !!result.error && result.status !== 'failed';
   },
@@ -1690,7 +1690,7 @@ const App = {
         UI.closeModal();
         Calendar.render();
         if (document.getElementById('view-clients')?.classList.contains('active')) Clients.render();
-        UI.showToast(`Cliente trasferito a ${newTrainer} · ${result.moved} sedute aggiornate, ${result.preserved} conservate`, 'success');
+        UI.showToast(`Cliente trasferito a ${newTrainer} · ${result.moved} sedute aggiornate, ${result.preserved} conservate`+(result.decisions?.length?' · Apri in Agenda e scegli il trainer per '+result.decisions.join(', '):''), result.decisions?.length?'warning':'success');
       } else {
         UI.showToast(result.error || 'Trasferimento da verificare prima di riprovare', 'error');
       }
@@ -2133,6 +2133,7 @@ const App = {
       a.clientIds?.includes(clientId) && String(a.notes || '').includes('[RINNOVO-PREVISTO '));
     const packageLedger = App._packageLedger(client, metrics);
     const currentPackageCycle = packageLedger.parseError ? null : PackageLedger.currentCycle(packageLedger);
+    const managedPayment = !!currentPackageCycle?.managedBy && currentPackageCycle.managedBy !== client.id;
     const currentFinance = PackageLedger.cycleFinancial(currentPackageCycle || {
       amount: client.importo || 0,
       openingPaidAmount: String(client.statoPagamento || '').toLowerCase() === 'pagato' ? Number(client.importo || 0) : 0,
@@ -2288,10 +2289,10 @@ const App = {
             <span>📅</span>
             <span><strong>Lezioni</strong><small>Calendario e sedute</small></span>
           </button>
-          <button id="pkg-workspace-finance" class="package-workspace-button package-workspace-payment" type="button" aria-pressed="false" onclick="App._setPackageWorkspace('finance')">
+          ${managedPayment ? '<p role="status">Pagamento gestito dall’intestatario</p>' : `<button id="pkg-workspace-finance" class="package-workspace-button package-workspace-payment" type="button" aria-pressed="false" onclick="App._setPackageWorkspace('finance')">
             <span>💳</span>
             <span><strong>Pagamenti</strong><small>${App._escapeHtml(currentFinance.status)} · saldo ${App._fmtMoney(currentFinance.balance)}</small>${currentPackageCycle?.serviceAmounts ? `<small>PT ${App._fmtMoney(currentPackageCycle.serviceAmounts.pt)} · Nutrizione ${App._fmtMoney(currentPackageCycle.serviceAmounts.nutrition)}</small>` : ''}</span>
-          </button>
+          </button>` }
         </div>`}
 
         ${!isArchived && !App.isPortalPtMode() || expectedAppointments.length ? `<template id="pkg-renewal-anchor"></template><div class="package-panel" id="pkg-expected-renewal" data-client-id="${App._escapeHtml(client.id)}">${expectedAppointments.length ? `<strong>${expectedAppointments.length} lezioni del prossimo rinnovo</strong><p>Queste prenotazioni riservano il posto e restano separate dal pacchetto corrente fino all’attivazione.</p>${App.isPortalPtMode() ? '' : `<button class="btn-primary" onclick="ExpectedRenewals.forClient('${client.id}')">Apri rinnovo previsto</button>`}` : 'Verifica del rinnovo in corso…'}</div>` : ''}
@@ -2305,10 +2306,10 @@ const App = {
           <div class="${metrics.toSchedule ? 'warn' : ''}"><span>Da programmare</span><strong>${metrics.toSchedule}</strong></div>
           <div><span>Fatte complessive</span><strong>${metrics.lifetimeCompleted}</strong></div>
           <div><span>Storico precedente</span><strong>${metrics.previousCompleted}</strong></div>
-          ${App.isPortalPtMode() ? '' : `<div class="${currentFinance.balance > 0 ? 'warn' : ''}"><span>Saldo ciclo</span><strong>${App._fmtMoney(currentFinance.balance)}</strong></div>`}
+          ${managedPayment || App.isPortalPtMode() ? '' : `<div class="${currentFinance.balance > 0 ? 'warn' : ''}"><span>Saldo ciclo</span><strong>${App._fmtMoney(currentFinance.balance)}</strong></div>`}
         </div>
 
-        ${App.isPortalPtMode() ? '' : `
+        ${managedPayment || App.isPortalPtMode() ? '' : `
         <div class="package-finance-strip package-finance-only" hidden>
           <div><span>Cicli registrati</span><strong>${financialSummary.cycles}</strong></div>
           <div><span>Valore storico</span><strong>${App._fmtMoney(financialSummary.expected)}</strong></div>
@@ -2353,7 +2354,7 @@ const App = {
 
 
 
-        ${App.isPortalPtMode() || isArchived ? '' : `
+        ${managedPayment || App.isPortalPtMode() || isArchived ? '' : `
         <section id="shared-finance" class="package-panel package-finance-only" hidden aria-label="Quote e incassi condivisi"></section>
         <section class="package-panel package-payment-panel package-finance-only" hidden>
           <div class="package-section-heading">
@@ -2501,7 +2502,7 @@ const App = {
           <p>Le impostazioni del ciclo attuale non cambiano prima della conferma. ${(client.packageTypes||[]).some(t=>['PT 1:1','PT 1:2'].includes(t))?'Se mancano posti, le riserve restano valide e la conferma attende le date mancanti.':'Se non vengono trovate abbastanza date valide, il rinnovo viene annullato interamente.'}</p>
          </details>`}</section>`}
 
-        ${App.isPortalPtMode() || isArchived || !canOfferRenewalUndo ? '' : `
+        ${managedPayment || App.isPortalPtMode() || isArchived || !canOfferRenewalUndo ? '' : `
         <section class="package-panel package-renewal-undo-panel package-finance-only" hidden><details><summary>Annulla ultimo rinnovo</summary>
           <div class="package-section-heading">
             <div>
@@ -2517,7 +2518,7 @@ const App = {
           </div>
          </details></section>`}
 
-        ${App.isPortalPtMode() ? '' : `
+        ${managedPayment || App.isPortalPtMode() ? '' : `
         <section class="package-panel package-history-panel package-finance-only" hidden><details><summary>Consulta lo storico pagamenti</summary>
           <div class="package-section-heading">
             <div>
@@ -2577,8 +2578,8 @@ const App = {
           ${App.isPortalPtMode() ? '' : `<button class="btn-primary" onclick="Clients.reactivate('${client.id}')">Riattiva cliente</button>`}
         ` : `
           <button class="btn-ghost" onclick="UI.closeModal()">Chiudi</button>
-          ${App.isPortalPtMode() ? '' : `<button id="pkg-footer-lessons" class="btn" hidden onclick="App._setPackageWorkspace('lessons')">Torna alle lezioni</button>`}
-          ${App.isPortalPtMode() ? '' : `<button id="pkg-footer-finance" class="btn" onclick="App._setPackageWorkspace('finance')">Pagamenti e rinnovo</button>`}
+          ${managedPayment || App.isPortalPtMode() ? '' : `<button id="pkg-footer-lessons" class="btn" hidden onclick="App._setPackageWorkspace('lessons')">Torna alle lezioni</button>`}
+          ${managedPayment || App.isPortalPtMode() ? '' : `<button id="pkg-footer-finance" class="btn" onclick="App._setPackageWorkspace('finance')">Pagamenti e rinnovo</button>`}
           <button class="btn-primary" onclick="UI.closeModal();App.openNewAppointment(null,'${client.id}')">Nuovo appuntamento</button>
         `}
       </div>
@@ -2600,8 +2601,8 @@ const App = {
       });
     }
     if (!isArchived && typeof PackageSchedule !== 'undefined') PackageSchedule.mount(client.id, document.getElementById('pkg-weekly-schedule'), {regenerate});
-    if (!isArchived && !App.isPortalPtMode() && typeof SharedFinance !== 'undefined') SharedFinance.mount(client.id);
-    if (!isArchived && !App.isPortalPtMode()) App._updateRenewalPlanPreview();
+    if (!managedPayment && !isArchived && !App.isPortalPtMode() && typeof SharedFinance !== 'undefined') SharedFinance.mount(client.id);
+    if (!managedPayment && !isArchived && !App.isPortalPtMode()) App._updateRenewalPlanPreview();
     if (!isArchived && !App.isPortalPtMode() && typeof ExpectedRenewals !== 'undefined') ExpectedRenewals.attachPackage(client.id);
     if (document.getElementById('pkg-batch-from')) App._selectPackageTimeBatch(client.id);
   },
