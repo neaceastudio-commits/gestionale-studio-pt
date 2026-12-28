@@ -360,26 +360,150 @@
    host.querySelector('button').onclick=()=>attachPackage(clientId);
   }
  }
+ function validReview(r,client){
+  return !!r.id&&Array.isArray(r.group)&&r.group.includes(client)&&Number.isInteger(r.count)&&r.count>0&&r.count<=100&&
+   r.items.length===r.count&&r.items.every(x=>x.code&&typeof x.held==='boolean')&&
+   new Set(r.items.map(x=>x.code)).size===r.count&&new Set(r.items.map(x=>x.date+' '+x.time)).size===r.count
+ }
+ function samePlan(a,b){
+  const signature=p=>JSON.stringify([p.id,p.start,p.count,p.group,p.choice,p.items.map(x=>[x.code,x.date,x.time,x.minutes,x.pt,x.service])])
+  return signature(a)===signature(b)&&a.items.every((x,i)=>!x.held||b.items[i].held)
+ }
+ function conflictReason(error){
+  switch(error.message){
+   case 'Calendar conflict: client occupied':return 'Il cliente ha già un appuntamento.'
+   case 'Calendar conflict: operator occupied':return 'Il trainer è già occupato.'
+   case 'Calendar conflict: room capacity exceeded':return 'La sala ha raggiunto la capienza massima.'
+   case clashText:return 'Sovrapposizione con un’altra prenotazione.'
+   default:return ''
+  }
+ }
  async function review(client,start,count,choice){
   if(!App.guardStudioManagement()||busy)return
-  try{
-   const r=await api({action:'review',client,start,count,choice})
+  busy=true
+  try{renderReview(client,await api({action:'review',client,start,count,choice}))}
+  catch(e){UI.showToast(e.message,'error')}
+  finally{busy=false}
+ }
+ function renderReview(client,r,report){
    const names=r.group.map(id=>{const c=Services.getClient(id);return [c.nome,c.cognome].join(' ').trim()}).join(' + ')
    const details=x=>[names,x.service==='pt12'?'PT 1:2':'PT 1:1',Services.operatorFullName(x.pt),x.date,x.time,x.minutes+' min'].join(' · ')
    const n=r.items.length,held=r.items.filter(x=>x.held).length
-   const ready=!r.blocked&&n>0&&held===n&&n===Number(r.count)&&Number.isInteger(r.version)
-   const reason=r.blocked?'Verifica il legame di coppia del ciclo corrente in Quadro pacchetto.':!n||n!==Number(r.count)?'Sedute incomplete. Controlla le fasce e la decorrenza.':held<n?'Riservate '+held+' su '+n+'. Per continuare seleziona «Riserva questo posto» per ogni seduta mancante.':!ready?'Proposta non aggiornata. Riapri il riepilogo.':'Tutte le sedute sono riservate. Ora puoi confermare il rinnovo.'
-   UI.openModal(`<div class="modal-body" style="max-height:82dvh;overflow:auto;padding:16px;color:#15334b">
-    <h3>Riepilogo · ${n} sedute</h3><p style="margin:5px 0 12px">${esc(names)} · ${esc(r.items[0]?.service==='pt12'?'PT 1:2':'PT 1:1')}</p>
-    <div style="background:#eff7fa;padding:14px;border-radius:14px;margin-bottom:12px">
-    <div id="renew-msg" role="status" style="line-height:1.4;font-weight:650">${reason}</div>
-    <button class="btn-primary" type="button" id="renew-confirm" style="display:block;width:100%;margin:12px 0;padding:14px;font-size:17px;border-radius:10px;color:white;background:${ready?'#006950':'#536b7d'}" ${ready?'':'disabled'}>Conferma rinnovo</button>
-    <small>Nessun incasso automatico. I passaggi da coppia a individuale richiedono una verifica separata.</small></div>
-    ${r.items.map((x,i)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;border-bottom:1px solid #dae5ef;padding:7px 0;font-size:14px"><span><b>${esc(x.date.split('-').reverse().join('/'))} · ${esc(x.time)}</b> · ${esc(x.minutes)} min · ${esc(Services.operatorFullName(x.pt))}</span>${r.blocked?'':x.held?'<strong style="color:#006950">Riservato</strong>':'<button class="btn" data-reserve="'+i+'">Riserva questo posto</button>'}</div>`).join('')}
-    <button class="btn" style="margin-top:12px" id="review-close">Torna ai rinnovi</button></div>`)
+   const valid=validReview(r,client)&&!r.blocked&&!report?.changed
+   const ready=valid&&held===n&&Number.isInteger(r.version)
+   const canReserve=valid&&held<n
+   const reason=report?.changed?'Il piano è cambiato. Torna ai rinnovi e controlla le date.':
+    r.blocked?'Verifica il legame di coppia del ciclo corrente in Quadro pacchetto.':
+    !valid?'Elenco incompleto o duplicato. Controlla fasce e decorrenza.':
+    ready?'Tutte le sedute sono riservate. Ora puoi confermare il rinnovo.':
+    held===n?'Versione mancante. Riapri il riepilogo.':
+    report?.stop|| (report?'Verifica le sedute mancanti in agenda o riprova dopo la correzione.':'I posti già riservati restano invariati. Eventuali conflitti restano da gestire.')
+   const rows=r.items.map((x,i)=>({x,i,issue:!x.held&&report?.issues?.get(x.code)}))
+   if(report)rows.sort((a,b)=>Number(a.x.held)-Number(b.x.held)||Number(!!b.issue)-Number(!!a.issue))
+   const label=(count,one,many)=>count+' '+(count===1?one:many)
+   const summary=report&&valid?['Rilettura',label(report.before,'già riservata','già riservate'),
+    label(held-report.before,'nuova','nuove'),label(n-held,'mancante','mancanti')].join(' · '):''
+   UI.openModal(`<div class="modal-body" id="renew-review">
+    <div class="rr-head"><div><h3>Preparazione rinnovo</h3>${esc(names)} · ${r.items[0]?.service==='pt12'?'PT 1:2':'PT 1:1'}</div>
+    <button class="btn" type="button" id="review-close">Torna ai rinnovi</button></div>
+    <div class="rr-panel">
+     <div class="rr-head"><strong id="renew-total">${valid?held+' su '+n+(held===1?' riservata':' riservate'):'Riserve da verificare'}</strong>
+      ${valid?`<progress id="renew-coverage" value="${held}" max="${n}" aria-label="Sedute riservate"></progress>`:''}</div>
+     <div id="renew-msg" role="status" tabindex="-1">${summary?'<b>'+esc(summary)+'</b><br>':''}${esc(reason)}</div>
+     <div class="rr-actions">
+      <button class="btn-primary" type="button" id="renew-all" ${canReserve?'':'disabled'}>Riserva tutte le sedute disponibili</button>
+      <button class="btn-primary" type="button" id="renew-confirm" ${ready?'':'disabled'}>Conferma rinnovo</button>
+      <button type="button" class="btn" hidden id="renew-reload">Rileggi riserve</button>
+      <button type="button" class="btn" hidden id="renew-stop">Interrompi dopo questa seduta</button>
+     </div>
+     <small>La conferma richiede tutte le riserve. Nessun incasso automatico. Il passaggio da coppia a individuale richiede una verifica separata.</small>
+    </div>
+    <div class="rr-list" tabindex="0" role="region" aria-label="Elenco sedute">
+    ${rows.map(({x,i,issue})=>`<div class="rr-row${issue?' rr-warn':''}">
+      <span><b>${esc(x.date.split('-').reverse().join('/'))} · ${esc(x.time)}</b> · ${esc(x.minutes)} min · ${esc(Services.operatorFullName(x.pt))}
+      ${issue?'<strong>'+esc(issue)+'</strong>':''}</span>
+      ${x.held?'<strong>Riservato</strong>':canReserve?'<button type="button" class="btn" data-reserve="'+i+'">Riserva questo posto</button>':''}</div>`).join('')}
+    </div></div>`)
    const send=document.getElementById('renew-confirm'),msg=document.getElementById('renew-msg')
+   const visible=()=>msg.isConnected&&document.getElementById('modal-overlay').classList.contains('open')
+   const all=document.getElementById('renew-all'),reload=document.getElementById('renew-reload')
+   const back=document.getElementById('review-close'),stop=document.getElementById('renew-stop')
+   const singles=document.querySelectorAll('[data-reserve]')
+   back.onclick=()=>{if(!busy)open(false,client)}
+   if(report)msg.focus({preventScroll:true})
+   if(canReserve){
+    all.onclick=()=>reserve()
+    singles.forEach(btn=>btn.onclick=()=>reserve(r.items[Number(btn.dataset.reserve)]))
+   }
+   async function reserve(one){
+    if(busy||all.disabled||!visible()||!App.guardStudioManagement())return
+    if(one&&!confirm('Riservare solo questa seduta? '+details(one)))return
+    busy=true
+    all.disabled=back.disabled=true
+    singles.forEach(b=>b.disabled=true)
+    const result={before:held,issues:new Map(report?.issues)}
+    const base={choice:r.choice,id:r.id,start:r.start,count:r.count,client}
+    const read=()=>api({...base,action:'review'})
+    let interrupted=false,baseline=r
+    stop.onclick=()=>{interrupted=true;stop.disabled=true}
+    function show(latest){
+     if(!visible())return
+     result.changed=!validReview(latest,client)||!samePlan(baseline,latest)
+     renderReview(client,latest,result)
+    }
+    function uncertain(){
+     if(!visible())return
+     msg.textContent='Rilettura non riuscita. I dati mostrati sono precedenti alla verifica. Rileggi prima di riprovare.'
+     document.getElementById('renew-total').textContent='Esito da verificare'
+     const coverage=document.getElementById('renew-coverage')
+     if(coverage)coverage.hidden=true
+     reload.hidden=false
+     all.hidden=send.hidden=true
+     reload.onclick=async()=>{
+      if(busy||!visible()||!App.guardStudioManagement())return
+      busy=reload.disabled=true
+      try{show(await read())}catch{uncertain()}
+      finally{busy=reload.disabled=false}
+     }
+    }
+    try{
+     msg.textContent='Controllo delle riserve esistenti…'
+     const fresh=await read()
+     if(!visible())return
+     if(!validReview(fresh,client)||fresh.blocked||!samePlan(r,fresh))return show(fresh)
+     baseline=fresh
+     result.before=fresh.items.filter(x=>x.held).length
+     const todo=fresh.items.filter(x=>!x.held&&(!one||one.code===x.code))
+     if(!todo.length)return show(fresh)
+     stop.hidden=todo.length<2
+     for(const [i,item] of todo.entries()){
+      if(!visible())return
+      if(interrupted||!App.guardStudioManagement()){result.stop='Operazione interrotta. Controlla le riserve rimaste.';break}
+      msg.textContent='Controllo e riserva '+(i+1)+' di '+todo.length+' · '+item.date.split('-').reverse().join('/')+' alle '+item.time
+      result.issues.delete(item.code)
+      try{await api({...base,action:'reserve',code:item.code,approved:item.code})}
+      catch(e){
+       const conflict=conflictReason(e)
+       if(conflict){result.issues.set(item.code,'Conflitto · '+conflict);continue}
+       const why=/approvazione|direzione|autorizza/i.test(e.message)?'Controlla i permessi della Direzione.':
+        /connessione/i.test(e.message)?'Connessione interrotta.':'Verifica piano e disponibilità in agenda.'
+       result.issues.set(item.code,'Riserva non verificata · '+why)
+       result.stop=why+' Controlla le riserve prima di riprovare.'
+       break
+      }
+     }
+     if(!visible())return
+     stop.hidden=true
+     msg.textContent='Rilettura delle riserve in agenda…'
+     const latest=await read()
+     for(const x of latest.items)if(!result.stop&&!x.held&&!result.issues.has(x.code)&&todo.some(t=>t.code===x.code))
+      result.issues.set(x.code,'Riserva assente alla rilettura. Verifica in agenda.')
+     show(latest)
+    }catch{uncertain()}
+    finally{busy=false;back.disabled=false;stop.hidden=true}
+   }
    if(ready)send.onclick=async()=>{
-    if(busy||send.disabled||!send.isConnected)return
+    if(busy||send.disabled||!visible()||!App.guardStudioManagement())return
     busy=true;send.disabled=true;send.textContent='Verifica in corso…'
     try{
      let failed=false
@@ -399,17 +523,6 @@
     }catch{send.textContent='Esito da verificare';msg.textContent='Rilettura non riuscita. Controlla Rinnovi previsti prima di riprovare.'}
     finally{busy=false}
    }
-   document.getElementById('review-close').onclick=()=>open(false,client)
-   document.querySelectorAll('[data-reserve]').forEach(btn=>btn.onclick=async()=>{
-    const item=r.items[Number(btn.dataset.reserve)]
-    if(busy||!confirm('Riservare solo questa seduta? '+details(item)))return
-    busy=true
-    try{await api({action:'reserve',choice:r.choice,id:r.id,start:r.start,count:r.count,client,code:item.code,approved:item.code})}
-    catch(e){msg.textContent='Riserva non verificata. Torna ai rinnovi e controlla il posto prima di riprovare.';btn.disabled=true;return}
-    finally{busy=false}
-    await review(client,r.start,r.count,r.choice)
-   })
-  }catch(e){UI.showToast(e.message,'error')}
  }
  window.ExpectedRenewals={review,open,forClient,attachPackage};
 })();

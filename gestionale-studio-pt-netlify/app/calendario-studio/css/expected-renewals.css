@@ -138,3 +138,35 @@ button.agenda-person:hover,button.agenda-time:hover{color:#075b54;background:#e4
  #expected-renewals-body #locked-slots:has(span){padding:8px 14px;background:#f3f7fa;border-radius:8px;line-height:1.72;max-height:23vh}
  #expected-renewals-body #locked-slots:has(span:nth-child(5)):not(:has(span:nth-child(13))){columns:2;column-rule:1px solid #d5e0e9;column-gap:36px;max-height:none}
 }
+
+/* Riepilogo delle riserve PT */
+#modal-overlay .modal-box:has(#renew-review){width:min(820px,96vw);max-width:96vw}
+#renew-review{display:flex;flex-direction:column;gap:14px;color:#15334b;font-size:15px;line-height:1.45;max-height:88dvh;overflow:auto;overflow-wrap:anywhere;padding:22px}
+#renew-review .rr-head,#renew-review .rr-row,#renew-review .rr-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+#renew-review h3{margin:0 0 2px;font-size:21px;color:#102f47}
+#renew-review .rr-panel{background:#edf5f8;border-radius:14px;padding:16px}
+#renew-review .rr-actions{justify-content:flex-start;margin:12px 0 8px}
+#renew-review button{min-height:44px;padding:10px 15px;white-space:normal;max-width:100%;font-size:14px;font-weight:700;border-radius:9px;cursor:pointer}
+#renew-review button[hidden]{display:none}
+#renew-review .btn{background:white;color:#16405b;border:1px solid #96aebc}
+#renew-review .btn:hover:enabled{background:#e2f1f3}
+#renew-review .btn-primary{background:#006658;color:white;border:1px solid #006658}
+#renew-review .btn-primary:hover:enabled{background:#004e43}
+#renew-review button:disabled{background:#dce6eb;border-color:#cddae2;color:#435966;opacity:1;cursor:default}
+#renew-review :focus-visible{outline:3px solid #1568ac;outline-offset:2px}
+#renew-review #renew-total{font-size:19px;font-weight:800}
+#renew-review progress{height:12px;flex:1;min-width:80px;max-width:58%;accent-color:#006658}
+#renew-review small{display:block;color:#40576a;font-size:13px}
+#renew-msg{margin-top:5px}
+#renew-review .rr-list{overflow-y:auto;min-height:138px;scrollbar-gutter:stable}
+#renew-review .rr-row{padding:10px 12px;border-bottom:1px solid #dae5ef;min-height:58px}
+#renew-review .rr-row>strong{color:#00634f}
+#renew-review .rr-row>span{flex:1 1 270px}
+#renew-review .rr-warn{background:#fff5e0;border-inline-start:4px solid #bb6107}
+#renew-review .rr-warn strong{display:block;color:#893903}
+@media(max-width:600px),(max-height:540px){
+ #modal-overlay #renew-review{display:block;padding:12px;max-height:86dvh}
+ #renew-review .rr-list{overflow:visible}
+ #renew-review .rr-panel{padding:12px;margin:12px 0}
+ #renew-review .rr-actions button{width:100%}
+}

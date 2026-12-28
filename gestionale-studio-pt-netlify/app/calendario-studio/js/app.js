@@ -2424,7 +2424,7 @@ const App = {
           <div class="package-section-heading">
             <div>
               <h4>Apri un nuovo rinnovo</h4>
-              <p>Controlla le fasce e le date prima di riservare le singole sedute. Il pacchetto in corso resta attivo.</p>
+              <p>${(client.packageTypes||[]).some(t=>['PT 1:1','PT 1:2'].includes(t))?'Controlla fasce e date. Puoi riservare un posto o tutte le sedute disponibili.':'Controlla le fasce e le date prima di riservare le singole sedute.'} Il pacchetto in corso resta attivo.</p>
             </div>
             <span class="package-renewal-lock">Solo Direzione</span>
           </div>
@@ -2484,9 +2484,9 @@ const App = {
             <div id="pkg-renew-payment-preview" class="package-payment-preview open">
               <strong>Da pagare</strong><span>Incassato ${App._fmtMoney(0)} · saldo ${App._fmtMoney(currentFinance.total)}</span>
             </div>
-            ${(client.packageTypes||[]).some(t=>['PT 1:1','PT 1:2'].includes(t)) ? `<button type="button" ${packageLedger.parseError ? 'disabled' : ''} id="renew-check-slots" class="btn" onclick="ExpectedRenewals.review('${client.id}',document.getElementById('pkg-renew-start').value,Number(document.getElementById('pkg-renew-count').value),App._renewChoice())">Anteprima e riserva singola</button><p>Nessun pagamento o attivazione da questa anteprima.</p>` : `<button id="pkg-renew-submit"  class="btn-primary" data-ledger-ready="${packageLedger.parseError ? 'false' : 'true'}" onclick="App._renewPackageAppointments('${client.id}')" disabled>Rinnova e genera sedute</button>`}
+            ${(client.packageTypes||[]).some(t=>['PT 1:1','PT 1:2'].includes(t)) ? `<button type="button" ${packageLedger.parseError ? 'disabled' : ''} id="renew-check-slots" class="btn" onclick="ExpectedRenewals.review('${client.id}',document.getElementById('pkg-renew-start').value,Number(document.getElementById('pkg-renew-count').value),App._renewChoice())">Anteprima e riserva sedute</button><p>La riserva non attiva il pacchetto e non registra pagamenti.</p>` : `<button id="pkg-renew-submit"  class="btn-primary" data-ledger-ready="${packageLedger.parseError ? 'false' : 'true'}" onclick="App._renewPackageAppointments('${client.id}')" disabled>Rinnova e genera sedute</button>`}
           </div>
-          <p>Le impostazioni del ciclo attuale non cambiano prima della conferma. Se non vengono trovate abbastanza date valide, il rinnovo viene annullato interamente.</p>
+          <p>Le impostazioni del ciclo attuale non cambiano prima della conferma. ${(client.packageTypes||[]).some(t=>['PT 1:1','PT 1:2'].includes(t))?'Se mancano posti, le riserve restano valide e la conferma attende le date mancanti.':'Se non vengono trovate abbastanza date valide, il rinnovo viene annullato interamente.'}</p>
          </details>`}</section>`}
 
         ${App.isPortalPtMode() || isArchived || !canOfferRenewalUndo ? '' : `
@@ -3333,7 +3333,7 @@ const App = {
     const currentClient = State.getClients().find(client => client.id === clientId);
     if (!currentClient) return;
 
-    if ((currentClient.packageTypes||[]).some(t=>['PT 1:1','PT 1:2'].includes(t)))return UI.showToast('Usa la riserva singola','error');
+    if ((currentClient.packageTypes||[]).some(t=>['PT 1:1','PT 1:2'].includes(t)))return UI.showToast('Usa Anteprima e riserva sedute','error');
 
     const planValidation = App._updateRenewalPlanPreview();
     if (!planValidation.ok) {
