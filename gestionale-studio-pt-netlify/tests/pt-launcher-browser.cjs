@@ -29,6 +29,16 @@ test('the Launcher opens the Calendar with editable assigned sessions and the St
   t.after(() => { delete globalThis.Netlify; });
   let role = 'owner';
   let enabled = true;
+  let accessVersion = 1;
+  let reviews=0;
+  process.env.RENEWAL_APPROVER_ID=operator.id;
+  process.env.CALENDAR_RENEWALS_V2='enabled';
+  process.env.CALENDAR_RENEWALS_REVIEW='enabled';
+  const liveUI = process.env.LAUNCHER_STATIC_ROOT;
+  // Il backend locale del Launcher precede il catalogo dinamico.
+  // Usiamo il catalogo della Dashboard solo per la lista di destinazioni.
+  const catalog = liveUI && (await import(pathToFileURL(process.env.LAUNCHER_CATALOG))).catalog;
+  const logout = liveUI ? 'Esci da Studio' : 'Esci dal Launcher';
   let loginCount = 0;
   const date = new Intl.DateTimeFormat('sv-SE', { timeZone:'Europe/Rome' }).format();
   const colleague = { id:'staff_colleague', nome:'Anna', cognome:'Studio' };
@@ -52,18 +62,25 @@ test('the Launcher opens the Calendar with editable assigned sessions and the St
     if (url.pathname.endsWith('/operator_effective_roles')) {
       return Response.json([{ ...operator, operator_id: operator.id, legacy_roles: role === 'owner' ? ['PT', 'Direzione'] : ['PT'] }]);
     }
+    if(url.pathname.endsWith('/rpc/calendar_renewal_review')){
+      assert.equal(options.method,'POST');
+      assert.deepEqual(JSON.parse(options.body),{p_action:'cards',p_input:{actor:operator.id}});
+      reviews++;
+      return Response.json([]);
+    }
+    if(['clients','calendar_expected_renewal_clients','calendar_expected_renewals','rpc/calendar_reserved_review'].some(t=>url.pathname.endsWith('/'+t)))return Response.json([]);
     if(url.pathname.endsWith('/appointments')) return Response.json(appointments);
     assert.ok(url.pathname.endsWith('/operators'));
-    return Response.json([{ id: operator.id, active: true, portal_access_enabled: enabled, portal_access_version: 1 }]);
+    return Response.json([{ id: operator.id, active: true, portal_access_enabled: enabled, portal_access_version: accessVersion }]);
   });
 
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
-  const roots = new Map([[studio, launcherRoot], [calendar, path.join(root, 'app/calendario-studio')], [direction, process.env.DIRECTION_TEST_ROOT || path.join(root, 'app/cruscotto-pt')]]);
+  const roots = new Map([[studio, liveUI || launcherRoot], [calendar, path.join(root, 'app/calendario-studio')], [direction, process.env.DIRECTION_TEST_ROOT || path.join(root, 'app/cruscotto-pt')]]);
   const errors = [];
   const bridgeRequests = [];
   async function context(options) {
-    const ctx = await browser.newContext({ timezoneId:'Europe/Rome', ...options });
+    const ctx = await browser.newContext({ timezoneId:'Europe/Rome', serviceWorkers:'block', ...options });
     ctx.setDefaultTimeout(10000);
     ctx.on('page', page => page.on('pageerror', error => errors.push(error.message)));
     await ctx.route('**/*', async route => {
@@ -73,15 +90,24 @@ test('the Launcher opens the Calendar with editable assigned sessions and the St
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
       if (url.origin === studio && name.endsWith('/studio-session')) {
         const headers = await request.allHeaders();
-        if (request.method() === 'GET') bridgeRequests.push({ app: url.searchParams.get('app'), dest: headers['sec-fetch-dest'], hasCookie: Boolean(headers.cookie) });
+        if (request.method() === 'GET') bridgeRequests.push({ app: url.searchParams.get('app'), dest: request.isNavigationRequest() && request.frame().parentFrame() ? 'iframe' : 'other', hasCookie: Boolean(headers.cookie) });
         const response = await studioSession(new Request(url, {
           method: request.method(), headers, body: request.postData() ?? undefined,
         }));
-        return route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() });
+        let body = await response.text();
+        if (catalog && request.method()==='POST' && response.ok) {
+          const data=JSON.parse(body);
+          if(data.profile) body=JSON.stringify({...data,apps:catalog(data.profile.accessLevel)});
+        }
+        return route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body });
       }
       if (name.endsWith('/calendar-runtime')) return route.fulfill({ json: { CALENDAR_FLEX_MODE: false } });
       if (['/calendar-activity', '/calendar-private-data', '/studio-calendar-activity', '/pt-access-email'].some(suffix => name.endsWith(suffix))) {
         const input = request.postDataJSON();
+        if (name.endsWith('/calendar-activity') && ['session','expected_renewals'].includes(input.operation)) {
+          const result = await calendarActivity({httpMethod:'POST', body:request.postData()});
+          return route.fulfill({status:result.statusCode,headers:result.headers,body:result.body});
+        }
         const claims = verifyAccessToken(input?.accessToken || input?.token);
         if (!claims || !enabled) return route.fulfill({ status: 401, headers: cors, json: { error: 'Sessione non valida' } });
         const actor = { ...operator, role: claims.accessLevel };
@@ -126,10 +152,10 @@ test('the Launcher opens the Calendar with editable assigned sessions and the St
   async function login(page, remember) {
     await page.goto(studio);
     await page.getByLabel('Email PT').fill(operator.email);
-    await page.getByLabel('Codice Portale PT').fill(code);
+    await page.getByLabel(liveUI?'Codice PT del Calendario':'Codice Portale PT').fill(code);
     if (remember) await page.getByLabel('Ricorda questo dispositivo').check();
     await page.getByRole('button', { name: 'Accedi', exact: true }).click();
-    await page.getByRole('button', { name: 'Esci dal Launcher' }).waitFor();
+    await page.getByRole('button', { name: logout }).waitFor();
   }
 
   const first = await context();
@@ -144,9 +170,9 @@ test('the Launcher opens the Calendar with editable assigned sessions and the St
   const reopened = await context({ storageState: stored, viewport: { width: 390, height: 844 } });
   const launcher = await reopened.newPage();
   await launcher.goto(studio);
-  await launcher.getByText('Profilo Prova · Calendario e Cruscotto PT').waitFor();
+  await launcher.getByText(liveUI?'Profilo Prova · Direzione':'Profilo Prova · Calendario e Cruscotto PT').waitFor();
   assert.equal(await launcher.locator('.studio-access').evaluate(panel => panel.scrollWidth <= panel.clientWidth), true);
-  const [ownerCalendar] = await Promise.all([launcher.waitForEvent('popup'), launcher.locator('[data-studio-app="calendario"]').click()]);
+  const [ownerCalendar] = await Promise.all([launcher.waitForEvent('popup'), launcher.locator(liveUI?'a[href="https://calendario.neacea.com/#accesso-studio"]':'[data-studio-app="calendario"]').click()]);
   try {
     await ownerCalendar.getByRole('button', { name: 'Altro', exact: true }).click();
     await ownerCalendar.getByRole('button', { name: 'Registro attività' }).waitFor();
@@ -156,12 +182,25 @@ test('the Launcher opens the Calendar with editable assigned sessions and the St
   }
   assert.equal(ownerCalendar.url(), `${calendar}/`);
   await ownerCalendar.getByText('Buongiorno, Profilo', { exact: true }).waitFor();
-  const [ownerDirection] = await Promise.all([launcher.waitForEvent('popup'), launcher.locator('[data-studio-app="cruscotto"]').click()]);
+  const status = (page,operation) => page.evaluate(async operation=>{
+    const accessToken=sessionStorage.getItem('neacea-calendar-audit-session');
+    const r=await fetch('/.netlify/functions/calendar-activity',{method:'POST',body:JSON.stringify({accessToken,operation,payload:{action:'list'},calendarRevision:SupabaseSync.clientWriteRevision})});
+    return [r.status,(await r.json()).actor?.role];
+  },operation);
+  assert.deepEqual(await status(ownerCalendar,'session'),[200,'owner']);
+  assert.ok(bridgeRequests.some(r=>r.app==='calendario'&&r.hasCookie&&r.dest==='iframe'));
+  const [ownerDirection] = await Promise.all([launcher.waitForEvent('popup'), launcher.locator(liveUI?'a[href="https://cruscotto-pt.neacea.com/#accesso-studio"]':'[data-studio-app="cruscotto"]').click()]);
   await ownerDirection.getByText('Direzione verificata · salvataggi abilitati').waitFor();
   await ownerDirection.locator('#syncStatus').filter({ hasText: /Aggiornato/ }).waitFor();
   assert.equal(ownerDirection.url(), `${direction}/`);
   assert.equal(loginCount, 1);
-  await launcher.getByRole('button', { name: 'Esci dal Launcher' }).click();
+  assert.equal((await status(ownerCalendar,'expected_renewals'))[0],200);
+  assert.ok(reviews>0);
+  const allowedReads=reviews;
+  accessVersion++;
+  assert.equal((await status(ownerCalendar,'session'))[0],401);
+  assert.equal((await status(ownerCalendar,'expected_renewals'))[0],401);
+  await launcher.getByRole('button', { name: logout }).click();
   await launcher.getByLabel('Email PT').waitFor();
   assert.equal((await reopened.cookies(studio)).length, 0);
   await reopened.close();
@@ -172,11 +211,14 @@ test('the Launcher opens the Calendar with editable assigned sessions and the St
   const trainer = await trainerContext.newPage();
   await login(trainer, false);
   assert.equal((await trainerContext.cookies(studio))[0].expires, -1);
-  const [trainerCalendar] = await Promise.all([trainer.waitForEvent('popup'), trainer.locator('[data-studio-app="calendario"]').click()]);
+  const [trainerCalendar] = await Promise.all([trainer.waitForEvent('popup'), trainer.locator(liveUI?'a[href="https://calendario.neacea.com/#accesso-studio"]':'[data-studio-app="calendario"]').click()]);
   await trainerCalendar.waitForFunction(() => document.querySelector('#portal-pt-badge')?.textContent.includes('Ugo'));
   assert.equal(trainerCalendar.url(), `${calendar}/?mode=pt`);
   assert.equal(await trainerCalendar.locator('[data-view="operators"]').isVisible(), false);
   await trainerCalendar.getByText('Buongiorno, Ugo', { exact: true }).waitFor();
+  assert.deepEqual(await status(trainerCalendar,'session'),[200,'pt']);
+  assert.equal((await status(trainerCalendar,'expected_renewals'))[0],403);
+  assert.equal(reviews,allowedReads,'Nessuna lettura aggiuntiva con sessione revocata o PT');
   const dashboard = trainerCalendar.locator('#view-dashboard');
   const own = dashboard.locator('.appt-row.calendar-agenda-managed');
   const other = dashboard.locator('.appt-row.calendar-agenda-readonly');
@@ -192,8 +234,8 @@ test('the Launcher opens the Calendar with editable assigned sessions and the St
   await trainerCalendar.getByRole('button',{name:'Giorno',exact:true}).click();
   const agendaList = trainerCalendar.locator('.calendar-day-agenda');
   await agendaList.locator('.calendar-agenda-readonly').getByText('Anna Studio').waitFor();
-  assert.equal(await agendaList.locator('button.calendar-agenda-readonly').count(),0);
-  assert.equal(await agendaList.locator('button.calendar-agenda-managed').count(),1);
+  assert.equal(await agendaList.locator('.calendar-agenda-readonly button, .calendar-agenda-readonly[data-day-appointment]').count(),0);
+  assert.equal(await agendaList.locator('.calendar-agenda-managed[data-day-appointment] button.agenda-time').count(),1);
   await trainerCalendar.getByRole('button',{name:'Settimana',exact:true}).click();
   await trainerCalendar.locator('.week-event.calendar-agenda-readonly').getByText('Anna Studio').waitFor();
   await trainerCalendar.getByRole('button',{name:'Altro',exact:true}).click();

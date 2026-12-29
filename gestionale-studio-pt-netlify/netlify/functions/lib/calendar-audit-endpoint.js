@@ -118,13 +118,18 @@ exports.createHandler=(source,{ownerOnly=false,enforceCalendarRevision=true}={})
   if(input.operation==='rinnovi_v2'){
    if(source!=='calendar'||actor.role!=='owner'||!process.env.RENEWAL_APPROVER_ID||actor.id!==process.env.RENEWAL_APPROVER_ID)return reply(403,{error:'Riservato alla Direzione'});
    if(process.env.CALENDAR_RENEWALS_V2!=='enabled')return reply(409,{error:'Nuova gestione non attiva. Usa Rinnovi previsti.'});
+   if(require('./servizio.cjs').enabled()&&input.payload?.id&&['conferma','attiva','si','confermaPosti','attivaPosti'].includes(input.payload.op))
+    await require('./servizio.cjs').connect(db,actor.id).protect(actor.id,input.payload.id);
    return reply(200,await require('./rinnovi-v2.cjs').handle(db,actor.id,input.payload));
   }
   if(input.operation==='expected_renewals'){
    if(source!=='calendar'||actor.role!=='owner')return reply(403,{error:'Rinnovi riservati alla Direzione'});
    const output=await require('./expected-renewals').createService({db,approverId:process.env.RENEWAL_APPROVER_ID,scope:["split","exceptionStatus"].includes(input.payload?.action)?JSON.parse(process.env.RENEWAL_EXCEPTION_SCOPE||"null"):null}).handle(actor.id,input.payload||{});
    if(['list','refresh'].includes(input.payload?.action)&&process.env.CALENDAR_RENEWALS_V2==='enabled'&&actor.id===process.env.RENEWAL_APPROVER_ID)
+   {
     output.hasCycles=true;
+    if(require('./servizio.cjs').enabled())output.reviews=await require('./servizio.cjs').connect(db,actor.id).cards(actor.id);
+   }
    return reply(200,output);
   }
   if(input.operation==='save_pair_client'){

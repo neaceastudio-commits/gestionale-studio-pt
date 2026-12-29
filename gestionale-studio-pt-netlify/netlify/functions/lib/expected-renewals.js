@@ -494,6 +494,15 @@ function createService({db,approverId,scope}) {
     for(const id of p.client_ids)if(issues[id])state.notices[id]=reviewMessages[verdict]
    }
   }
+  // Solo diagnostica. Le anomalie restano in issues e impediscono la generazione.
+  for(const [id,error] of Object.entries(issues)){
+   if(error!==oldIdIssue||state.notices[id])continue;
+   const hit=require('./periodico.cjs').conflict(clients.find(c=>c.id===id),proposals,rows,appointments,day);
+   if(hit&&!state.reserved.has(hit.id)){
+    state.reserved.set(hit.id,'conflict');
+    state.notices[id]='Ciclo storico da verificare. Possibile doppione del '+hit.date+' alle '+hit.time+'.';
+   }
+  }
  }
  return state;}
  async function all(table){const rows=[];for(let n=0;n<100000;n+=1000){const page=await db(table,{query:`?select=*&order=id&limit=1000&offset=${n}`});rows.push(...page);if(page.length<1000)return rows;}throw Error('Calendario troppo ampio');}
@@ -647,6 +656,10 @@ function createService({db,approverId,scope}) {
  }
  // Only after a persisted owner write. Listing, verification and the timer stay read-only.
  async function afterLesson(actor,result){
+  if(require('./servizio.cjs').enabled()){
+   const reviewed=await require('./servizio.cjs').connect(db,approverId).afterLesson(actor,result);
+   if(reviewed)return reviewed;
+  }
   const a=result?.appointment;
   if(actor&&actor===approverId&&process.env.CALENDAR_RENEWALS_V2==='enabled'&&a?.service_id==='pt12'&&a.client_ids?.length===2&&a.status==='fatto'){
     try{
@@ -939,6 +952,11 @@ function createService({db,approverId,scope}) {
   }
  }
  async function handle(actor,input){
+  if(require('./servizio.cjs').enabled()){
+   const service=require('./servizio.cjs').connect(db,approverId);
+   if(['previewReview','confirmReview','resumeReview'].includes(input.action))return service.review(actor,input);
+   if(['confirm','activate'].includes(input.action))await service.protect(actor,input.id);
+  }
   if(input.action==='stato77')return revoca77(actor,input,'stato',{});
   if(input.action==='decidi77'){
    if(input.scelta!=='revoca_per_77'||input.lezioni!==77)throw Error('Indica la decisione per 77 lezioni.');

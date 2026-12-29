@@ -59,9 +59,9 @@ test('a pending pair renewal keeps its own plan, links and independent current b
  const f=await open(true);try{
   await f.seed(true);
   const crypto=require('node:crypto'),renewals=require('../netlify/functions/lib/expected-renewals');
-  const proposal={id:crypto.randomUUID(),plan:{serviceId:'pt12',startDate:'2099-12-02',slots:[{day:3,time:'09:00',operatorId:'pt',duration:60}],clients:['a','b'].map(id=>({id,source:{cycleId:'cycle-'+id,start:'2099-10-01'},cycleId:'next-'+id,sessions:2,amount:100})),issue:''}};
-  const clients=await f.all('clients');
-  await f.rpc('calendar_expected_renewal',['owner','create',JSON.stringify({...proposal,appointments:renewals.appointmentsFor(proposal),clients:clients.map(c=>({id:c.id,expectedUpdatedAt:c.updated_at}))})]);
+  const proposal={id:crypto.randomUUID(),plan:{fixedMinutes:60,serviceId:'pt12',startDate:'2099-12-02',slots:[{day:3,time:'09:00',operatorId:'pt',duration:60}],clients:['a','b'].map(id=>({id,source:{cycleId:'cycle-'+id,start:'2099-10-01'},cycleId:'next-'+id,sessions:2,amount:100})),issue:''}};
+  const clients=await require('./helpers/calendar-recovery-db.cjs').seedRenewalSchedule(f,[3],'09:00');
+  await f.rpc('calendar_expected_renewal',['owner','create',JSON.stringify({...proposal,appointments:renewals.appointmentsFor(proposal,[],undefined,clients),clients:clients.map(c=>({id:c.id,expectedUpdatedAt:c.updated_at}))})]);
   const before=await f.all('calendar_expected_renewals'),source=(await f.all('appointments')).find(a=>a.id.startsWith('expected_'));
   const result=await f.recover(source);
   assert.match(result.recovery.notes,/RINNOVO-PREVISTO/);assert.match(result.recovery.notes,/next-a/);

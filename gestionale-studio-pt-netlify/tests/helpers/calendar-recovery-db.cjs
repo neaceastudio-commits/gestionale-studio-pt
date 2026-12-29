@@ -44,10 +44,10 @@ exports.open=async(pair=false)=>{
 };
 
 // Give only the renewal fixtures an explicit schedule anchored to the open cycle.
-exports.seedRenewalSchedule=async(f,days)=>{
+exports.seedRenewalSchedule=async(f,days,time='17:00')=>{
  for(const c of await f.all('clients')){
   const cycle={cycleId:'cycle-'+c.id,start:'2099-10-01'};
-  const patterns=[{from:cycle.start,slots:days.map(day=>({day,time:'17:00',duration:60}))}];
+  const patterns=[{from:cycle.start,slots:days.map(day=>({day,time,duration:60}))}];
   const notes=c.notes+'[NEACEA-SCHEDULE-V1]'+JSON.stringify({version:1,cycle,patterns})+'[/NEACEA-SCHEDULE-V1]';
   await f.patch({id:c.id,notes});
  }

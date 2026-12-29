@@ -42,6 +42,114 @@
      (past.length?`<details class="rn-log"><summary>Storico · cicli precedenti (${past.length})</summary>${past.map(x=>`<p>${name(x.client)} · ${fmt(x.start)} · ${x.service==='pt12'?'PT 1:2':'PT 1:1'}</p>`).join('')}</details>`:'');
    return {top,bottom};
  }
+// Riesame riservato alla Direzione.
+let reviews=[];
+function mountReviews(body){
+ if(!reviews.length)return;
+ const area=document.createElement('section');
+ area.dataset.reviews='true';
+ area.setAttribute('aria-label','Riesame della Direzione');
+ const name=id=>Services.getClient(id)?Services.clientFullName(id):'Profilo non disponibile';
+ const trainer=id=>Services.operatorFullName(id)||'Trainer da verificare';
+ const label=x=>x.state==='activated'?'Attivato':x.inactive?'Fuori ciclo':
+  x.reviewed?(x.current?(x.open?'In attesa delle ultime presenze':'Da attivare'):'Da ricontrollare'):'Da esaminare';
+ const rows=reviews.slice().sort((x,y)=>Number(x.inactive)-Number(y.inactive)||String(x.start).localeCompare(String(y.start)));
+ area.innerHTML='<h3>Riesame della Direzione</h3><p>Verifica le prenotazioni prima di confermare. L’attivazione non registra incassi.</p>'+
+  '<input type="search" aria-label="Cerca nel riesame" placeholder="Cerca un cliente" style="width:100%;padding:10px">'+
+  '<div role="status" data-count></div>';
+ const search=area.querySelector('input');
+ const cards=rows.map(x=>{
+  const card=document.createElement('article');
+  card.dataset.proposal=x.id;card.dataset.state=x.state;
+  card.style.cssText='padding:14px 0;border-bottom:1px solid #c9d6d6;overflow-wrap:anywhere';
+  const names=x.people.map(name).join(' + ');
+  card.innerHTML='<strong>'+esc(names)+'</strong> · '+esc(label(x))+
+   '<p>'+esc(x.booked)+' / '+esc(x.n)+' prenotate · '+fmt(x.start)+'</p><div data-detail></div>';
+  area.append(card);
+  const target=card.lastElementChild;
+  const retry=x.reviewed&&x.current&&!x.open;
+  if(x.inactive||x.state==='activated'||x.reviewed&&!retry)return {names,card};
+  const button=document.createElement('button');
+  button.type='button';button.className='btn';button.dataset.preview='';
+  button.textContent=retry?'Verifica per attivare':'Esamina rinnovo';
+  card.insertBefore(button,target);
+  const query={id:x.id,version:x.version};
+  const fail=e=>{
+   target.replaceChildren();target.setAttribute('role','alert');
+   target.textContent=e.message+' ';
+   const reload=document.createElement('button');
+   reload.type='button';reload.className='btn';reload.textContent='Rileggi';
+   reload.onclick=()=>open(false,clientFilter);target.append(reload)
+  };
+  async function save(payload){
+   if(busy||!target.isConnected)return;
+   busy=true;
+   try{
+    const saved=await api({...query,...payload});
+    if(saved.id!==x.id||!['activated','confirmed'].includes(saved.state))throw Error('Esito incerto. Rileggi senza ripetere la presenza.');
+    if(body.isConnected)await open(false,clientFilter)
+   }catch(e){if(target.isConnected)fail(e)}
+   finally{busy=false}
+  }
+  button.onclick=async()=>{
+   if(busy||button.disabled)return;
+   button.disabled=true;target.textContent='Controllo delle prenotazioni…';
+   try{
+    if(retry){
+     target.innerHTML='<p>Consenso già registrato. Il sistema ricontrollerà saldo e agenda.</p><button class="btn-primary" type="button">Attiva senza incasso</button>';
+     target.querySelector('button').onclick=()=>save({action:'resumeReview'});return
+    }
+    const v=await api({...query,action:'previewReview'});
+    if(!target.isConnected)return;
+    const form=document.createElement('form');
+    const checks=[];
+    const required=(key,text)=>{
+     const l=document.createElement('label'),box=document.createElement('input');
+     box.type='checkbox';box.required=true;box.name=key;
+     l.style.cssText='display:block;padding:9px 0;line-height:1.45';
+     l.append(box,document.createTextNode(' '+text));form.append(l);checks.push(box)
+    };
+    const zero=Object.values(v.charges).includes(0),later=v.start>v.first;
+    form.innerHTML='<p>Decorrenza proposta '+fmt(v.old)+' · Primo giorno utile '+fmt(v.first)+'</p>'+
+      '<details><summary>'+v.seats.length+' sedute da conservare</summary>'+
+      v.seats.map(s=>'<p>'+fmt(s.d)+' · '+esc(s.time.slice(0,5))+' · '+esc(trainer(s.tr))+'</p>').join('')+'</details>';
+    required('start','Confermo la decorrenza del '+fmt(v.start));
+    if(later)required('later','Confermo anche l’anno e la data successiva al primo giorno utile');
+    v.people.forEach((id,i)=>required('vote'+i,'Confermo '+name(id)+' · '+money.format(v.charges[id]/100)+' · '+v.remaining[id]+' sedute residue del ciclo precedente'));
+    if(zero)required('zero','Autorizzo esplicitamente la quota a zero euro');
+    if(v.missing)required('missing','Lascio '+v.missing+' date da fissare senza creare appuntamenti');
+    if(v.dangling.length)required('dangling','Rimuovo solo i riferimenti senza appuntamento ('+v.dangling.length+')');
+    if(v.legacy.length)required('legacy','Confermo il collegamento al ciclo storico verificato per '+v.legacy.map(name).join(' e '));
+    if(v.alternate.length)required('alternate','Confermo il cambio di trainer per '+v.seats.filter(s=>v.alternate.includes(s.id)).map(s=>fmt(s.d)+' · '+trainer(s.tr)).join(', '));
+    if(v.shared.length)required('shared','Accetto le compresenze di '+v.shared.map(s=>trainer(s[5])+' il '+fmt(s[2])+' alle '+s[3].slice(0,5)).join(', '));
+    const submit=document.createElement('button'),cancel=document.createElement('button');
+    submit.type='submit';submit.className='btn-primary';submit.disabled=true;
+    submit.textContent=Object.values(v.remaining).some(n=>n>0)?'Conferma senza incasso':'Conferma e attiva senza incasso';
+    cancel.type='button';cancel.className='btn';cancel.textContent='Annulla';
+    cancel.onclick=()=>{target.replaceChildren();button.disabled=false;button.focus()};
+    form.append(submit,cancel);target.replaceChildren(form);
+    form.onchange=()=>{submit.disabled=!checks.every(c=>c.checked)};
+    form.onsubmit=async e=>{
+     e.preventDefault();
+     if(!checks.every(c=>c.checked)||submit.disabled||busy)return;
+     submit.disabled=cancel.disabled=true;
+     await save({action:'confirmReview',stamp:v.stamp,decision:{confirm:true,start:v.start,missing:v.missing,
+      dangling:v.dangling,legacy:v.legacy,alternate:v.alternate,shared:v.shared,amounts:v.charges,votes:v.people,zero,later}})
+    };
+   }catch(e){fail(e)}
+  };
+  return {names,card}
+ });
+ search.oninput=()=>{
+  const q=search.value.toLocaleLowerCase('it').trim();
+  let n=0;
+  for(const {card,names} of cards){card.hidden=!names.toLocaleLowerCase('it').includes(q);if(!card.hidden)n++}
+  area.querySelector('[data-count]').textContent=n+' di '+cards.length+' pratiche'
+ };
+ search.oninput();
+ body.querySelector('.rn-list').before(area)
+}
+
  let info={top:'',bottom:''},selected='Tutti',query='',expanded=new Set();
  let proposals=[],unresolved=[],busy=false,clientFilter=null;
  const api=async payload=>{const r=await CalendarAudit.call('expected_renewals',payload);if(r.error)throw Error(r.error);return r;};
@@ -89,7 +197,10 @@
     if(e.shiftKey&&e.target===items[0]){e.preventDefault();items.at(-1)?.focus()}
     else if(!e.shiftKey&&e.target===items.at(-1)){e.preventDefault();items[0]?.focus()}
   }
-  try{const r=await api({action:refresh?'refresh':'list'});if(!panel.isConnected)return;cycles(r);info=signals(r,clientFilter);selected='Tutti';query='';expanded.clear();unresolved=(r.unresolved||[]).filter(a=>!clientFilter||a.clientIds.includes(clientFilter));proposals=r.proposals.filter(p=>!clientFilter||p.client_ids.includes(clientFilter)&&!p.retired?.includes(clientFilter)).map(p=>{const error=r.generationErrors?.find(e=>e.id===p.id);return error?{...p,plan:{...p.plan,issue:'Date non generate: '+error.error}}:p});if(clientFilter&&proposals.length===1)expanded.add(proposals[0].id);render();if(complete&&!proposals[0]?.retired?.length&&proposals.length===1&&(needsReprogramming(proposals[0])||proposals[0].state==='pending'&&proposals[0].plan.issue))edit(proposals[0].id);await SupabaseSync.pullAll();Calendar.render();}
+  try{const r=await api({action:refresh?'refresh':'list'});if(!panel.isConnected)return;cycles(r);
+   reviews=(r.reviews||[]).filter(p=>!clientFilter||p.people.includes(clientFilter));
+   r.proposals=r.proposals.filter(p=>!reviews.some(x=>x.id===p.id));
+   info=signals(r,clientFilter);selected='Tutti';query='';expanded.clear();unresolved=(r.unresolved||[]).filter(a=>!clientFilter||a.clientIds.includes(clientFilter));proposals=r.proposals.filter(p=>!clientFilter||p.client_ids.includes(clientFilter)&&!p.retired?.includes(clientFilter)).map(p=>{const error=r.generationErrors?.find(e=>e.id===p.id);return error?{...p,plan:{...p.plan,issue:'Date non generate: '+error.error}}:p});if(clientFilter&&proposals.length===1)expanded.add(proposals[0].id);render();if(complete&&!proposals[0]?.retired?.length&&proposals.length===1&&(needsReprogramming(proposals[0])||proposals[0].state==='pending'&&proposals[0].plan.issue))edit(proposals[0].id);await SupabaseSync.pullAll();Calendar.render();}
   catch(e){const b=document.getElementById('expected-renewals-body');if(b===panel){b.setAttribute('role','alert');b.textContent=e.message;}}
  }
  function activationDetails(p){
@@ -336,6 +447,7 @@
      <div class="rn-list">${proposals.map(row).join('')}</div>
      <p class="rn-empty" role="status" hidden></p>
      ${info.bottom}${unresolvedHtml()}`;
+   mountReviews(b);
    b.scrollTop=0;
    const cards=[...b.querySelectorAll('.expected-card')],buttons=[...b.querySelectorAll('[data-filter]')];
    const input=b.querySelector('input[type=search]'),empty=b.querySelector('.rn-empty');
@@ -347,7 +459,7 @@
        if(card.hidden)card.resetHours?.();else visible++;
      });
      buttons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.filter===selected)));
-     empty.hidden=visible>0;
+     empty.hidden=visible>0||reviews.length>0;
      empty.textContent=visible?'':proposals.length?'Nessun risultato. Cambia filtro o ricerca.':'Nessuna proposta in elenco.';
    }
    if(input)input.oninput=()=>{query=input.value;filter()};
@@ -729,7 +841,7 @@
    if(!busy&&review())act('edit',id,{...values(),previewKey,release:f.querySelector('#rn-release').hidden?[]:new FormData(f).getAll('release')})
   }
  }
- async function forClient(id){try{const r=await api({action:'list'});if(r.issues?.[id]||r.proposals.some(p=>!p.retired?.includes(id)&&p.client_ids.includes(id))){await open(false,id);return true;}return false;}catch(e){UI.showToast('Rinnovo non avviato: '+e.message,'error');return true;}}
+ async function forClient(id){try{const r=await api({action:'list'});if(r.reviews?.some(x=>x.people.includes(id)&&x.state!=='activated')||r.issues?.[id]||r.proposals.some(p=>!p.retired?.includes(id)&&p.client_ids.includes(id))){await open(false,id);return true;}return false;}catch(e){UI.showToast('Rinnovo non avviato: '+e.message,'error');return true;}}
  // Proposals needing review can have zero appointments. Read the proposal itself
  // before offering a second renewal, and do not update a replaced client dialog.
  async function attachPackage(clientId){

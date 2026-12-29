@@ -8,8 +8,8 @@ if(origin&&!/^https:\/\/(?:[a-f0-9]+--)?new-calendar-neacea\.netlify\.app$/.test
  const source=await f.seed();await f.write({...source,id:'third',date:'2099-11-05'});await f.write({...source,id:'unknown',date:'2020-01-01'});
  await f.db.exec(fs.readFileSync(path.join(root,'supabase/migrations/20261116174042_calendar_cycle_recovery_sequence.sql'),'utf8'));
  const renewal=require('../netlify/functions/lib/expected-renewals');
- const clients=await f.all('clients');let p={id:crypto.randomUUID(),plan:{serviceId:'pt11',startDate:'2099-11-09',slots:[{day:1,time:'17:00',operatorId:'pt',duration:60},{day:3,time:'17:00',operatorId:'pt',duration:60},{day:4,time:'17:00',operatorId:'pt',duration:60}],clients:[{id:'a',source:{cycleId:'cycle-a',start:'2099-10-01'},cycleId:'next-a',sessions:4,amount:100}],issue:''}};
- p=await f.rpc('calendar_expected_renewal',['owner','create',JSON.stringify({...p,appointments:renewal.appointmentsFor(p),clients:clients.map(c=>({id:c.id,expectedUpdatedAt:c.updated_at}))})]);
+ const clients=await require('./helpers/calendar-recovery-db.cjs').seedRenewalSchedule(f,[1,3,4]);let p={id:crypto.randomUUID(),plan:{fixedMinutes:60,serviceId:'pt11',startDate:'2099-11-09',slots:[{day:1,time:'17:00',operatorId:'pt',duration:60},{day:3,time:'17:00',operatorId:'pt',duration:60},{day:4,time:'17:00',operatorId:'pt',duration:60}],clients:[{id:'a',source:{cycleId:'cycle-a',start:'2099-10-01'},cycleId:'next-a',sessions:4,amount:100}],issue:''}};
+ p=await f.rpc('calendar_expected_renewal',['owner','create',JSON.stringify({...p,appointments:renewal.appointmentsFor(p,[],undefined,clients),clients:clients.map(c=>({id:c.id,expectedUpdatedAt:c.updated_at}))})]);
  const authPath=require.resolve('../netlify/functions/lib/calendar-audit-auth');
  require.cache[authPath]={id:authPath,filename:authPath,loaded:true,exports:{authenticate:async t=>t==='OWNER'?{id:'owner',role:'owner'}:null,db:async(table,options={})=>{
   const b=options.body;
