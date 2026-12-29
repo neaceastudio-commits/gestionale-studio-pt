@@ -550,9 +550,13 @@ const SupabaseSync = (() => {
     return result;
   }
 
-  async function saveAppointmentAtomic(appt, before = null) {
+  function previewRecovery(before) {
+    return CalendarAudit.call('preview_recovery', {expected: appointmentToDb(before)});
+  }
+
+  async function saveAppointmentAtomic(appt, before = null, confirmation) {
     const automaticRecovery = before && appt.status === 'annullato' && ['pt11','pt12','circuit'].includes(before.serviceId);
-    const result = automaticRecovery ? await CalendarAudit.call('cancel_and_recover', {expected: appointmentToDb(before)}) : await request('rpc/calendar_save_appointment', {
+    const result = automaticRecovery ? await CalendarAudit.call('cancel_and_recover', {expected: appointmentToDb(before), confirmation}) : await request('rpc/calendar_save_appointment', {
       method: 'POST', body: { p_appointment: appointmentToDb(appt), p_expected: before ? appointmentToDb(before) : null },
     });
     if (result?.error) return result;
@@ -566,6 +570,12 @@ const SupabaseSync = (() => {
       || result.recovery.service_id !== before.serviceId || JSON.stringify(result.recovery.client_ids) !== JSON.stringify(before.clientIds)
       || !result.recovery.date || !result.recovery.start_time || !result.recovery.notes?.includes('[RECUPERO-DA ' + before.id + ']'))) {
       return {error:'Conferma del recupero incompleta. Ricarica il Calendario prima di riprovare.'};
+    }
+    if (automaticRecovery && confirmation && !confirmation.existing &&
+      (result.recovery.date !== confirmation.date || result.recovery.start_time !== confirmation.time ||
+       confirmation.moves.some(m => !result.renewal_appointments?.some(a =>
+         a.id === m.id && a.date === m.date && a.start_time === m.time && a.status === 'prenotato')))) {
+      return {error:'Date del recupero non confermate. Ricarica il Calendario.'};
     }
     const saved = appointmentFromDb(row);
     const recovery = result.recovery ? appointmentFromDb(result.recovery) : null;
@@ -871,5 +881,5 @@ const SupabaseSync = (() => {
 
   async function pushLocalSnapshot() { return {success:false,error:'Sincronizzazione locale disabilitata'}; }
 
-  return { joinPairSessions, reactivatePair, savePackageSchedule, regeneratePtSchedule, clientWriteRevision: '20261227-agenda-rinnovi-v1', pullAll, pullDashboard, pullClientHistory, dashboardSnapshot: () => dashboard, pullClientJourney, pairRenewalPatch, renewPtPair, planPairSolo, correctPtSessions, saveClientEdit, saveClientAssignment, saveClientGroup, archiveClient, reactivateClient, saveAppointmentAtomic, pushAppointment, pushClient, confirmClientPackageCycle, updateClientPackageFinance, pushOperator, pushLocalSnapshot, deleteAppointment, ensurePackageAppointments, pullOperatorAvailability, pushOperatorAvailability };
+  return { joinPairSessions, reactivatePair, savePackageSchedule, regeneratePtSchedule, clientWriteRevision: '20261227-agenda-rinnovi-v1', pullAll, pullDashboard, pullClientHistory, dashboardSnapshot: () => dashboard, pullClientJourney, pairRenewalPatch, renewPtPair, planPairSolo, correctPtSessions, saveClientEdit, saveClientAssignment, saveClientGroup, archiveClient, reactivateClient, previewRecovery, saveAppointmentAtomic, pushAppointment, pushClient, confirmClientPackageCycle, updateClientPackageFinance, pushOperator, pushLocalSnapshot, deleteAppointment, ensurePackageAppointments, pullOperatorAvailability, pushOperatorAvailability };
 })();

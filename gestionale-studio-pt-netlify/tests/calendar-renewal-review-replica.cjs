@@ -29,7 +29,8 @@ async function run(ctx){
   A.deepEqual(await fingerprint(),previous);
   A.deepEqual(await hash(c),baseline);
   await c.query(readSQL('migrations'));
-  console.log('Installazione, ripristino senza decisioni e reinstallazione OK');
+  await c.query(read(root+'/supabase/migrations/20261229160000_calendar_recovery_plan.sql'));
+  console.log('Installazione, ripristino senza decisioni e reinstallazione con piano recuperi OK');
   for(const role of ['anon','authenticated']){
    await c.query('set role '+role);
    await A.rejects(c.query('select public.calendar_renewal_review(\'cards\',jsonb_build_object(\'actor\',$1::text))',[actor]),{code:'42501'});

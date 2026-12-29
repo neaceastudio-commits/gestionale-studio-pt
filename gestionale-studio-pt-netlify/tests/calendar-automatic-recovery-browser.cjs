@@ -14,6 +14,7 @@ if(releaseOrigin&&!/^https:\/\/(?:[a-f0-9]+--)?new-calendar-neacea\.netlify\.app
   require.cache[authPath]={id:authPath,filename:authPath,loaded:true,exports:{authenticate:async token=>token==='OWNER'?{id:'owner',role:'owner'}:null,
    db:async(table,options={})=>{
     const b=options.body;
+    if(table==='rpc/calendar_recovery_plan')return require('./helpers/calendar-recovery-db.cjs').previewForLegacyFixture(f,b);
     if(table==='rpc/calendar_cancel_and_recover')return f.rpc('calendar_cancel_and_recover',[b.p_actor_id,b.p_actor_role,b.p_request_id,JSON.stringify(b.p_expected)]);
     if(table==='rpc/calendar_audit_write')return f.rpc('calendar_audit_write',[b.p_actor_id,b.p_actor_role,b.p_source,b.p_request_id,b.p_operation,JSON.stringify(b.p_payload)]);
     if(table==='rpc/calendar_expected_renewal')return [];
@@ -27,6 +28,10 @@ if(releaseOrigin&&!/^https:\/\/(?:[a-f0-9]+--)?new-calendar-neacea\.netlify\.app
   let fail=true,lost=false,calls=0;
   await page.route('**/*',async route=>{
    const req=route.request(),u=new URL(req.url());
+   if(u.pathname.endsWith('/segnalazioni'))return require('./helpers/calendar-feedback-route.cjs')(route);
+   if(u.pathname.endsWith('calendar-private-data'))return require('./helpers/calendar-private-route.cjs').fulfill(route,f);
+   if(u.pathname.endsWith('calendar-agent-readonly')&&u.searchParams.get('view')==='appearance')return route.fulfill({json:{theme:{}}});
+   if(u.pathname.endsWith('calendar-client-finance'))return route.fulfill({status:403,json:{error:'disabled'}});
    if(u.hostname.startsWith('fonts.'))return route.fulfill({body:''});
    if(u.pathname.endsWith('calendar-runtime'))return route.fulfill({json:{CALENDAR_FLEX_MODE:false}});
    if(u.pathname.endsWith('whatsapp-agenda'))return route.fulfill({status:403,json:{error:'disabled'}});
@@ -53,13 +58,16 @@ if(releaseOrigin&&!/^https:\/\/(?:[a-f0-9]+--)?new-calendar-neacea\.netlify\.app
   await page.goto('https://calendar.test/?access=OWNER');await page.waitForFunction(()=>State.getAppointments().length===12);
   await page.evaluate(()=>App.openDetail('source'));
   await page.getByRole('button',{name:'Annullata · da recuperare',exact:true}).click();
+  await page.locator('#recovery-plan .btn-primary').click();
   await page.waitForFunction(()=>document.body.textContent.includes('TEST: database non disponibile'));
   assert.equal((await f.all('appointments')).find(a=>a.id==='source').status,'prenotato');
   fail=false;lost=true;
   await page.getByRole('button',{name:'Annullata · da recuperare',exact:true}).click();
+  await page.locator('#recovery-plan .btn-primary').click();
   await page.waitForFunction(()=>document.body.textContent.includes('TEST: risposta persa'));
   assert.equal((await f.all('appointments')).filter(a=>a.id.startsWith('recovery_')).length,1);
   await page.getByRole('button',{name:'Annullata · da recuperare',exact:true}).click();
+  await page.locator('#recovery-plan .btn-primary').click();
   await page.locator('#calendar-recovery-notice').waitFor({state:'visible'});
   assert.match(await page.locator('#calendar-recovery-notice').innerText(),/Recupero programmato.*17:00/);
   assert.match(await page.locator('#calendar-recovery-notice').innerText(),/Sovrapposizione.*inserito comunque/);

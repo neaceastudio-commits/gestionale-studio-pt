@@ -1090,11 +1090,73 @@ const App = {
     const cycle = Services.getPackageCycleContext(client);
     return { ...appt, notes: App._withPackageCycle(appt.notes, cycle.start, cycle.id) };
   },
+  _usesRecoveryPlan(before) {
+    return ['pt11','pt12'].includes(before?.serviceId) && ['prenotato','annullato'].includes(before.status);
+  },
+  _confirmRecoveryPlan(before, plan) {
+    if (!plan || plan.error || !plan.date || !plan.time || !Array.isArray(plan.moves)
+        || (!plan.existing && (!plan.stamp || plan.source !== before.id))) {
+      throw new Error(plan?.error || 'Anteprima del recupero incompleta. Riprova.');
+    }
+    const dialog = document.createElement('dialog');
+    dialog.id = 'recovery-plan';
+    dialog.setAttribute('aria-labelledby', 'recovery-title');
+    const add = (parent, tag, text) => {
+      const el = document.createElement(tag);
+      if (text) el.textContent = text;
+      parent.append(el);
+      return el;
+    };
+    const format = (day,time) => day.split('-').reverse().join('/') + ' ' + time.slice(0,5);
+    const heading = add(dialog, 'header');
+    add(heading, 'h2', plan.existing ? 'Recupero già registrato' : 'Annullata · da recuperare').id = 'recovery-title';
+    add(heading, 'p', 'Seduta originale · ' + format(before.date,before.startTime));
+    add(heading, 'strong', 'Recupero · ' + format(plan.date,plan.time));
+    if (before.serviceId === 'pt12') add(heading, 'p', 'Il recupero vale per entrambi i partecipanti.');
+    if (plan.moves.length) {
+      add(heading,'p', 'Rinnovo · ' + plan.moves.length + ' prenotazioni da spostare');
+      const list = add(dialog, 'div');
+      list.tabIndex = 0;
+      const table = add(list,'table');
+      const labels = add(add(table,'thead'),'tr');
+      for (const label of ['Prima','Nuova data']) add(labels,'th',label).scope = 'col';
+      const body = add(table,'tbody');
+      for (const m of plan.moves) {
+        const row = add(body,'tr');
+        add(row,'td',format(m.from,m.fromTime));
+        add(row,'td',format(m.date,m.time));
+      }
+    } else if (!plan.existing) {
+      add(heading,'p','Le altre prenotazioni restano invariate.');
+    }
+    const footer = add(dialog,'footer');
+    const back = add(footer,'button','Indietro');
+    back.className = 'btn-ghost';
+    back.autofocus = true;
+    const ok = add(footer,'button',plan.existing ? 'Aggiorna calendario' :
+      (plan.moves.length ? 'Conferma recupero e spostamenti' : 'Conferma recupero'));
+    ok.className = 'btn-primary';
+    return new Promise(resolve => {
+      dialog.onclose = () => { dialog.remove(); resolve(dialog.returnValue === 'ok'); };
+      back.onclick = () => dialog.close();
+      ok.onclick = () => { ok.disabled = true; dialog.close('ok'); };
+      document.body.append(dialog);
+      dialog.showModal();
+    });
+  },
   async _persistAppointment(appt, before) {
     const form = document.getElementById('appt-service');
+    const planning = appt.status === 'annullato' && App._usesRecoveryPlan(before);
+    if (planning && App._planningRecovery) return null;
+    if (planning) App._planningRecovery = true;
     try {
+      let confirmation;
+      if (planning) {
+        confirmation = await SupabaseSync.previewRecovery(before);
+        if (!await App._confirmRecoveryPlan(before, confirmation)) return null;
+      }
       appt = App._preserveAppointmentPackage(appt, before);
-      const result = await SupabaseSync.saveAppointmentAtomic(appt, before);
+      const result = await SupabaseSync.saveAppointmentAtomic(appt, before, confirmation);
       if (result?.error || !result?.appointment) throw new Error(result?.error || 'Conferma mancante');
       if (result.recovery) App._showAutomaticRecoveryNotice(result.recovery, result.planningWarnings);
       else if (result.planningWarnings?.length) App._showAutomaticRecoveryNotice(result.appointment, result.planningWarnings, false);
@@ -1102,6 +1164,8 @@ const App = {
     } catch (error) {
       App._showAppointmentSaveError(error.message || 'Salvataggio non confermato. Ricarica il calendario e riprova.', form);
       return null;
+    } finally {
+      if (planning) App._planningRecovery = false;
     }
   },
   _showAutomaticRecoveryNotice(recovery, warnings = [], automatic = true) {
@@ -1180,7 +1244,7 @@ const App = {
   async _markCancelled(apptId) {
     const before = State.getAppointments().find(a => a.id === apptId);
     if (!before || !App.guardPortalEdit('appointment', before)) return;
-    if (!confirm(Services.serviceUsesPackageSessions(before.serviceId) ? 'Annullare la seduta e programmare automaticamente il recupero secondo il pacchetto? Per PT 1:2 vale per entrambi. Eventuali sovrapposizioni saranno segnalate e non impediranno l’inserimento. La seduta originale resta nello storico.' : 'Annullare questo appuntamento? Rimarrà nello storico e non verrà eliminato.')) return;
+    if (!App._usesRecoveryPlan(before) && !confirm(Services.serviceUsesPackageSessions(before.serviceId) ? 'Annullare la seduta e programmare automaticamente il recupero secondo il pacchetto? Per PT 1:2 vale per entrambi. Eventuali sovrapposizioni saranno segnalate e non impediranno l’inserimento. La seduta originale resta nello storico.' : 'Annullare questo appuntamento? Rimarrà nello storico e non verrà eliminato.')) return;
     const cancelled = await App._persistAppointment({ ...before, status: 'annullato', notes: App._withPtAudit(before?.notes, 'appuntamento annullato') }, before);
     if (!cancelled) return;
     if (CONFIG.SHEETS.enabled) Sheets.pushAppointment(cancelled);

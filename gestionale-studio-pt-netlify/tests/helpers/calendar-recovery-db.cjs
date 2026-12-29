@@ -53,3 +53,15 @@ exports.seedRenewalSchedule=async(f,days,time='17:00')=>{
  }
  return f.all('clients');
 };
+
+// Compatibilità dei vecchi scenari PGlite privi delle tabelle i011.
+// La replica completa verifica separatamente il piano con la RPC installata.
+exports.previewForLegacyFixture=async(f,b)=>{
+ if(b.p_confirmation)return f.recover(b.p_expected,b.p_actor_id,b.p_actor_role);
+ const before=await f.all('appointments');
+ await f.db.exec('begin');
+ try{
+  const {recovery}=await f.recover(b.p_expected,b.p_actor_id,b.p_actor_role);
+  return {source:b.p_expected.id,existing:before.some(a=>a.id===recovery.id),stamp:'fixture',date:recovery.date,time:recovery.start_time,moves:[]};
+ }finally{await f.db.exec('rollback')}
+};

@@ -19,6 +19,7 @@ if(origin&&!/^https:\/\/(?:[a-f0-9]+--)?new-calendar-neacea\.netlify\.app$/.test
   const b=options.body;
   if(table==='rpc/calendar_restore_empty_renewal')return f.rpc('calendar_restore_empty_renewal',[b.p_actor_id,JSON.stringify(b.p_payload)]);
   if(table==='rpc/calendar_expected_renewal')return f.rpc('calendar_expected_renewal',[b.p_actor_id,b.p_action,JSON.stringify(b.p_payload)]);
+  if(table==='rpc/calendar_recovery_plan')return require('./helpers/calendar-recovery-db.cjs').previewForLegacyFixture(f,b);
   if(table==='rpc/calendar_cancel_and_recover')return f.rpc('calendar_cancel_and_recover',[b.p_actor_id,b.p_actor_role,b.p_request_id,JSON.stringify(b.p_expected)]);
   if(table==='rpc/calendar_audit_write')return f.rpc('calendar_audit_write',[b.p_actor_id,b.p_actor_role,b.p_source,b.p_request_id,b.p_operation,JSON.stringify(b.p_payload)]);
   if(['clients','appointments','calendar_expected_renewals','calendar_expected_renewal_clients'].includes(table))return f.all(table);
@@ -51,7 +52,10 @@ if(origin&&!/^https:\/\/(?:[a-f0-9]+--)?new-calendar-neacea\.netlify\.app$/.test
  });
  await page.goto('https://calendar.test/?access=OWNER');await page.waitForFunction(()=>State.getClients().length===2);
  await page.evaluate(()=>App.openDetail('source'));
- const save=()=>page.getByRole('button',{name:'Genera recupero',exact:true}).click();
+ const save=async()=>{
+  await page.getByRole('button',{name:'Genera recupero',exact:true}).click();
+  await page.locator('#recovery-plan .btn-primary').click();
+ };
  await save();await page.waitForFunction(()=>document.body.textContent.includes('TEST scrittura rifiutata'));assert.deepEqual(await f.all('appointments'),history);
  await save();await page.waitForFunction(()=>document.body.textContent.includes('TEST risposta persa'));
  await save();await page.locator('#calendar-recovery-notice').waitFor({state:'visible'});
