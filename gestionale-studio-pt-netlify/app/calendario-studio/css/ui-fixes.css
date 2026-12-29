@@ -1113,13 +1113,7 @@ summary.package-lesson-title {
   border-color: var(--lesson-border, var(--border));
 }
 .package-lesson-table {
-  overflow-x: auto;
-}
-.package-lesson-table .package-timeline-table {
-  min-width: 830px;
-}
-.package-lesson-table .package-row-actions {
-  flex-wrap: wrap;
+  container: lessons / inline-size;
 }
 .package-lesson-table .package-time-input {
   width: 100%;
@@ -1143,6 +1137,7 @@ summary.package-lesson-title {
   padding: 10px 14px;
 }
 .package-timeline-table {
+  font-variant-numeric: tabular-nums;
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
@@ -1168,11 +1163,11 @@ summary.package-lesson-title {
 }
 .package-timeline-table th:nth-child(2),
 .package-timeline-table td:nth-child(2) {
-  width: 120px;
+  width: 124px;
 }
 .package-timeline-table th:nth-child(6),
 .package-timeline-table td:nth-child(6) {
-  width: 130px;
+  width: 16%;
 }
 .package-timeline-table tr:last-child td {
   border-bottom: none;
@@ -1194,11 +1189,158 @@ summary.package-lesson-title {
   width: 130px;
   padding: 8px 9px;
 }
-.package-row-actions {
-  display: flex;
+/* Quadro pacchetto · lo spazio disponibile dipende dal pannello, anche nello storico. */
+#modal-overlay .modal-box:has(.package-overview) {
+  width: min(1220px, 96vw);
+}
+.package-timeline-table tbody tr:focus-within {
+  background: var(--blue-xpale);
+}
+.package-timeline-table td {
+  overflow-wrap: anywhere;
+}
+.package-timeline-table :is(.role-tag, .status-pill, .client-history-readonly) {
+  white-space: normal;
+  max-width: 100%;
+  border-radius: 8px;
+  line-height: 1.35;
+  padding: 5px 8px;
+}
+.package-lesson-table .package-lesson-cycle {
+  font-weight: 800;
+}
+.package-lesson-table .package-row-actions {
+  display: grid;
   align-items: center;
+  grid-template-columns: minmax(0, 1fr) repeat(2, 40px);
   gap: 6px;
 }
+.package-row-actions .btn {
+  min-width: 0;
+  padding: 8px 5px;
+  color: var(--blue-mid);
+}
+.package-row-actions .btn-icon-sm {
+  width: 100%;
+  height: 40px;
+  border-radius: 8px;
+}
+.package-lesson-table :is(.form-input, .btn) {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 40px;
+}
+.package-lesson-table input[type=checkbox] {
+  margin-bottom: 5px;
+}
+.package-lesson-table td[data-label="Ciclo"] .btn {
+  margin-top: 6px;
+}
+/* Sette colonne solo quando anche i comandi hanno spazio. */
+@media (min-width: 1025px) {
+  .package-timeline-table :is(th, td) { padding: 10px 6px; }
+  .package-timeline-table :is(th, td):nth-child(3) { width: 9%; }
+  .package-timeline-table :is(th, td):last-child { width: 212px; }
+  .package-timeline-table th { background: #f6f9fc; font-size: 11px; }
+  .package-timeline-table .form-input { padding-inline: 6px; }
+}
+@container lessons (max-width: 980px) {
+  .package-lesson-table .package-timeline-table { display: block; }
+  .package-timeline-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .package-timeline-table tbody { display: block; }
+  .package-timeline-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 14px;
+    padding: 14px;
+    border-bottom: 1px solid var(--lesson-border, var(--border));
+  }
+  .package-timeline-table tbody tr:last-child { border-bottom: 0; }
+  .package-timeline-table tbody tr td:nth-child(n) {
+    padding: 0;
+    border: 0;
+    width: auto;
+    min-width: 0;
+  }
+  .package-timeline-table td[data-label]::before {
+    display: block;
+    margin-bottom: 4px;
+    content: attr(data-label);
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--text2);
+  }
+  .package-timeline-table tbody td:last-child { grid-column: 1 / -1; }
+  .package-lesson-table .package-row-actions {
+    grid-template-columns: minmax(0, 1fr) repeat(2, 44px);
+    max-width: 320px;
+    margin-left: auto;
+    gap: 8px;
+  }
+  .package-timeline-table :is(.btn-icon-sm, .form-input, .btn) { min-height: 44px; }
+  .package-timeline-table .form-input { padding-inline: 6px; }
+  .package-timeline-table td:has([name=pkg-batch-session]) { position: relative; }
+  .package-timeline-table [name=pkg-batch-session] {
+    position: absolute;
+    top: 0;
+    right: 2px;
+    width: 17px;
+    height: 17px;
+  }
+}
+@container lessons (max-width: 570px) {
+  .package-timeline-table tbody tr {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 10px 8px;
+    padding: 12px 10px;
+  }
+  .package-timeline-table td[data-label="Ciclo"] .role-tag { padding: 5px 7px; }
+  .package-timeline-table .form-input { padding-inline: 4px; }
+}
+@container lessons (max-width: 365px) {
+  .package-timeline-table tbody td:nth-child(n+3) { grid-column: 1 / -1; }
+  .package-timeline-table tr td:is([data-label="Servizio"], [data-label="Ciclo"]) {
+    display: grid;
+    grid-template-columns: 63px minmax(0, 1fr);
+    align-items: center;
+    justify-items: start;
+  }
+  .package-timeline-table td:is([data-label="Servizio"], [data-label="Ciclo"])::before { margin: 0; }
+  .package-timeline-table td[data-label="Ciclo"] :is(button,p) { grid-column: 1 / -1; }
+}
+@container lessons (max-width: 285px) {
+  .package-timeline-table tbody tr { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  #modal-content:has(.package-overview) > .modal-footer .btn-primary { flex-basis: 100%; margin: 0; }
+  #modal-content:has(.package-overview) > .modal-footer button {
+    flex: 1 1 auto;
+    padding-inline: 8px;
+    font-size: 13px;
+    overflow-wrap: normal;
+  }
+}
+
+#pkg-expected-renewal:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+#pkg-expected-renewal > :not(button) { flex-basis: 100%; margin: 0; }
+#pkg-expected-renewal > button { min-height: 44px; max-width: 100%; }
+@media (max-width: 560px) {
+  #pkg-expected-renewal > button { width: 100%; }
+}
+
 .btn-icon-sm.danger {
   color: var(--red);
   border-color: rgba(220,38,38,.25);

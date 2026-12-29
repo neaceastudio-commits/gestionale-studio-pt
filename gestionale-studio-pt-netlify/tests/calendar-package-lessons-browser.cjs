@@ -136,10 +136,72 @@ test('lesson management separates current, next, and closed packages without hid
       return bounds.left >= left - 1 && bounds.right <= right + 1;
     });
   }), 'mobile lesson actions and fields fit without horizontal scrolling');
+  // Check real cell boundaries, not only the right edge of the table.
+  const layoutFaults = [];
+  for (const [width, height, zoom = 1] of [
+    [320, 700], [375, 810], [390, 844], [430, 900], [600, 800], [768, 1024],
+    [844, 390], [1024, 800], [1025, 800], [1280, 900], [1440, 960], [1280, 820, 1.25],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(scale => document.body.style.zoom = scale, zoom);
+    const faults = await modal.evaluate(root => {
+      const bad = [];
+      if (root.scrollWidth > root.clientWidth + 1) bad.push('Quadro pacchetto');
+      for (const wrap of root.querySelectorAll('.package-lesson-table')) {
+        if (!wrap.clientWidth) continue;
+        if (wrap.scrollWidth > wrap.clientWidth + 1) bad.push('Tabella');
+        for (const cell of wrap.querySelectorAll('tbody td')) {
+          const box = cell.getBoundingClientRect();
+          for (const el of cell.querySelectorAll('input,select,button,.role-tag,.status-pill')) {
+            const rect = el.getBoundingClientRect();
+            if (rect.left < box.left - 1 || rect.right > box.right + 1 || rect.top < box.top - 1 || rect.bottom > box.bottom + 1 ||
+                el.matches('button,.role-tag,.status-pill') && el.scrollWidth > el.clientWidth + 1) {
+              bad.push(cell.dataset.label || 'Azioni');
+            }
+          }
+        }
+      }
+      return [...new Set(bad)];
+    });
+    if (faults.length) layoutFaults.push({ width, zoom, faults });
+  }
+  assert.deepEqual(layoutFaults, []);
+  await page.evaluate(() => document.body.style.zoom = 1);
+  await page.setViewportSize({ width: 390, height: 844 });
   await modal.getByRole('button', { name: /Pagamenti.*saldo/ }).click();
   assert.equal(await history.isVisible(), false);
   await modal.getByRole('button', { name: /Lezioni.*Calendario/ }).click();
   assert.ok(await history.isVisible());
+  // A long list must still allow the last session to be reached above the footer.
+  await page.evaluate(id => {
+    const next = Array.from({ length: 77 }, (_, i) => ({
+      id: 'renew-' + i, clientIds: [id], serviceId: 'pt11', operatorId: 'pt',
+      date: new Date(Date.UTC(2099, 5, i + 1)).toISOString().slice(0, 10),
+      startTime: '15:00', durationMin: 60, status: 'prenotato', notes: '[RINNOVO-PREVISTO synthetic]'
+    }));
+    State.saveAppointments(next);
+    App.openPackageOverview(id);
+  }, clientId);
+  assert.equal(await renewalRows.locator('tbody tr').count(), 77);
+  for (const width of [320, 390, 768, 1024, 1025, 1440]) {
+    await page.setViewportSize({ width, height: 840 });
+    const row = renewalRows.locator('tbody tr').last();
+    const save = row.getByRole('button', { name: 'Salva seduta' });
+    await save.scrollIntoViewIfNeeded();
+    assert.ok(await save.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    }), 'Salva seduta reachable at ' + width);
+    assert.ok(await renewalRows.evaluate(table => {
+      const wrapper = table.parentElement;
+      return wrapper.scrollWidth <= wrapper.clientWidth + 1 &&
+        [...table.querySelectorAll('.package-lesson-cycle')].every(tag => {
+          const { left, right } = tag.closest('td').getBoundingClientRect();
+          const box = tag.getBoundingClientRect();
+          return tag.textContent === 'Rinnovo da confermare' && box.left >= left - 1 && box.right <= right + 1;
+        });
+    }), 'all renewal labels fit at ' + width);
+  }
   assert.deepEqual(writes, []);
   assert.deepEqual(errors, []);
 });

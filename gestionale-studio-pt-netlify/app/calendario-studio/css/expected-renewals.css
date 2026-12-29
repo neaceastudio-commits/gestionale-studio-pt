@@ -227,3 +227,149 @@ button.agenda-person:hover,button.agenda-time:hover{color:#075b54;background:#e4
 .expected-advance [data-decision] input{min-width:22px;width:22px;height:22px;accent-color:#006859}
 .expected-advance [data-decision] button{min-height:44px;white-space:normal;height:auto}
 .expected-advance [data-decision] :focus-visible{outline:3px solid #19578b;outline-offset:3px}
+
+/* Riesame della Direzione */
+#modal-content:has(#expected-renewals-body) .modal-header h3 { margin-right: auto; }
+#expected-renewals-body :is(.rn-tools, .rn-review-head) h3 {
+  color: var(--blue);
+  font-size: 18px;
+  line-height: 1.3;
+}
+#expected-renewals-body [data-reviews] {
+  margin-bottom: 24px;
+  border: 1px solid var(--rn-line);
+  border-radius: 12px;
+}
+#expected-renewals-body .rn-review-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 16px;
+  background: #f3f7fa;
+  border-radius: 12px 12px 0 0;
+}
+#expected-renewals-body .rn-review-head p {
+  grid-column: 1 / -1;
+  color: var(--rn-muted);
+  margin: 0 0 4px;
+}
+#expected-renewals-body [data-count] {
+  justify-self: end;
+  font-weight: 800;
+  font-size: 13px;
+  color: var(--rn-accent);
+}
+#expected-renewals-body .rn-review-head input[type=search] {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  font-size: 16px;
+  padding: 8px 12px;
+  cursor: text;
+}
+#expected-renewals-body [data-proposal]:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(130px, 23%) 168px;
+  gap: 12px 16px;
+  align-items: center;
+  padding: 14px 16px;
+  border-top: 1px solid var(--rn-line);
+}
+#expected-renewals-body .rn-review-person strong { font-size: 16px; }
+#expected-renewals-body .rn-review-person p { margin: 4px 0 0; color: var(--rn-muted); }
+#expected-renewals-body [data-proposal]:not(:has([data-preview])) .rn-tag { grid-column: 2 / -1; }
+#expected-renewals-body [data-proposal] .rn-tag {
+  justify-self: start;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+#expected-renewals-body .rn-archive { background: var(--blue-xpale); color: var(--rn-muted); }
+#expected-renewals-body [data-preview] {
+  color: var(--rn-accent);
+  background: #f0faf7;
+  border-color: #9dcac2;
+}
+#expected-renewals-body [data-preview]:enabled:hover { background: #d9f3ea; }
+#expected-renewals-body [data-detail]:empty { display: none; }
+#expected-renewals-body [data-detail] {
+  grid-column: 1 / -1;
+  padding: 14px;
+  background: var(--blue-xpale);
+  border-radius: 10px;
+}
+#expected-renewals-body [data-detail][role=alert] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: #fff2ef;
+  color: #8e2822;
+}
+#expected-renewals-body [data-detail] details {
+  margin: 10px 0;
+  border-radius: 8px;
+  padding-inline: 10px;
+  background: white;
+}
+#expected-renewals-body [data-detail] details p {
+  border-top: 1px solid var(--rn-line);
+  padding-block: 7px;
+}
+#expected-renewals-body [data-detail] label {
+  display: grid;
+  grid-template-columns: 21px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 11px 0;
+  margin: 0;
+  border-bottom: 1px solid var(--rn-line);
+  cursor: pointer;
+}
+#expected-renewals-body [data-detail] input[type=checkbox] {
+  width: 21px;
+  height: 21px;
+  accent-color: var(--rn-accent);
+}
+#expected-renewals-body [data-detail] .expected-actions { gap: 12px; }
+#expected-renewals-body [data-detail] button:disabled {
+  color: #455e70;
+  background: #dde6ed;
+  opacity: 1;
+}
+#expected-renewals-body .rn-step { margin-bottom: 10px; }
+#expected-renewals-body .rn-pack > div + div { margin-top: 6px; }
+#expected-renewals-body .rn-line .rn-toggle {
+  display: grid;
+  grid-template-columns: auto 18px;
+  gap: 6px;
+  justify-items: center;
+}
+#expected-renewals-body .rn-toggle .rn-tag { grid-column: 1 / -1; text-align: center; }
+#expected-renewals-body .rn-action-label { justify-self: end; }
+@media (max-width: 760px) {
+  #expected-renewals-body [data-proposal]:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr) minmax(115px, 45%);
+    padding: 14px 12px;
+    gap: 10px;
+  }
+  #expected-renewals-body .rn-review-person { grid-column: 1 / -1; }
+  #expected-renewals-body [data-preview] { padding-inline: 6px; }
+  #expected-renewals-body [data-proposal]:not(:has([data-preview])) .rn-tag { grid-column: 1 / -1; }
+  #expected-renewals-body [data-detail] { padding: 10px; }
+  #expected-renewals-body .rn-review-head { gap: 8px; padding: 12px; }
+  #expected-renewals-body .rn-review-head input[type=search] { padding-inline: 7px; }
+}
+@media (max-width: 560px) {
+  #expected-renewals-body .rn-tools:has(h3) { align-items: stretch; flex-direction: column; gap: 10px; }
+  #expected-renewals-body .rn-review-head { grid-template-columns: minmax(0, 1fr) 44px; }
+  #expected-renewals-body .rn-review-head :is(h3, [data-count]) { grid-column: 1 / -1; justify-self: start; }
+  #expected-renewals-body .rn-step { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+  #expected-renewals-body .rn-step :is(strong, span:not(:has(b))) { grid-column: 1 / -1; margin: 0; }
+}
+@media (max-width: 370px) {
+  #expected-renewals-body [data-proposal]:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+  #expected-renewals-body [data-proposal] [data-preview] { width: 100%; }
+}

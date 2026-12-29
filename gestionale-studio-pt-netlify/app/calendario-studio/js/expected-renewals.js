@@ -54,17 +54,23 @@ function mountReviews(body){
  const label=x=>x.state==='activated'?'Attivato':x.inactive?'Fuori ciclo':
   x.reviewed?(x.current?(x.open?'In attesa delle ultime presenze':'Da attivare'):'Da ricontrollare'):'Da esaminare';
  const rows=reviews.slice().sort((x,y)=>Number(x.inactive)-Number(y.inactive)||String(x.start).localeCompare(String(y.start)));
- area.innerHTML='<h3>Riesame della Direzione</h3><p>Verifica le prenotazioni prima di confermare. L’attivazione non registra incassi.</p>'+
-  '<input type="search" aria-label="Cerca nel riesame" placeholder="Cerca un cliente" style="width:100%;padding:10px">'+
-  '<div role="status" data-count></div>';
+ area.innerHTML=`<div class="rn-review-head">
+   <h3>Riesame della Direzione</h3><span role="status" data-count></span>
+   <p>Verifica le prenotazioni prima di confermare. L’attivazione non registra incassi.</p>
+   <input type="search" aria-label="Cerca nel riesame" placeholder="Cerca un cliente nel riesame">
+  </div>`;
+ area.firstElementChild.append(body.querySelector('#expected-refresh'));
  const search=area.querySelector('input');
  const cards=rows.map(x=>{
   const card=document.createElement('article');
   card.dataset.proposal=x.id;card.dataset.state=x.state;
-  card.style.cssText='padding:14px 0;border-bottom:1px solid #c9d6d6;overflow-wrap:anywhere';
   const names=x.people.map(name).join(' + ');
-  card.innerHTML='<strong>'+esc(names)+'</strong> · '+esc(label(x))+
-   '<p>'+esc(x.booked)+' / '+esc(x.n)+' prenotate · '+fmt(x.start)+'</p><div data-detail></div>';
+  card.innerHTML=`<div class="rn-review-person">
+    <strong>${esc(names)}</strong>
+    <p>${esc(x.booked)} su ${esc(x.n)} prenotate · ${fmt(x.start)}</p>
+   </div>
+   <span class="rn-tag ${x.inactive?'rn-archive':x.state==='activated'?'rn-held':x.reviewed?'rn-review':'rn-schedule'}">${esc(label(x))}</span>
+   <div data-detail></div>`;
   area.append(card);
   const target=card.lastElementChild;
   const retry=x.reviewed&&x.current&&!x.open;
@@ -106,7 +112,6 @@ function mountReviews(body){
     const required=(key,text)=>{
      const l=document.createElement('label'),box=document.createElement('input');
      box.type='checkbox';box.required=true;box.name=key;
-     l.style.cssText='display:block;padding:9px 0;line-height:1.45';
      l.append(box,document.createTextNode(' '+text));form.append(l);checks.push(box)
     };
     const zero=Object.values(v.charges).includes(0),later=v.start>v.first;
@@ -127,7 +132,9 @@ function mountReviews(body){
     submit.textContent=Object.values(v.remaining).some(n=>n>0)?'Conferma senza incasso':'Conferma e attiva senza incasso';
     cancel.type='button';cancel.className='btn';cancel.textContent='Annulla';
     cancel.onclick=()=>{target.replaceChildren();button.disabled=false;button.focus()};
-    form.append(submit,cancel);target.replaceChildren(form);
+    const actions=document.createElement('div');
+    actions.className='expected-actions';
+    actions.append(submit,cancel);form.append(actions);target.replaceChildren(form);
     form.onchange=()=>{submit.disabled=!checks.every(c=>c.checked)};
     form.onsubmit=async e=>{
      e.preventDefault();
@@ -147,7 +154,7 @@ function mountReviews(body){
   area.querySelector('[data-count]').textContent=n+' di '+cards.length+' pratiche'
  };
  search.oninput();
- body.querySelector('.rn-list').before(area)
+ body.querySelector('.rn-tools').before(area)
 }
 
  let info={top:'',bottom:''},selected='Tutti',query='',expanded=new Set();
@@ -438,7 +445,8 @@ function mountReviews(body){
    const counts=keys.map(k=>[k,k==='Tutti'?names.length:names.filter(n=>n===k).length]).filter(([,n])=>n);
    const single=clientFilter?`<div class="rn-client">Solo ${esc(Services.clientFullName(clientFilter))} <button type="button" class="btn" id="rn-reset">Mostra tutti</button></div>`:'';
    b.innerHTML=single+info.top+`
-     <div class="rn-tools">
+     <div class="rn-tools" ${reviews.length&&!proposals.length?'hidden':''}>
+       ${reviews.length&&proposals.length?'<h3>Altre proposte</h3>':''}
        ${proposals.length?`<div class="rn-search">${ico('M16 16l5 5 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0')}<input type="search" aria-label="Cerca cliente o trainer" placeholder="Cliente o trainer…" value="${esc(query)}"></div>`:''}
        <button type="button" class="btn" id="expected-refresh" aria-label="Aggiorna proposte" title="Aggiorna proposte">${ico('M20 6v5h-5 M4 18v-5h5 M4 9a8.3 8.3 0 0 1 15.6 1 M20 15a8.3 8.3 0 0 1-15.6-1')}Aggiorna proposte</button>
      </div>
@@ -450,7 +458,7 @@ function mountReviews(body){
    mountReviews(b);
    b.scrollTop=0;
    const cards=[...b.querySelectorAll('.expected-card')],buttons=[...b.querySelectorAll('[data-filter]')];
-   const input=b.querySelector('input[type=search]'),empty=b.querySelector('.rn-empty');
+   const input=b.querySelector('.rn-search input'),empty=b.querySelector('.rn-empty');
    const terms=proposals.map(p=>norm((p.futureNames||p.names).join(' ')+' '+assignedLabel(p)));
    function filter(){
      const q=norm(query);let visible=0;
@@ -459,7 +467,7 @@ function mountReviews(body){
        if(card.hidden)card.resetHours?.();else visible++;
      });
      buttons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.filter===selected)));
-     empty.hidden=visible>0||reviews.length>0;
+     empty.hidden=visible>0||(!proposals.length&&reviews.length>0);
      empty.textContent=visible?'':proposals.length?'Nessun risultato. Cambia filtro o ricerca.':'Nessuna proposta in elenco.';
    }
    if(input)input.oninput=()=>{query=input.value;filter()};
