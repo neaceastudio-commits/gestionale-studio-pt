@@ -13,6 +13,7 @@ function assert(label, condition) {
 }
 
 const indexSource = read('app/calendario-studio/index.html');
+const policySource = read('app/calendario-studio/js/renewal-policy.js');
 const appSource = read('app/calendario-studio/js/app.js');
 const supabaseSource = read('app/calendario-studio/js/supabase.js');
 const servicesSource = read('app/calendario-studio/js/services.js');
@@ -32,18 +33,19 @@ const recordPaymentSource = appSource.slice(
 
 [
   ['Apple Calendar CSS', indexSource.includes('css/apple-calendar.css')],
-  ['Apple Calendar pulsante', indexSource.includes('App.openAppleCalendar()')],
+  ['Apple Calendar pulsante', indexSource.includes('js/apple-operativo.js') &&
+    appSource.includes('AppleOperativo?.mount(appt') && read('app/calendario-studio/js/apple-calendar.js').includes('App.openAppleCalendar = function')],
   ['Apple Calendar script', indexSource.includes('js/apple-calendar.js')],
   ['Registro rinnovi caricato', indexSource.includes('js/package-ledger.js')],
   ['Rinnovo pacchetto', appSource.includes('_renewPackageAppointments(clientId)')],
-  ['Rinnovo con registro economico', appSource.includes('PackageLedger.renew(currentClient, metrics')],
-  ['Frequenza impostata nel rinnovo', appSource.includes('id="pkg-renew-frequency"') && appSource.includes('packageFrequency: frequency')],
+  ['Rinnovo con registro economico', appSource.includes('RenewalPolicy.renew([currentClient],currentClient, metrics') && policySource.includes('PackageLedger.renew(c,metrics,')],
+  ['Frequenza impostata nel rinnovo', appSource.includes('id="renew-slots"') && appSource.includes('frequency:slots.length') && appSource.includes('packageFrequency: frequency')],
   ['Sedute adeguate alla nuova frequenza', appSource.includes('_onRenewalFrequencyChange()') && appSource.includes('currentSessions / currentDaysPerWeek')],
   ['Giorni del nuovo ciclo separati dal ciclo corrente', appSource.includes('name="pkg-renew-day"') && appSource.includes('_selectedRenewalDays()')],
   ['Sedute future fuori dal nuovo piano bloccate', appSource.includes('futureOutsidePlan') && appSource.includes('non rispettano i nuovi giorni')],
-  ['Prima lezione effettiva mostrata prima del rinnovo', appSource.includes('_firstRenewalPlanDate') && appSource.includes('Prima lezione prevista:') && appSource.includes('Decorrenza nuovo ciclo')],
+  ['Prima lezione effettiva mostrata prima del rinnovo', appSource.includes('_firstRenewalPlanDate') && appSource.includes('id="pkg-renew-plan-preview"') && appSource.includes('validation.rows.entries()')],
   ['Conferma mostra la prima lezione dopo i conflitti', appSource.includes('firstEffectiveAppointment') && appSource.includes('Date precedenti saltate per conflitto')],
-  ['Orario del rinnovo scelto esplicitamente', appSource.includes('È l’orario delle lezioni, non l’ora in cui confermi il rinnovo') && !appSource.includes("const renewalDefaultTime = renewalDefaultAppointment?.startTime || '09:00'")],
+  ['Orario del rinnovo scelto esplicitamente', appSource.includes('App._renewChoice()') && appSource.includes('RenewalPolicy.plan(group,fromDate,sessions,choice)') && !appSource.includes("const renewalDefaultTime = renewalDefaultAppointment?.startTime || '09:00'")],
   ['Coerenza frequenza e giorni obbligatoria', packageLedgerSource.includes('richiede esattamente') && packageLedgerSource.includes('frequency: values.frequency')],
   ['Frequenza conservata nello storico cicli', packageLedgerSource.includes("frequency: String(client?.packageFrequency || '')") && appSource.includes('Frequenza e giorni')],
   ['Incassi separati dal rinnovo', appSource.includes('_recordPackagePayment(clientId)')],
@@ -62,7 +64,7 @@ const recordPaymentSource = appSource.slice(
   ['Export pagamenti CSV', clientsSource.includes('exportPackagePayments(clientId')],
   ['Export segnala i rinnovi annullati', clientsSource.includes("cycle.voidedAt ? 'Rinnovo annullato'") && clientsSource.includes("'Motivo annullamento'" )],
   ['Separazione cicli', appSource.includes('_confirmCurrentPackageCycle(clientId)')],
-  ['Doppio PT controllato', appSource.includes('_buildForcedAudit(validation, apptData)')],
+  ['Doppio PT controllato', servicesSource.includes('canShareTrainer(appt.serviceId, operatorConflicts)') && appSource.includes('App._forcedAuditLines(before.notes)')],
   ['Storico clienti', clientsSource.includes('renderHistorySummary(clients)')],
   ['Flusso non rinnovo', clientsSource.includes('markNotRenewing(clientId)')],
   ['Riattivazione cliente', clientsSource.includes('reactivate(clientId)')],
@@ -78,7 +80,7 @@ const recordPaymentSource = appSource.slice(
   ['Istruzioni indicano l’assegnazione della seduta al sostituto', appSource.includes('Per una sostituzione, assegna la seduta al PT che la svolgerà.')],
   ['Anteprima distingue le prenotazioni da verificare dal totale confermato', appSource.includes('Prenotazioni individuali del referente da verificare:') && appSource.includes('Il totale effettivo è confermato dal server alla decorrenza.')],
   ['Anteprima del trasferimento limitata alle sedute individuali del referente', appSource.includes("appt.date >= fromDate") && appSource.includes("appt.status === 'prenotato'") && appSource.includes('appt.clientIds.length === 1 && appt.operatorId && appt.operatorId === previousTrainerId')],
-  ['Comando trasferimento nascosto ai PT', clientsSource.includes("ptMode ? '' : `<button class=\"btn-icon-sm\" title=\"Trasferisci cliente a un altro PT\"")],
+  ['Comando trasferimento nascosto ai PT', /ptMode\s*\?\s*''\s*:\s*showingHistory\s*\?[^:]*:\s*\x60[^\x60]*?App\.openEditClient/.test(clientsSource) && clientsSource.includes('App.openTransferClient(')],
   ['Riepiloghi clienti contenuti nelle proprie colonne', clientsSource.includes('data-table client-data-table') && uiFixesSource.includes('.client-data-table .session-mini') && uiFixesSource.includes('white-space: normal;')],
   ['Token PT firmato', ptAuthSource.includes('function signAccessToken') && accessFunctionSource.includes("require('./lib/pt-auth')")],
   ['Funzione Apple Calendar', appleFunctionSource.includes('exports.handler') && appleFunctionSource.includes('BEGIN:VCALENDAR')],
@@ -117,6 +119,7 @@ const document = {
   getElementById(id) { return id === 'toast-area' ? toastArea : null; },
   createElement() {
     return {
+      style: {}, append() {},
       className: '',
       textContent: '',
       classList: { add() {}, remove() {} },
@@ -140,6 +143,8 @@ const context = {
   clearTimeout,
 };
 vm.createContext(context);
+context.PackageSchedule = require('../app/calendario-studio/js/package-schedule');
+vm.runInContext(policySource,context);
 vm.runInContext(`${packageLedgerSource}\nglobalThis.TestPackageLedger = PackageLedger;`, context);
 vm.runInContext(`${appSource}\nglobalThis.TestApp = App;`, context);
 const App = context.TestApp;
@@ -153,26 +158,52 @@ const renewalFields = {
       return name === 'data-current-days-per-week' ? '2' : (name === 'data-current-sessions' ? '8' : '');
     },
   },
+  'pkg-renew-plan-preview': { append() {} },
   'pkg-renew-count': { value: '8' },
-  'pkg-renew-start': { value: '2099-07-27' },
-  'pkg-renew-time': { value: '17:00' },
+  'pkg-renew-start': { value: '2099-07-27', dataset:{client:'schedule'} },
+  'renew-all': {}, 'renew-picked': {},
+  'renew-slots': {
+    dataset:{},
+    set innerHTML(markup) {
+      this.inputs=Array.from(markup.matchAll(/type="checkbox" checked value="(\d)"/g),m=>({value:m[1],checked:true}));
+    },
+    querySelectorAll(selector) { return selector==='input' ? this.inputs : this.inputs.filter(x=>x.checked); }
+  },
 };
-let renewalDayValues = ['Lunedì', 'Mercoledì'];
 document.getElementById = id => renewalFields[id] || originalGetElementById.call(document, id);
-document.querySelectorAll = selector => selector === 'input[name="pkg-renew-day"]:checked'
-  ? renewalDayValues.map(value => ({ value }))
-  : originalQuerySelectorAll.call(document, selector);
-assert('Rinnovo 3x con due giorni bloccato', !App._renewalPlanValidation().ok);
+const schedule = {id:'schedule',packageTypes:['PT 1:1'],ptAssegnato:'pt-own'};
+const slots = [1,3,5].map(day=>({day,time:'17:00',duration:60}));
+const setHours = times => {
+  const start='2099-07-01';
+  const cycle={id:'cycle',startDate:start,operatorId:'pt-own'};
+  schedule.notes='[NEACEA-PACKAGE-LEDGER-V1]'+JSON.stringify({version:1,cycles:[cycle]})+'[/NEACEA-PACKAGE-LEDGER-V1]'+
+    '[NEACEA-SCHEDULE-V1]'+JSON.stringify({version:1,cycle:{cycleId:cycle.id,start},patterns:[{from:start,slots:times}]})+'[/NEACEA-SCHEDULE-V1]';
+};
+context.Services={getClient:id=>id===schedule.id?schedule:null};
+setHours(slots);
+const plan=App._renewalPlanValidation();
+assert('Orari abituali letti dal ciclo attivo', plan.ok && plan.days.length===3 && plan.time==='17:00');
+require('node:assert/strict').throws(()=>UiLedger.renew(schedule,{},{
+  sessions:12,frequency:'3x settimana',days:['Lunedì','Mercoledì'],startDate:'2099-07-27',amount:200,paidNow:0
+}),/richiede esattamente 3/);
 App._onRenewalFrequencyChange();
 assert('Passaggio 2x da otto sedute a 3x propone dodici sedute', renewalFields['pkg-renew-count'].value === '12');
-renewalDayValues = ['Lunedì', 'Mercoledì', 'Venerdì'];
 renewalFields['pkg-renew-count'].value = '8';
 assert('Rinnovo 3x con otto sedute avvisato', App._renewalPlanValidation().ok && App._renewalPlanValidation().warning);
+const partial=App._updateRenewalPlanPreview();
+const preview=renewalFields['pkg-renew-plan-preview'];
+assert('Avviso visibile senza bloccare le otto date',partial.ok && partial.rows.length===8 && preview.className.includes('warn') && preview.textContent.includes(partial.warning));
 renewalFields['pkg-renew-count'].value = '12';
-assert('Rinnovo 3x con dodici sedute coerente', App._renewalPlanValidation().ok && !App._renewalPlanValidation().warning);
-renewalFields['pkg-renew-time'].value = '';
+const consistent=App._updateRenewalPlanPreview();
+assert('Avviso rimosso dopo cambio quantità', !renewalFields['pkg-renew-plan-preview'].className.includes('warn'));
+assert('Rinnovo 3x con dodici sedute coerente', consistent.ok && !consistent.warning && consistent.rows.length===12);
+for(const box of renewalFields['renew-slots'].inputs)box.checked=false;
+assert('Nessuna fascia scelta blocca il rinnovo',!App._renewalPlanValidation().ok);
+for(const box of renewalFields['renew-slots'].inputs)box.checked=box.value!=='5';
+const subset=App._renewalPlanValidation();
+assert('Rinnovo su due fasce scelte',subset.ok && subset.frequency==='2 volte a settimana' && subset.rows.every(row=>[1,3].includes(row.day)));
+setHours([{day:1,time:''}]);
 assert('Rinnovo senza orario esplicito bloccato', !App._renewalPlanValidation().ok);
-renewalFields['pkg-renew-time'].value = '17:00';
 assert('Prima data reale calcolata dai giorni scelti', App._firstRenewalPlanDate('2099-07-28', '17:00', ['Mercoledì', 'Venerdì']) === '2099-07-29');
 const undoFixtureClient = {
   id: 'client-undo-ui',
@@ -288,7 +319,7 @@ global.fetch = async (url, options) => {
       active: true,
     }]), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }
-  return realFetch(url, options);
+  throw new Error('Richiesta esterna non prevista dal test');
 };
 const accessFunctionPath = path.join(root, 'netlify/functions/pt-access-email.js');
 delete require.cache[require.resolve(accessFunctionPath)];
@@ -325,6 +356,9 @@ const code = String(parseInt(digest.slice(0, 12), 16) % 1000000).padStart(6, '0'
 
   assert('Cartella Calendario completa', fs.readdirSync(path.join(calendarRoot, 'js')).includes('apple-calendar.js'));
   global.fetch = realFetch;
+  require('node:child_process').execFileSync(process.execPath,[path.join(__dirname,'apple-caldav-manual-browser.cjs')],{
+    stdio:'inherit',env:{...process.env,PLAYWRIGHT_MODULE:require.resolve('playwright',{paths:[path.join(root,'tools/coaching-editor')]})}
+  });
 })().catch(error => {
   global.fetch = realFetch;
   process.stderr.write(`${error.stack || error}\n`);

@@ -17,12 +17,15 @@ if(origin&&!/^https:\/\/(?:[a-f0-9]+--)?new-calendar-neacea\.netlify\.app$/.test
   if(table==='rpc/calendar_expected_renewal')return f.rpc('calendar_expected_renewal',[b.p_actor_id,b.p_action,JSON.stringify(b.p_payload)]);
   if(table==='rpc/calendar_cancel_and_recover')return f.rpc('calendar_cancel_and_recover',[b.p_actor_id,b.p_actor_role,b.p_request_id,JSON.stringify(b.p_expected)]);
   if(table==='rpc/calendar_audit_write')return f.rpc('calendar_audit_write',[b.p_actor_id,b.p_actor_role,b.p_source,b.p_request_id,b.p_operation,JSON.stringify(b.p_payload)]);
-  if(['clients','appointments','calendar_expected_renewals'].includes(table))return f.all(table);
+  if(['clients','appointments','calendar_expected_renewals','calendar_expected_renewal_clients'].includes(table))return f.all(table);
   throw Error('Unexpected SQL route '+table);
  }}};
  const handler=require('../netlify/functions/lib/calendar-audit-endpoint').createHandler('calendar');
  browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:{width:1150,height:900},timezoneId:'Europe/Rome'}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
- await page.route('**/*',async route=>{const req=route.request(),u=new URL(req.url());
+ await page.route('**/*',async route=>{
+    if (new URL(route.request().url()).pathname === '/.netlify/functions/segnalazioni')
+      return require('./helpers/calendar-feedback-route.cjs')(route);
+  const req=route.request(),u=new URL(req.url());
   if(u.hostname.startsWith('fonts.'))return route.fulfill({body:''});
   if(u.pathname.endsWith('calendar-private-data'))return require('./helpers/calendar-private-route.cjs').fulfill(route,f);
   if(u.pathname.endsWith('calendar-agent-readonly')&&u.searchParams.get('view')==='appearance')return route.fulfill({json:{theme:{}}});
@@ -44,7 +47,12 @@ if(origin&&!/^https:\/\/(?:[a-f0-9]+--)?new-calendar-neacea\.netlify\.app$/.test
  assert.ok(result.recovery,result.error);const rows=await f.all('appointments'),next=rows.filter(a=>a.notes.includes('[RINNOVO-PREVISTO '));assert.ok(next.every(a=>a.date>result.recovery.date));
  const cached=await page.evaluate(()=>State.getAppointments());for(const a of next)assert.equal(cached.find(c=>c.id===a.id).date,a.date,'UI cache immediately shows shifted dates');
  await page.evaluate(async()=>{App.guardStudioManagement=()=>true;await ExpectedRenewals.open();});
- await page.getByText('Esiti da verificare',{exact:true}).waitFor();assert.match(await page.locator('#expected-renewals-body').innerText(),/2020-01-01/);
+ const body=page.locator('#expected-renewals-body');
+ assert.equal(await body.getAttribute('role')==='alert',false,await body.innerText());
+ await body.locator('summary').filter({hasText:'Sedute passate senza esito'}).click();
+ const unresolved=body.locator('[data-unresolved="unknown"]');
+ await unresolved.waitFor({state:'visible'});
+ assert.match(await unresolved.innerText(),/01 gen 2020/);
  const unknown=(await f.all('appointments')).find(a=>a.id==='unknown');assert.equal(unknown.status,'prenotato');assert.equal(unknown.date,'2020-01-01');
  const reopened=await f.all('appointments');await page.reload();assert.deepEqual(await f.all('appointments'),reopened);assert.deepEqual(await f.all('clients'),clients);assert.deepEqual(errors,[]);
  console.log('PASS cycle sequence UI: immediate shifted cache, unresolved outcomes visible, SQL persistence, unchanged balances, reload. Assets: '+(origin||'candidate'));

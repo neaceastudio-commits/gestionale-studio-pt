@@ -55,7 +55,12 @@ test('moving and completing a shared session leaves one warning in the original 
     { entity_id: old.id, action: 'appointment_cancelled', before_data: old }] });
   const result = await request();
   assert.equal(result.statusCode, 200);
-  assert.deepEqual(JSON.parse(result.body).variations, [{ date: day, time: '09:00', operatorId: 'trainer',
+  // I043 raggruppa le variazioni senza esporre identificativi dei partecipanti.
+  const variations = JSON.parse(result.body).variations;
+  assert.equal(variations.length, 1);
+  const [{summaryGroup, ...movement}] = variations;
+  assert.ok(Number.isSafeInteger(summaryGroup) && summaryGroup > 0);
+  assert.deepEqual([movement], [{ date: day, time: '09:00', operatorId: 'trainer',
     names: ['Atleta A Prova', 'Atleta B Prova'], kind: 'moved',
     destination: { id: 'moved', date: '2026-12-07', time: '11:00', status: 'fatto' } }]);
   assert.equal((await request('trainer', 'pt')).statusCode, 200);
@@ -70,4 +75,17 @@ test('replacement bookings suppress warnings and a new confirmed weekly time sup
   simulate(t, { appointments: [completed, { ...original, id: 'replacement', client_ids: ['a'] }],
     people: [clients[0], { ...clients[1], notes }] });
   assert.deepEqual(JSON.parse((await request()).body).variations, []);
+});
+
+test('same time and identical names do not merge two different pairs', async t => {
+  const other = { ...original, id:'other-pair', client_ids:['c','d'] };
+  const namesakes = clients.map((c,i) => ({...c,id:other.client_ids[i]}));
+  simulate(t, {people:clients.concat(namesakes),
+    appointments:[completed, {...completed,id:other.id,client_ids:other.client_ids}],
+    audit:[move,{...move,entity_id:other.id,before_data:other}]});
+  const rows = JSON.parse((await request()).body).variations;
+  assert.equal(rows.length,2);
+  assert.deepEqual(rows[0].names,rows[1].names);
+  assert.notEqual(rows[0].summaryGroup,rows[1].summaryGroup);
+  assert.deepEqual(rows.map(row=>row.summaryGroup).sort(),[1,2]);
 });

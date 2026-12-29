@@ -12,7 +12,10 @@ const {chromium}=require(require.resolve('playwright',{paths:[path.join(root,'to
  delete require.cache[endpoint];const handler=require(endpoint).createHandler('calendar');
  browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:{width:390,height:844},timezoneId:'Europe/Rome',locale:'it-IT'}),errors=[],requests=[];page.on('pageerror',e=>errors.push(e.message));
  let fail=true,lost=true;
- await page.route('**/*',async route=>{const req=route.request(),u=new URL(req.url());
+ await page.route('**/*',async route=>{
+    if (new URL(route.request().url()).pathname === '/.netlify/functions/segnalazioni')
+      return require('./helpers/calendar-feedback-route.cjs')(route);
+  const req=route.request(),u=new URL(req.url());
   if(u.hostname.startsWith('fonts.'))return route.fulfill({body:''});
   if(u.pathname.endsWith('calendar-private-data'))return require('./helpers/calendar-private-route.cjs').fulfill(route,f);
   if(u.pathname.endsWith('calendar-agent-readonly')&&u.searchParams.get('view')==='appearance')return route.fulfill({json:{theme:{}}});

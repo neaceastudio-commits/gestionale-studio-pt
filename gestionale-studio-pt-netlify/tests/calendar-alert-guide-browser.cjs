@@ -28,6 +28,9 @@ const { chromium } = require(require.resolve('playwright', { paths: [path.resolv
     const errors = [], writes = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.route('**/*', async route => {
+    if (new URL(route.request().url()).pathname === '/.netlify/functions/segnalazioni')
+      return require('./helpers/calendar-feedback-route.cjs')(route);
+
       const request = route.request(), url = new URL(request.url());
       if (url.pathname.includes('/.netlify/functions/')) {
         const body = request.postData() ? request.postDataJSON() : {};
@@ -78,7 +81,7 @@ const { chromium } = require(require.resolve('playwright', { paths: [path.resolv
     assert.equal(await category('Pagamenti').locator('.package-alert-category-header small').textContent(), '7 clienti');
     assert.match(await page.locator('.package-alert-guide > p').textContent(), /^7 clienti con avvisi/);
     assert.equal(await category('Pacchetti e residui').locator('li').filter({ hasText: 'Cliente <em>Test</em> cycle' }).count(), 1);
-    assert.equal(await category('Pacchetti e residui').locator('li').filter({ hasText: 'Cliente <em>Test</em> cycle' }).locator('button').count(), 2);
+    assert.equal(await category('Pacchetti e residui').locator('li').filter({ hasText: 'Cliente <em>Test</em> cycle' }).locator('.package-alert-tags .package-alert-button').count(), 2);
     assert.equal(await categories.locator('li em').count(), 0);
     assert.ok(!(await page.locator('.package-alert-guide').innerText()).includes('archived'));
 

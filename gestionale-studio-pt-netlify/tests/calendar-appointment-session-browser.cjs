@@ -25,6 +25,9 @@ const M = require('../app/calendario-studio/js/pt-session-model');
     ];
     page.on('pageerror', e => errors.push(e.message));
     await page.route('**/*', async route => {
+    if (new URL(route.request().url()).pathname === '/.netlify/functions/segnalazioni')
+      return require('./helpers/calendar-feedback-route.cjs')(route);
+
       const req = route.request(), u = new URL(req.url());
       if(u.pathname.endsWith('calendar-private-data'))return require('./helpers/calendar-private-route.cjs').fulfill(route,{all:async table=>table==='clients'?[client]:table==='operators'?operators:table==='appointments'?[appointment]:[]},'SIM');
       if (u.pathname.endsWith('calendar-agent-readonly') && u.searchParams.get('view')==='appearance') return route.fulfill({ json: { theme: {} } });

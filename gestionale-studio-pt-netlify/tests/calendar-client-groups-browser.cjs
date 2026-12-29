@@ -10,6 +10,9 @@ const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:
  let reject=false;
  page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  await page.route('**/*',async route=>{
+    if (new URL(route.request().url()).pathname === '/.netlify/functions/segnalazioni')
+      return require('./helpers/calendar-feedback-route.cjs')(route);
+
   const request=route.request(),u=new URL(request.url());
   if(u.pathname.endsWith('calendar-private-data'))return require('./helpers/calendar-private-route.cjs').fulfill(route,{all:async table=>table==='clients'?clients:table==='operators'?operators:[]},'SIM');
   if(u.pathname.includes('/.netlify/functions/')){

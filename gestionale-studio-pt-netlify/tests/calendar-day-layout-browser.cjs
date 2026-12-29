@@ -76,13 +76,21 @@ test('the day timeline uses the wide column on desktop and can be toggled on mob
   const warning = timeline.locator('.fixed-schedule-grid-row').filter({ hasText: 'Atleta Esempio' });
   await warning.waitFor();
   await warning.scrollIntoViewIfNeeded();
-  assert.match(await warning.textContent(), /09:00.*Spostata.*11:00.*svolta/s);
+  // Spostamento tra due giorni diversi. Verifica direzione, data civile e stato,
+  // oltre al collegamento della riga mobile alla seduta realmente spostata.
+  const moved = warning.locator('.fixed-schedule-row');
+  assert.equal(await moved.locator('strong').innerText(),'09:00 · Atleta Esempio');
+  const change = await moved.locator('span').innerText();
+  assert.match(change,/^Prima 08\/12\/2026 09:00 → Ora 07\/12\/2026 11:00 · svolta · Trainer Demo$/);
   assert.equal(await timeline.locator('.cal-event').count(), 1, 'a warning is not a booking');
 
   await page.setViewportSize({ width: 390, height: 844 });
   assert.ok(await day.locator('.calendar-day-agenda').getByText('Cliente Demo', { exact: true }).isVisible());
   assert.ok(await day.locator('.calendar-day-agenda').getByText(/Atleta Esempio/).isVisible());
   assert.match(await day.locator('.calendar-day-agenda').innerText(), /09:00[^]*10:00/);
+  const destination = day.locator('.calendar-day-agenda button[data-fixed-schedule-appointment="moved"]');
+  assert.equal(await destination.getAttribute('data-fixed-schedule-date'),'2026-12-07');
+  assert.equal(await destination.locator('span').innerText(),change);
   assert.equal(await toggle.textContent(), 'Griglia oraria');
   assert.ok(await toggle.isVisible());
   assert.equal(await toggle.getAttribute('aria-expanded'), 'false');

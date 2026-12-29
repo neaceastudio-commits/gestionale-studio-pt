@@ -21,13 +21,16 @@ if(origin&&!/^https:\/\/(?:[a-f0-9]+--)?new-calendar-neacea\.netlify\.app$/.test
   if(table==='rpc/calendar_expected_renewal')return f.rpc('calendar_expected_renewal',[b.p_actor_id,b.p_action,JSON.stringify(b.p_payload)]);
   if(table==='rpc/calendar_cancel_and_recover')return f.rpc('calendar_cancel_and_recover',[b.p_actor_id,b.p_actor_role,b.p_request_id,JSON.stringify(b.p_expected)]);
   if(table==='rpc/calendar_audit_write')return f.rpc('calendar_audit_write',[b.p_actor_id,b.p_actor_role,b.p_source,b.p_request_id,b.p_operation,JSON.stringify(b.p_payload)]);
-  if(['clients','appointments','calendar_expected_renewals'].includes(table))return f.all(table);
+  if(['clients','appointments','calendar_expected_renewals','calendar_expected_renewal_clients'].includes(table))return f.all(table);
   throw Error('Unexpected SQL route '+table);
  }}};
  const handler=require('../netlify/functions/lib/calendar-audit-endpoint').createHandler('calendar');
  browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:{width:1100,height:850},timezoneId:'Europe/Rome'}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());let fail=true,lost=true;
- await page.route('**/*',async route=>{const req=route.request(),u=new URL(req.url());
+ await page.route('**/*',async route=>{
+    if (new URL(route.request().url()).pathname === '/.netlify/functions/segnalazioni')
+      return require('./helpers/calendar-feedback-route.cjs')(route);
+  const req=route.request(),u=new URL(req.url());
   if(u.hostname.startsWith('fonts.'))return route.fulfill({body:''});
   if(u.pathname.endsWith('calendar-private-data'))return require('./helpers/calendar-private-route.cjs').fulfill(route,f);
   if(u.pathname.endsWith('calendar-agent-readonly')&&u.searchParams.get('view')==='appearance')return route.fulfill({json:{theme:{}}});
@@ -58,7 +61,16 @@ if(origin&&!/^https:\/\/(?:[a-f0-9]+--)?new-calendar-neacea\.netlify\.app$/.test
  const more = page.getByRole('button',{name:'Altro',exact:true});
  if (await more.isVisible()) await more.click();
  await page.getByRole('button',{name:'Rinnovi previsti',exact:true}).click();
- await page.getByText(/4 prenotate/).waitFor();
+ // Aprire l'elenco non può ricreare prenotazioni. Solo il salvataggio esplicito le ripristina.
+ const body=page.locator('#expected-renewals-body');
+ await body.getByText('0 su 4',{exact:true}).waitFor();
+ const beforeEditDates=await f.all('appointments');
+ assert.equal(beforeEditDates.length,history.length+1);
+ await body.locator('.rn-edit').click();
+ await body.locator('#locked-slots span').nth(3).waitFor();
+ assert.deepEqual(await f.all('appointments'),beforeEditDates);
+ await body.locator('#expected-edit button[type=submit]').click();
+ await body.getByText(/4 prenotate/).waitFor();
  for(const row of history)assert.deepEqual((await f.all('appointments')).find(a=>a.id===row.id),row);
  assert.deepEqual(await f.all('clients'),balances);
  const after=await f.all('appointments');assert.equal(after.length,history.length+5);

@@ -156,7 +156,10 @@ const appContext = {
   Services,
   SupabaseSync,
   PackageLedger,
-  Clients: { render() {}, markNotRenewing() {}, reactivate() {}, exportPackagePayments() {} },
+  Clients: { getPackageMetrics(client) {
+    assert.equal(client.id, originalClient.id);
+    return { ...metrics, projectedEnd: null };
+  }, render() {}, markNotRenewing() {}, reactivate() {}, exportPackagePayments() {} },
   Calendar: { render() {} },
   Sheets: { pushClient() {} },
   CONFIG: { SHEETS: { enabled: false }, STATUS: {}, SERVICES: {}, ROOMS: {} },

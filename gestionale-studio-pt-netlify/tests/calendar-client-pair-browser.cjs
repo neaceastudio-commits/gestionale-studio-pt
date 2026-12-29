@@ -17,6 +17,9 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     const appointments = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.route('**/*', async route => {
+    if (new URL(route.request().url()).pathname === '/.netlify/functions/segnalazioni')
+      return require('./helpers/calendar-feedback-route.cjs')(route);
+
       const r = route.request(), u = new URL(r.url());
       if(u.pathname.endsWith('calendar-private-data'))return require('./helpers/calendar-private-route.cjs').fulfill(route,{all:async table=>table==='clients'?clients:table==='appointments'?appointments:table==='operators'?[{id:'pt',nome:'PT',cognome:'TEST',roles:['PT'],active:true}]:[]},'SIM');
       if (u.pathname.endsWith('calendar-agent-readonly') && u.searchParams.get('view')==='appearance') return route.fulfill({ json: { theme: {} } });

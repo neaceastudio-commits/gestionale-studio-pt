@@ -18,6 +18,9 @@ for(const pair of [false,true])for(const confirmed of [false,true])test(`current
   const oldRenewal=before.filter(a=>a.notes.includes('[RINNOVO-PREVISTO ')).sort((a,b)=>a.date.localeCompare(b.date));
   const r=await f.recover(source);assert.equal(r.recovery.date,'2099-11-05');
   const after=await f.all('appointments'),next=after.filter(a=>oldRenewal.some(b=>b.id===a.id)).sort((a,b)=>a.date.localeCompare(b.date));
+  assert.equal(after.find(a=>a.id===source.id).status,'annullato');
+  const tail=before.find(a=>a.id==='tail');
+  assert.deepEqual(after.find(a=>a.id===tail.id),tail,'the other current booking stays in place');
   assert.ok(next[0].date>r.recovery.date,'the recovery stays in the old cycle and the new cycle must move');
   assert.deepEqual(next.map(a=>a.id),oldRenewal.map(a=>a.id));assert.equal(next.length,4);
   assert.ok(next.every(a=>a.start_time==='17:00:00'&&a.operator_id==='pt'&&a.status==='prenotato'));

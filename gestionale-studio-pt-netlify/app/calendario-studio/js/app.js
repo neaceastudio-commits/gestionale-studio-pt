@@ -1842,7 +1842,8 @@ const App = {
       document.getElementById('renew-picked').textContent=box.querySelectorAll('input:checked').length+' su '+available.length
       const choice=App._renewChoice()
       const {slots,rows}=RenewalPolicy.plan(group,fromDate,sessions,choice)
-      return {ok:true,fromDate,sessions,frequency:slots.length+' volte a settimana',days:slots.map(s=>['Domenica','Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato'][s.day]),time:rows[0].time,rows,message:rows.map(r=>r.date+' '+r.time+' · '+r.duration+' min').join(' / ')}
+      const warning = sessions % slots.length ? 'Il numero di sedute non è un multiplo delle fasce settimanali. Verifica le date in anteprima.' : '';
+      return {ok:true,warning,fromDate,sessions,frequency:slots.length+' volte a settimana',days:slots.map(s=>['Domenica','Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato'][s.day]),time:rows[0].time,rows,message:rows.map(r=>r.date+' '+r.time+' · '+r.duration+' min').join(' / ')}
     }catch(e){return {ok:false,message:e.message}}
   },
 
@@ -1867,6 +1868,7 @@ const App = {
           grid.append(cell)
         }
         preview.textContent=validation.rows.length+' sedute · '+[...new Set(validation.rows.map(r=>r.duration))].join(' / ')+' min'
+        if (validation.warning) preview.textContent += ' · ' + validation.warning;
         const dateInput=document.getElementById('pkg-renew-start')
  if(dateInput.dataset.skip&&dateInput.value===dateInput.dataset.begins)preview.textContent+=' · '+dateInput.dataset.skip.split('-').reverse().join('/')+' escluso solo per questo rinnovo'
  preview.append(grid)
